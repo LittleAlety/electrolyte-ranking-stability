@@ -1,0 +1,238 @@
+==============================================================================
+A. OPERAND COMPARABILITY  (2.906 vs 3.851)
+==============================================================================
+
+A1  L2-ensemble d1 ranking (12 main molecules), descending:
+     1. AN     C16    208.9357 kcal/mol
+     2. DMC    C01    191.5137 kcal/mol
+     3. EC     C04    190.9570 kcal/mol
+     4. PC     C05    188.0512 kcal/mol
+     5. EMC    C02    186.9649 kcal/mol
+     6. TMP    C17    183.2145 kcal/mol
+     7. SL     C14    178.7332 kcal/mol
+     8. GBL    C13    177.6361 kcal/mol
+     9. DEC    C03    168.7156 kcal/mol
+    10. DOL    C09    161.6016 kcal/mol
+    11. DME    C08    152.1410 kcal/mol
+    12. DMSO   C15    146.4516 kcal/mol
+
+    top-3 boundary  = rank3 EC 190.9570  -  rank4 PC 188.0512  = 2.905816 kcal/mol   (report quotes 2.906)  match=True
+
+A2  METHOD_AXIS cohort_note = 'method_audit cohort only (8 main-set molecules); extension six = NOT_AVAILABLE'
+    n_molecules = 8
+
+    functional_axis_adiabatic: n_pairs=28 n_sign_flip=0
+      |shift| max=3.851481 kcal/mol at C04-C08   (d_wB97X=37.9159, d_PBE0=41.7674)
+      |shift| median=1.5292  p75=2.2903  p90=3.0169  mean=1.6655
+      n pairs with |shift| > 2.906 (the EC-PC gap) = 4
+      |shift|/|gap| : median=0.0900 max=0.4870  (max<1 <=> no order flip, consistent with n_sign_flip=0)
+
+    functional_axis_vertical: n_pairs=28 n_sign_flip=1
+      |shift| max=5.970929 kcal/mol at C01-C16   (d_wB97X=-11.3434, d_PBE0=-17.3143)
+      |shift| median=2.1352  p75=3.1184  p90=4.4733  mean=2.3733
+      n pairs with |shift| > 2.906 (the EC-PC gap) = 9
+      |shift|/|gap| : median=0.1665 max=12.3103  (max<1 <=> no order flip, consistent with n_sign_flip=0)
+
+A3  method-audit cohort members = ['C01', 'C02', 'C04', 'C08', 'C13', 'C14', 'C16', 'C17']
+    EC (C04) in cohort = True;  PC (C05) in cohort = False
+    rows for the EC-PC pair in the functional axis = 0  -> NOT_ESTIMABLE (PC never entered the method audit)
+    all 28 rows involve only cohort members: True
+
+A4  adjacent margins (same L2 layer) inside the 8-molecule cohort:
+      AN    -DMC      17.4220
+      DMC   -EC        0.5566
+      EMC   -TMP       3.7504
+      TMP   -SL        4.4814
+      SL    -GBL       1.0971
+    EC-PC gap (across cohorts, PC outside) = 2.9058
+
+A5  SAME-LAYER operator (both numerator and denominator on the method-audit
+    adiabatic leg, S2 = wB97X-D4/def2-TZVPD -> S4 = PBE0-D4/def2-TZVPD):
+      n_pairs=28   pairs whose sign flips = 0
+      |shift|/|gap|: median=0.0900  p90=0.3565  max=0.4870
+      pairs consuming >50% of their own gap = 0;  >100% = 0
+      |shift|>2.906 : DMC-DME gap= 35.1671 shift= 3.6136 ratio=0.103
+      |shift|>2.906 : DMC-SL gap=  7.5068 shift= 2.9455 ratio=0.392
+      |shift|>2.906 : EC-DME gap= 37.9159 shift= 3.8515 ratio=0.102
+      |shift|>2.906 : EC-SL gap= 10.2555 shift= 3.1834 ratio=0.310
+      DMC-EC (the smallest in-cohort adjacent gap): gap=-2.7488 shift=-0.2379 ratio=0.087 -> does NOT flip
+      EC-PC is row-present? False  -> NOT ESTIMABLE
+
+==============================================================================
+B. ESTIMATOR CIRCULARITY  (T1 / T6a / T6b)
+==============================================================================
+
+B0  analytic z* = 1/sqrt(2) = 0.7071067811865475
+    proof: both resolved + opposite signs => |a-b| = |a|+|b| >= 2 z s,
+           and s = |a-b|/sqrt(2)  =>  1 >= sqrt(2) z  =>  z <= 1/sqrt(2).
+    P0->P1v   oxidation n_pairs= 153 T1_err=4.44e-16   z=1.0: both= 83 disc=0   z=1.96: both= 61 disc=0
+    P0->P1v   reduction n_pairs= 153 T1_err=8.88e-16   z=1.0: both= 44 disc=0   z=1.96: both= 33 disc=0
+    P1v->P2a  oxidation n_pairs= 153 T1_err=1.11e-16   z=1.0: both=125 disc=0   z=1.96: both=102 disc=0
+    P1v->P2a  reduction n_pairs= 153 T1_err=1.11e-16   z=1.0: both= 94 disc=0   z=1.96: both= 67 disc=0
+    P0->P2a   oxidation n_pairs= 153 T1_err=2.22e-16   z=1.0: both= 84 disc=0   z=1.96: both= 60 disc=0
+    P0->P2a   reduction n_pairs= 153 T1_err=8.88e-16   z=1.0: both= 40 disc=0   z=1.96: both= 32 disc=0
+    C0->C1    oxidation n_pairs=  45 T1_err=2.22e-16   z=1.0: both= 30 disc=0   z=1.96: both= 24 disc=0
+    C0->C1    reduction n_pairs=  45 T1_err=2.22e-16   z=1.0: both=  4 disc=0   z=1.96: both=  4 disc=0
+
+    T1 max abs error over all blocks = 8.882e-16 eV  -> sigma IS |dA-dB|/sqrt(2)  (claim holds if < 1e-12)
+    T6b: discordant pairs in the both-resolved set, z=1.0, all blocks = 0 of 504
+    T6a: frozen z = (1.0, 1.96); both > z* = 0.707107 -> ROBUST_INVERSION impossible under the two-arm convention
+
+B1  physics_completion/pair_evidence/pair_evidence.csv: n=66 labels={'UNRESOLVED': 9, 'STABLE': 55, 'ROBUST_INVERSION': 2}
+    distinct sigma_ev values = 1 -> [0.206521142]...  (a single global constant, NOT a per-pair two-arm sigma)
+    this table is a *different convention*: fixed sigma threshold on two layers;
+    its 2 ROBUST_INVERSION entries are not evidence against the T6a theorem.
+
+==============================================================================
+C. BOOTSTRAP CALIBRE  (S2 = coordination effect, C15)
+==============================================================================
+
+C1  strict-applicable molecules n=10  ['EMC', 'DEC', 'PC', 'DME', 'DOL', 'GBL', 'SL', 'DMSO', 'AN', 'TMP']
+    effect_L2: min=9.1174 (EMC)  max=26.1058 (DEC)  mean=15.0556
+    all positive = True   -> 10/10 (matches C15)
+    exact one-sided sign test IF molecules were i.i.d.: p = 2^-10 = 0.000977
+
+C2  molecule bootstrap of the mean effect (B=20000, molecule = resampling unit):
+    mean=15.0556  95% percentile CI = [11.7682, 18.8198]  width=7.0516  SE=1.8023
+
+C3  layer axis is the dominant uncertainty and it is NOT in that CI:
+    max |effect_L0 - effect_L2| = 6.0062 kcal/mol (DME)
+    max |effect_L1 - effect_L2| = 5.5861
+    median |L0-L2| = 1.8442
+    -> layer/method spread is 1.02x the bootstrap SE (median)
+
+C4  cluster / source axis availability:
+    functional levels on THIS molecule set: 1 (wB97X-D4 production only)
+    basis levels on THIS molecule set:      1 (def2-TZVPD production only)
+    solvent model: 1 (SMD/acetonitrile);  code: 1 (ORCA)
+    layer levels: 3 (L0/L1/L2) but they are NESTED, not independent sources
+    => number of independent *sources* = 1 -> source-clustered SE NOT ESTIMABLE
+
+C5  bootstrap calibre actually frozen in the repo (for comparison):
+    AB_index protocol: acq_bootstrap_replicates = 8  (8 replicates cannot
+    support a 2.5/97.5 percentile interval; report descriptive only)
+
+==============================================================================
+D. WP5 ACTIVE LEARNING: control vs formal
+==============================================================================
+
+D1  AB_index.json outputs block = {'directory': 'outputs\\physics_completion\\active_learning\\blind_replay', 'is_control_directory': True, 'acquisition_version': 'knn_v1'}
+    acquisition_version_in_this_run = knn_v1
+    acquisition_versions_available  = ['knn_v1', 'model_v2']
+    subset_sizes_at_write          = {'task_A_pool': 11, 'task_B_pool': 10, 'frozen_target': 12, 'note': 'derived from _pool() at write time; a stop point reached on a subset is a subset result by construction'}
+
+D2  AB_axis_endpoint rows = 32  (2 tasks x 4 baselines x 4 models = 32)
+    distinct n_pool by task: {'A': [11], 'B': [10]}
+    stop_budget_status: {'computed': 19, 'not_reached_within_pool': 13}
+    acquisition_version values: {'knn_v1'}
+    acquisition_uses_executed_model values: {'false'}
+    model_is values: {'baseline_not_formal': 8, 'formal_frozen_predictor': 24}
+    pool_label values: {'wp5_AB_acceptance_replay'}
+
+D3  AB_round_summary rows = 4800
+    acquisition sequences identical across executed models: True  (mismatching cells = 0)
+
+D4  final-round endpoints per (task, baseline, model)  [n_T / O_3 / R_3 / regret]:
+    A diversity      gpr_rbf      n_T=11 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=228.949
+    A diversity      knn_baseline n_T=11 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=228.949
+    A diversity      krr_rbf      n_T=11 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=228.949
+    A diversity      ridge_std    n_T=11 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=228.949
+    A random         gpr_rbf      n_T=11 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=228.949
+    A random         knn_baseline n_T=11 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=228.949
+    A random         krr_rbf      n_T=11 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=228.949
+    A random         ridge_std    n_T=11 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=228.949
+    A ranking_aware  gpr_rbf      n_T=11 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=228.949
+    A ranking_aware  knn_baseline n_T=11 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=228.949
+    A ranking_aware  krr_rbf      n_T=11 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=228.949
+    A ranking_aware  ridge_std    n_T=11 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=228.949
+    A uncertainty    gpr_rbf      n_T=11 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=228.949
+    A uncertainty    knn_baseline n_T=11 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=228.949
+    A uncertainty    krr_rbf      n_T=11 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=228.949
+    A uncertainty    ridge_std    n_T=11 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=228.949
+    B diversity      gpr_rbf      n_T=10 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=482.463
+    B diversity      knn_baseline n_T=10 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=482.463
+    B diversity      krr_rbf      n_T=10 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=482.463
+    B diversity      ridge_std    n_T=10 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=482.463
+    B random         gpr_rbf      n_T=10 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=482.463
+    B random         knn_baseline n_T=10 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=482.463
+    B random         krr_rbf      n_T=10 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=482.463
+    B random         ridge_std    n_T=10 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=482.463
+    B ranking_aware  gpr_rbf      n_T=10 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=482.463
+    B ranking_aware  knn_baseline n_T=10 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=482.463
+    B ranking_aware  krr_rbf      n_T=10 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=482.463
+    B ranking_aware  ridge_std    n_T=10 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=482.463
+    B uncertainty    gpr_rbf      n_T=10 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=482.463
+    B uncertainty    knn_baseline n_T=10 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=482.463
+    B uncertainty    krr_rbf      n_T=10 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=482.463
+    B uncertainty    ridge_std    n_T=10 O_3=1.000000  R_3=0.000000  regret=0.000000  CH=482.463
+
+D5  cells with stop_budget_status=computed (subset pool): 19/32  (plan_compliance quotes reached=19 of 32)
+
+D6  metric columns present in AB_axis_endpoint: ['mean_O_3', 'mean_R_3_mean_ev', 'metric', 'mean_is']
+    metric field text = 'R_3_mean (v3.0 ¡ì11.2 set-mean loss)'
+    mean_is field text = 'descriptive_statistic_not_stop_budget'
+
+D7  naive 'read the means' pass rate vs the frozen joint stop rule:
+    cells passing on the AVERAGED endpoint metrics (mean_O_3>=2/3 & mean_R_3<=0.10) = 31/32
+    cells the frozen JOINT rule (>=16/20 at two consecutive points) marks 'computed' = 19/32
+    -> reading the means alone overstates reach by 12/32 cells
+
+    the two disagreeing groups (mean_O_3 / mean_R_3 / frozen status / n_T):
+      B random         knn_baseline mean_O_3=0.850000 mean_R_3=0.061916 status=not_reached_within_pool n_T=-
+      B diversity      knn_baseline mean_O_3=0.983333 mean_R_3=0.007756 status=not_reached_within_pool n_T=-
+      B uncertainty    knn_baseline mean_O_3=0.866667 mean_R_3=0.056312 status=not_reached_within_pool n_T=-
+      B ranking_aware  knn_baseline mean_O_3=0.833333 mean_R_3=0.069365 status=not_reached_within_pool n_T=-
+      B random         ridge_std    mean_O_3=0.816667 mean_R_3=0.054946 status=not_reached_within_pool n_T=-
+      B diversity      ridge_std    mean_O_3=0.683334 mean_R_3=0.088616 status=not_reached_within_pool n_T=-
+      B uncertainty    ridge_std    mean_O_3=0.900000 mean_R_3=0.020168 status=not_reached_within_pool n_T=-
+      B ranking_aware  ridge_std    mean_O_3=0.933333 mean_R_3=0.009930 status=not_reached_within_pool n_T=-
+      B random         krr_rbf      mean_O_3=0.816667 mean_R_3=0.053518 status=not_reached_within_pool n_T=-
+      B diversity      krr_rbf      mean_O_3=0.983333 mean_R_3=0.007756 status=not_reached_within_pool n_T=-
+      B random         gpr_rbf      mean_O_3=0.816667 mean_R_3=0.053518 status=not_reached_within_pool n_T=-
+      B diversity      gpr_rbf      mean_O_3=0.983333 mean_R_3=0.007756 status=not_reached_within_pool n_T=-
+
+D8  frozen stop budget n_T per cell (from AB_axis_endpoint, the only
+    admissible source; '-' = not_reached_within_pool):
+      task A random         knn_baseline=10  ridge_std=-  krr_rbf=10  gpr_rbf=10
+      task A diversity      knn_baseline=10  ridge_std=9  krr_rbf=10  gpr_rbf=10
+      task A uncertainty    knn_baseline=9  ridge_std=10  krr_rbf=9  gpr_rbf=9
+      task A ranking_aware  knn_baseline=9  ridge_std=10  krr_rbf=9  gpr_rbf=9
+      task B random         knn_baseline=-  ridge_std=-  krr_rbf=-  gpr_rbf=-
+      task B diversity      knn_baseline=-  ridge_std=-  krr_rbf=-  gpr_rbf=-
+      task B uncertainty    knn_baseline=-  ridge_std=-  krr_rbf=9  gpr_rbf=9
+      task B ranking_aware  knn_baseline=-  ridge_std=-  krr_rbf=8  gpr_rbf=8
+
+==============================================================================
+E. HOLD CLAIM INPUT CHECKS
+==============================================================================
+
+E1  claims on HOLD_NEEDS_DECISION = ['C04', 'C08', 'C09', 'C17', 'C21', 'C22', 'C26']
+    count = 7 (A13 three_boolean says 7)
+
+    C04  group=ensemble     verdict=HOLD               class=METRIC_DEFINITION
+      action: adopt the E-class reason; do not open a new numerical rescue arm before the taxonomy is fixed
+
+    C08  group=extension    verdict=EVIDENCE_CONFLICT  class=STALE_SUMMARY
+      action: regenerate the summary from the CSV and record the supersession
+
+    C09  group=robustness   verdict=HOLD               class=METRIC_DEFINITION
+      action: name the sigma estimator and its input table before quoting either number
+
+    C17  group=provenance   verdict=HOLD               class=GENERATION_DRIFT
+      action: the README (2026-11-22 17:28) is written against matrix v2 while the matrix files are v3; the protocol-clean subset and the 4.84 kcal/mol margin must 
+
+    C21  group=identity     verdict=HOLD               class=MISSING_FIELD
+      action: the H1 handoff cannot be built until InChIKeys are generated and reviewed
+
+    C22  group=identity     verdict=HOLD               class=MISSING_FIELD
+      action: recover the declared charge/multiplicity from the extension job inputs
+
+    C26  group=provenance   verdict=HOLD               class=EVIDENCE_CONFLICT
+      action: restore the deleted paths from HEAD (git restore) or record a written decision to retire them; A12 cannot claim a reproducible release while committed
+
+E2  EVIDENCE_MATRIX_18x4.csv rows=72
+    columns=['position_id', 'mol_id', 'name', 'set', 'state', 'job_id', 'A1_execution', 'A2_numerical', 'A3_target_species', 'A4_identity_protocol', 'A5_sampling_ensemble', 'geometry_leg_status', 'geometry_producer_level', 'geometry_producer_input', 'geometry_opt_cycles', 'molecule_d1_pair_protocol_clean', 'molecule_d2_pair_protocol_clean', 'target_quantity_available', 'G_qRRHO_eh', 'g_ensemble_eh', 'basis', 'charge_multiplicity', 'source_path', 'source_sha256', 'source_bytes', 'cost_core_hours', 'review_status']
+    rows with empty charge_multiplicity = 20 (C22 says 20 of 72)
+    A1 execution values = {'COMPLETED': 72}
+
+Done.
