@@ -137,6 +137,10 @@ week36 与 week44 只存在于 part2 镜像。
      否则 `cp936` 控制台会显示成乱码（脚本本身写 UTF-8 文件没问题）。各组成员示例：
      `--allow group=wp3`（WP3）/ `group=wp2_labels`（WP2）/ `group=t4_wp0c`（WP0-C）/
      `group=wp0_evidence`（WP0 证据）/ `group=wp4_li`（WP4）/ `group=wp5_ml`（WP5）/ `group=config_shared`（共享配置）。
+     **并发纪律**：核验自己的提交一律用**显式 sha**（`--commit <sha>`），不要用 `--commit HEAD`——
+     共享工作树里 HEAD 会被队友的提交顶掉（2026-11-26 实测：`26c0d1c` 落地后 HEAD 很快变成
+     WP2 的 `fec4d8d`，用 HEAD 核验会核到别人头上）。脚本对 `--commit HEAD` 会在 stderr 打一行
+     提醒并解析出当前 sha，报告标签也用解析后的 sha；这条提醒是工具级保险，不能替代写 sha 的习惯。
 - **`registry.json`** 是「旧路径 → 新路径 + 分类」的唯一权威表；生成器、兼容入口、索引都从它派生。
 
 ### 3.1 `scripts/production/` 逐脚本职责

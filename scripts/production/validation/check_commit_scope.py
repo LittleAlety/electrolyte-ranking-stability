@@ -191,6 +191,28 @@ def commit_paths(sha: str) -> tuple[list[str], bool]:
     return paths, is_merge
 
 
+def resolve_sha(ref: str) -> str:
+    """把 ref 解析成完整 sha（用于提示与留证）。"""
+
+    return _run_git(["rev-parse", ref]).strip()
+
+
+def warn_if_head(ref: str) -> str | None:
+    """``--commit HEAD`` 在并发工作树里是**会漂**的：HEAD 可能已被别人的提交顶掉。
+
+    Lead 2026-11-26 约定：核验自己的提交一律用显式 sha。这里把约定做成工具级提醒，
+    写到 stderr（不污染 stdout 的机器可读输出），返回解析到的 sha 供调用方复用。
+    """
+
+    if ref.strip().upper() != "HEAD":
+        return None
+    sha = resolve_sha("HEAD")
+    print("WARNING: '--commit HEAD' is racy in a shared working tree (HEAD moves when a "
+          "teammate commits); prefer an explicit sha. HEAD now resolves to %s" % sha,
+          file=sys.stderr)
+    return sha
+
+
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
@@ -333,8 +355,9 @@ def main(argv: list[str] | None = None) -> int:
             print("commit %s is a merge commit: no name-only diff (merge_commit_no_paths)"
                   % args.commit)
             return 2
+        resolved = warn_if_head(args.commit)
         result = judge(paths, groups, allowed_groups, allowed_patterns)
-        _print_report("commit %s" % args.commit, result, as_json=args.json)
+        _print_report("commit %s" % (resolved or args.commit), result, as_json=args.json)
         return 0 if result["clean"] else 1
     except ScopeError as exc:
         print("ERROR: %s" % exc, file=sys.stderr)

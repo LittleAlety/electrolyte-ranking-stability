@@ -201,3 +201,38 @@ def test_missing_allow_spec_is_a_usage_error(scope, capsys) -> None:
 def test_requires_exactly_one_mode(scope) -> None:
     assert scope.main(["--staged", "--commit", "4e76873", "--allow", "group=wp3"]) == 2
     assert scope.main(["--allow", "group=wp3"]) == 2
+
+
+# ---------------------------------------------------------------------------
+# 并发纪律：HEAD 会漂，核验自己的提交要用显式 sha
+# ---------------------------------------------------------------------------
+
+
+def test_head_gets_a_stderr_warning(scope, capsys) -> None:
+    exit_code = scope.main(["--commit", "HEAD", "--allow", "group=wp3"])
+    captured = capsys.readouterr()
+    assert exit_code in (0, 1)  # 只看提醒，不对 HEAD 内容做断言
+    assert "is racy in a shared working tree" in captured.err
+    assert "prefer an explicit sha" in captured.err
+    assert "HEAD now resolves to" in captured.err
+    assert captured.err.isascii()
+    # stdout 仍是机器可读的纯 ASCII 报告
+    assert captured.out.isascii()
+
+
+def test_explicit_sha_does_not_warn(scope, capsys) -> None:
+    scope.main(["--commit", "4e76873", "--allow", "group=wp3"])
+    captured = capsys.readouterr()
+    assert "is racy" not in captured.err
+    assert captured.out.isascii()
+
+
+def test_resolved_sha_appears_in_the_report_label(scope, capsys) -> None:
+    """HEAD 被解析后用 sha 作报告标签，便于把结论钉到具体提交。"""
+
+    import subprocess
+    head_sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO,
+                              capture_output=True, text=True, encoding="utf-8").stdout.strip()
+    scope.main(["--commit", "HEAD", "--allow", "group=wp3"])
+    out = capsys.readouterr().out
+    assert head_sha[:7] in out
