@@ -98,6 +98,29 @@ def test_the_level_verdict_did_not_change():
     assert sum(1 for r in rows if "BASIS_MISMATCH" in r["level_flags"].split(";")) == 12
 
 
+def test_the_documented_json_paths_all_resolve():
+    """下游按报告 §8.10 的路径取数必须取到东西——少写一层 `producer_opt_evidence` 就是 null。
+
+    这条是 Lead 2026-11-26 的实测反馈：他按顶层 `summary.exceptions` 取到 None，
+    按嵌套才取到。路径写错不会报错，只会静默取空，所以用测试钉住。
+    """
+    root = _summary()
+    block = root["producer_opt_evidence"]
+    paths = block["json_paths"]
+    assert paths["note"], "json_paths 必须带说明"
+    for name, path in paths.items():
+        if name == "note":
+            continue
+        node = root
+        for part in path.split("."):
+            assert isinstance(node, dict) and part in node, (name, path)
+            node = node[part]
+        assert node is not None and node != "", (name, path)
+    # 顶层确实没有这两个键（报告明确说了），防止将来有人"顺手"提到顶层造成双份真相
+    assert "exceptions" not in root
+    assert "dec_source_distinction" not in root
+
+
 def test_the_summary_headline_and_caveats_are_registered():
     summary = _summary()
     block = summary["producer_opt_evidence"]

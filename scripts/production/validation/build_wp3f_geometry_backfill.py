@@ -751,6 +751,25 @@ def main():
 
     summary["producer_opt_evidence"] = OrderedDict([
         ("rows", len(producer)),
+        ("json_paths", OrderedDict([
+            ("note", "下游机器读取请用**完整路径**。本文件的根对象就是 summary ⇒ "
+                     "从根取是 `producer_opt_evidence.<key>`（等价于 Lead 口径的 "
+                     "`summary.producer_opt_evidence.<key>`）。**顶层没有** `exceptions` / "
+                     "`dec_source_distinction` 这两个键——少写一层就取到 null。"),
+            ("headline", "producer_opt_evidence.headline"),
+            ("tiers", "producer_opt_evidence.tiers"),
+            ("t13_previous_tiers", "producer_opt_evidence.t13_previous_tiers"),
+            ("attributable_count", "producer_opt_evidence.attributable_count"),
+            ("attributable_all_legs", "producer_opt_evidence.attributable_all_legs"),
+            ("legs_outside_table", "producer_opt_evidence.legs_outside_table"),
+            ("stage_chain", "producer_opt_evidence.stage_chain"),
+            ("source_split_reclassification",
+             "producer_opt_evidence.source_split_reclassification"),
+            ("exceptions", "producer_opt_evidence.exceptions"),
+            ("dec_source_distinction", "producer_opt_evidence.dec_source_distinction"),
+            ("flag_counts", "producer_opt_evidence.flag_counts"),
+            ("reading", "producer_opt_evidence.reading"),
+        ])),
         ("headline",
          "60/60 腿标签几何可归属；48 行 SMD 验收表中 48 条可恢复"
          "（RECOVERABLE_FROM_PRODUCER_LOG）；1 条 AnFreq 输入例外（TMP|LiM_plus）"),

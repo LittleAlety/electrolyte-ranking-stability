@@ -242,6 +242,28 @@ cd 电解液溶剂HB-Code
 ./.venv/Scripts/python.exe -B scripts/production/validation/build_geometry_source_attribution.py --check
 ```
 
+### 8.10 `wp3f_summary.json` 的取数路径（下游机器读，**差一层就取到 null**）
+
+`wp3f_summary.json` 的**根对象**就是 summary，所以从文件读是 `producer_opt_evidence.<key>`
+（即 `summary.producer_opt_evidence.<key>`，其中 `summary` 指这个文件）。**顶层没有**
+`exceptions` / `dec_source_distinction` —— 少写一层 `producer_opt_evidence` 会得到 `None`。
+
+| 要什么 | 路径 |
+|---|---|
+| headline | `producer_opt_evidence.headline` |
+| 档位计数（升级后） | `producer_opt_evidence.tiers` |
+| t13 旧档位（审计用） | `producer_opt_evidence.t13_previous_tiers` |
+| 可变归属条数（表内 / 含表外） | `producer_opt_evidence.attributable_count` / `.attributable_all_legs` |
+| 表外 12 腿核验 | `producer_opt_evidence.legs_outside_table` |
+| 两阶段链 | `producer_opt_evidence.stage_chain` |
+| 阶段错配重分类 | `producer_opt_evidence.source_split_reclassification` |
+| 例外（列表） | `producer_opt_evidence.exceptions`（`[0].record_id` = `C17|LiM_plus`） |
+| DEC 来源区分 | `producer_opt_evidence.dec_source_distinction` |
+| flag 计数 | `producer_opt_evidence.flag_counts` |
+| 口径说明 | `producer_opt_evidence.reading` |
+
+同一份路径清单也写在 JSON 自身的 `producer_opt_evidence.json_paths` 里（自我描述，防止文档与产物各说各话）。
+
 ---
 
 ## 9. 附录：t13 时期（t22 之前）的 B/C 段记录 —— **已被 §8 取代，保留作历史**

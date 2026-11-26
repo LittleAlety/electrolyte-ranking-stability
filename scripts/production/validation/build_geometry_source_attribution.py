@@ -668,6 +668,18 @@ def render_md(payload) -> str:
         "./.venv/Scripts/python.exe -B scripts/production/validation/build_geometry_source_attribution.py --check",
         "```",
         "",
+        "## 7. 变更记录",
+        "",
+        "| 日期 | 变更 | 影响 |",
+        "|---|---|---|",
+        "| 2026-11-26 | 初版（t14 项1 续篇） | — |",
+        "| 2026-11-26 | **跨解释器量化**：rmsd/max 量化到 6 位有效数字、`|x| < 1e-12` 钉 `0.0`；"
+        "本文件与 `geometry_provenance_reconciliation_v1.{json,md}` 因此**字节变更并重生成** | "
+        "根因：numpy 2.2.6 vs 2.5.5 的 SVD/`sum` 归约差异（Kabsch 旋转在近简并方向可差 ~1e-10 相对、"
+        "同一几何的重叠 rmsd 只有 1e-16）。判据（1e-3 / 0.05 Å）比量化细 4 个数量级 ⇒ "
+        "**结论与计数完全不变**：60/60 属、48/48 t13 升级、同一例外 `TMP|LiM_plus`。"
+        "拿旧哈希对不上时看这一行。 |",
+        "",
     ]
     return "\n".join(lines) + "\n"
 
