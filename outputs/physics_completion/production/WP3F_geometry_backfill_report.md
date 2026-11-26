@@ -187,6 +187,41 @@ builder 有断言），升级因此可逐行审计。
 | **不是**同一个产物 | t4 撤回的 adiabatic 声明针对的是 **`free_states`/pilot12** 那条腿（xTB 几何 + DFT 单点）。它与 `work/wp2prod` 下的 SMD 生产腿**来源不同、产物不同** |
 | 规则 | 本条只把 SMD 生产腿升级；对 pilot12 free-state 链**不作任何断言**，两者不得混为一句 |
 
+### 8.5b 机器读取口径：`wp3f_summary.json` 的**完整嵌套路径**（此前写法差一层，必须以此为准）
+
+下游是按路径取值的机器读者，**路径少一层 = 取到 `null`**。本报告任何地方若写成 `summary.dec_source_distinction`
+或 `summary.exceptions[]`，一律作废，以本节为准：
+
+| 内容 | 正确路径 |
+|---|---|
+| 48 腿归因表 headline | `summary.producer_opt_evidence.headline` |
+| 可归属计数 | `summary.producer_opt_evidence.attributable_count` |
+| 互斥来源拆分 | `summary.producer_opt_evidence.dec_source_distinction`（**不是**顶层） |
+| AnFreq 单阶段例外 | `summary.producer_opt_evidence.exceptions`（**不是**顶层；当前恰 1 行：`C17|LiM_plus` 1.481286 Å） |
+| t13 旧 tier 留存 | `summary.producer_opt_evidence.t13_previous_tiers` |
+| 阶段错配拆分 | `summary.producer_opt_evidence.source_split_reclassification` |
+
+实测：顶层 `set(summary)` 无 `dec_source_distinction` / `exceptions`；两者都在
+`summary["producer_opt_evidence"]` 下（键表：rows, headline, attributable_count, attributable_all_legs,
+legs_outside_table, tiers, t13_previous_tiers, protocol_tier_counts, flag_counts, level_mismatch_positions,
+stage_chain, source_split_reclassification, exceptions, dec_source_distinction, reading）。
+
+### 8.5c 通用规则：**字符化前量化，判定用原始值**（Lead 将并入 docs/65 §3.2 规则 4）
+
+跨解释器 1-ULP 差异只能靠"量化"消除，不能靠"指定解释器"消除。统一做法：
+
+| 层 | 做法 |
+|---|---|
+| CSV 浮点 | `%.6e`（固定有效数字）写出 |
+| JSON 浮点 | 6 位有效数字后写出 |
+| 近零 | `abs(x) < 1e-12` 钉为 `0` |
+| 判定 | **仍用原始 float**（`1e-3`、`0.05 Å` 等判据比量化细约 4 个数量级，故 verdict/tier 不变） |
+
+要点一句话：**量化只影响"怎么写"，不影响"怎么判"**。已按此执行的文件：`opt_evidence_calibration.csv`
+（`_fmt_raw` → `%.9e`）、`producer_opt_evidence.csv`、`wp3f_summary.json`；t14 的
+`geometry_source_attribution_v1.{json,md}` 与 `geometry_provenance_reconciliation_v1.{json,md}`
+因同一规则再版本，**结论与计数不变**（60/60、48/48、同一例外），由 wp5 在其账本登记。
+
 ### 8.6 等级口径不变（`OPT_TIER_MISMATCH` 仍是 48/48）
 
 | 判定 | 条数 |
