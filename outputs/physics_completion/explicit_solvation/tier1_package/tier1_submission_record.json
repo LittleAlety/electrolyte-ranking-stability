@@ -1,0 +1,68 @@
+{
+  "schema": "wp6-tier1-submission-record/v1",
+  "task": "t11",
+  "authorisation": {
+    "granted_by": "lead",
+    "granted_on": "2026-11-26",
+    "scope": "Tier 1 only: 8 legs / 165.16 core-h estimated",
+    "deferred": "Tier 2 (180.37 core-h) and Tier 3 (85.05 core-h)"
+  },
+  "status": "BLOCKED_ON_QOS_SUBMIT_LIMIT",
+  "package_prepared": true,
+  "jobs_submitted": 0,
+  "jobs_running": 0,
+  "remote_location": "/home/pengqihang/project/wp6_tier1",
+  "upload_verification": {
+    "method": "sha256 of every job.inp and geom.xyz compared local vs remote",
+    "files_verified": 16,
+    "result": "all 16 match byte-for-byte"
+  },
+  "attempts": [
+    {
+      "at_local": "2026-11-26T22:41:41+08:00",
+      "unit": "full array (--array=1-8)",
+      "script": "run_tier1.sbatch",
+      "result": "rejected",
+      "stderr": "sbatch: error: QOSMaxSubmitJobPerUserLimit / Batch job submission failed: Job violates accounting/QOS policy (job submit limit, user's size and/or time limits)"
+    },
+    {
+      "at_local": "2026-11-26T22:42:11+08:00",
+      "unit": "wave 1 (--array=1-4)",
+      "script": "run_tier1_wave1.sbatch",
+      "result": "rejected",
+      "stderr": "sbatch: error: QOSMaxSubmitJobPerUserLimit / Batch job submission failed: Job violates accounting/QOS policy (job submit limit, user's size and/or time limits)"
+    }
+  ],
+  "queue_at_attempt": {
+    "running": [
+      "4592244_5 b742_opt (2:31:11)",
+      "4592244_2 b742_opt (8:11:22)",
+      "4592244_4 b742_opt (8:11:22)",
+      "4592091_1 b742_opt (8:14:50)"
+    ],
+    "pending": [
+      "4592244_[6 b742_opt (QOSMaxCpuPerUserLimit)",
+      "4624971 wp4_wave1_v2 (QOSMaxCpuPerUserLimit)",
+      "4625122_[1 b742_retry (Dependency)",
+      "4624847_[1 wp3_pilot_a (Dependency)"
+    ],
+    "note": "8 jobs held by the account; the failed submits left the queue unchanged"
+  },
+  "qos_limits_observed": {
+    "source": "sacctmgr show qos format=Name,MaxSubmitJobsPerUser,MaxJobsPerUser,MaxTRESPU -P",
+    "mid": {"MaxSubmitPU": 4, "MaxJobsPU": 2, "MaxTRESPU": "cpu=16"},
+    "free": {"MaxSubmitPU": 20, "MaxJobsPU": null, "MaxTRESPU": "cpu=16"},
+    "low": {"MaxSubmitPU": 4, "MaxJobsPU": 2, "MaxTRESPU": "cpu=4,node=2"},
+    "reading": "the binding limit here is MaxSubmitPU (job count), not MaxTRESPU (16 CPUs): even a 4-leg wave is refused while the account already holds 8 jobs"
+  },
+  "policy_decision": "Stop and wait for quota. Per the lead's instruction, no workaround was attempted: no --force, no shrinking the array until something fits, no QOS/account edits, no preemption or cancellation of other work.",
+  "unblock_condition": "the account's submitted-job count must drop below the MaxSubmitPU cap (currently mid=4); b742 currently holds 4 running legs",
+  "retry_plan": "re-run `hpc submit .../run_tier1_wave1.sbatch --cores 4 --time 12:00:00 --workdir /home/pengqihang/project/wp6_tier1` once the queue drains, then wave 2",
+  "artifacts": {
+    "manifest": "tier1_manifest.json",
+    "sbatch_all": "run_tier1.sbatch",
+    "sbatch_wave1": "run_tier1_wave1.sbatch",
+    "sbatch_wave2": "run_tier1_wave2.sbatch",
+    "joblist": "tier1_joblist.txt"
+  }
+}
