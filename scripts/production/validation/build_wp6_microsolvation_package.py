@@ -67,6 +67,7 @@ DESIGN_JSON = OUT / "wp6_design.json"
 BUDGET_JSON = OUT / "wp6_budget_request.json"
 REPORT_MD = OUT / "WP6_report.md"
 STATUS_JSON = OUT / "wp6_request_status.json"
+STEP0_STATUS = OUT / "wp6_step0_status.json"
 
 #: Same conversion the WP5 labeller uses; duplicated only to keep this package
 #: readable, and pinned by a test against the sibling module.
@@ -638,9 +639,12 @@ def render_report(selection, design, budget, flips, unresolved):
     add("")
     add("- **做了**：选择（零计算）、设计、预注册判据、QC 清单、按实测成本外推的预算、")
     add("  以及 `S_Li` baseline 的 66 对 pair 快照（`wp6_pair_baseline.csv`）。")
-    add("- **没做**：没有提交任何 DFT；没有跑 Step 0 的 xTB 筛；没有改任何冻结表；")
-    add("  `S_f`/`S_Li` 一个数都没动。")
-    add("- 所以本任务交付的是**可授权的执行包**，不是 C2 结论。要得到结论必须先被授权算力。")
+    add("- **Step 0 已执行并批准**（本地 GFN2-xTB motif 筛，无 HPC）：36 条腿全部正常终止，")
+    add("  QC 质子迁移 0、DME 全腿未解离；**没有任何分子出现「游离态是更低极小」**，")
+    add("  即 DME 不把 M 挤掉，Tier 1 的「溶质 + 一个 DME」探针设计成立。")
+    add("  结果见 `wp6_step0_report.md` 与 `wp6_step0_dme_screen.csv`。")
+    add("- **没做**：没有提交任何 DFT；没有改任何冻结表；`S_f`/`S_Li` 一个数都没动。")
+    add("- 所以本任务交付的是**可授权的执行包**，不是 C2 结论。要得到 C2 结论必须先被授权算力。")
     add("")
     return "\n".join(lines)
 
@@ -663,16 +667,28 @@ def build_all():
     if len({row["mol_id"] for row in selection}) != len(selection):
         raise SystemExit("selection has duplicate molecules")
 
+    step0 = None
+    if STEP0_STATUS.is_file():
+        step0 = json.loads(STEP0_STATUS.read_text(encoding="utf-8"))
+
     status = {
         "schema": "wp6-request-status/v1",
         "task": "t11",
         "status": "REQUEST_ONLY",
         "dft_submitted": False,
-        "step0_cheap_screen_executed": False,
-        "blocked_on": ("lead authorisation of compute (project rule: no unrequested "
-                       "HPC batch)"),
+        "step0_cheap_screen_executed": bool(step0),
+        "step0_result": None if step0 is None else {
+            "engine": step0.get("engine"),
+            "n_molecules": step0.get("n_molecules"),
+            "n_legs": step0.get("n_legs"),
+            "n_displaced": step0.get("n_displaced"),
+            "proton_transfer_legs": step0.get("n_proton_transfer_legs"),
+            "conclusion": step0.get("conclusion"),
+            "report": "outputs/physics_completion/explicit_solvation/wp6_step0_report.md",
+        },
+        "blocked_on": ("lead authorisation of the HPC tiers (project rule: no unrequested "
+                       "HPC batch); Step 0 is done, so the design question is settled"),
         "ready_to_run_when_authorised": {
-            "step0": budget["step0_cheap_screen"],
             "dft_tiers": budget["tiers"],
         },
         "inputs": {
