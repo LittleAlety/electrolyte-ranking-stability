@@ -1,7 +1,7 @@
 # WP3 授权记录 v1（Lead 2026-11-26 裁决）
 
 - schema：`wp3.authorization/v1`
-- 记录生成（UTC）：`2026-11-26T11:07:57.208272+00:00`
+- 记录生成（UTC）：`2026-11-26T11:13:42.212911+00:00`
 - 裁决：**approved_with_conditions**（approver=lead，date=2026-11-26，task=t8）
 - 额度上限：**1177.8 core-h** = Tier 1 981.5 + 救援预留 196.3
 - 批准：Tier 1、rescue_reserve ；未批：Tier 2、Tier 3
@@ -84,7 +84,7 @@
 | 对象 | 规范内容哈希 | 文件字节 sha256 | bytes | CRLF 行 |
 | --- | --- | --- | --- | --- |
 | manifest v1（授权后） | `4634b9e67338823ca0e596612b28295408159556204935267ec56ba046ecfb54` | `15a4cf0f4d9774dde28a81fef795543ca07085efac019d3e1ad6c0eb4fd0fc7c` | 268480 | 0 |
-| status audit v1 | （见 json，无自报哈希） | `e0f5291fef7434d0915991ee9efa745f4447a9f4b49255e144812d8f46a95f32` | 35729 | 0 |
+| status audit v1 | （见 json，无自报哈希） | `d1439188fcb0d8251439281c7c988a56fe2c5555f9acfe8ca4fa836bcbdcaa85` | 35946 | 0 |
 
 授权前版本（Lead 重算核验）：`ebe881094173af51d92f6f6148c035aade9ea6ae8ea7a5fc8e87be690f6980d2`；腿清单哈希 `5ebdc9e60e17b6b95c57755aa6f05413406d14ec10c96896ee45ab5aa5c52cee`。
 

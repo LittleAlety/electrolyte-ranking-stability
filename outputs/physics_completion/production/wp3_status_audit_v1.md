@@ -1,6 +1,6 @@
 # WP3 状态链审计 v1（零新增计算）
 
-生成时间（UTC）：`2026-11-26T11:07:25.705913+00:00`
+生成时间（UTC）：`2026-11-26T11:13:41.284764+00:00`
 
 口径：本报告只读账本与 ORCA 日志，不产生新计算；所有状态按 fail-closed 三态（PASS / FAIL / UNKNOWN）登记，证据缺失记 UNKNOWN。
 
@@ -136,7 +136,7 @@
 
 - P1v / P1a 没有任何 wB97X-D4/def2-TZVPD 生产腿（气相 0 腿）
 - M_minus（阴离子）在气相与 SMD 都没有生产腿 -> Sred/EA 轴完全空缺
-- SMD M/M_plus 腿存在，但五项阈值的逐项数值未入账本，几何段只能记 UNKNOWN
+- SMD M/M_plus 腿存在，但五项阈值的逐项数值未入账本，几何段只能记 UNKNOWN；Opt 证据源是 outputs/week4/t2_opt_freq/<MOL>/<MOL>_optfreq.out（12 个含 OPTIMIZATION RUN 的生产者日志，Lead 已并入 t13 作为 Opt 证据），数值解析归 t13，本审计不重复实现解析器
 - M 的中性腿在成本账本里只有 def2-TZVP（pilot）与 def2-TZVPD 两类，相减前必须按 label_eligibility_rule 确认基组一致
 - 身份段在腿账本里没有逐腿字段，需从 state_identity/state_identity_qc.csv 回填
 
