@@ -55,6 +55,7 @@ import io
 import json
 import os
 import platform
+import statistics
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -1126,6 +1127,102 @@ def coverage_cells(rows):
     return cells
 
 
+def distance_stats(rows, key):
+    """min / median / max plus threshold counts for one distance column.
+
+    The median is ``statistics.median`` (the mean of the two central values for
+    an even count). An earlier revision used the upper middle element, which
+    reported 0.410 where the standard definition gives 0.409 on the same data --
+    two different numbers for one quantity is exactly the ambiguity this helper
+    exists to remove.
+    """
+    values = sorted(float(row[key]) for row in rows)
+    if not values:
+        return {"n": 0, "min": None, "median": None, "max": None,
+                "lt_0_05": 0, "lt_0_10": 0, "gt_0_70": 0}
+    return {
+        "n": len(values),
+        "min": round(values[0], 4),
+        "median": round(float(statistics.median(values)), 4),
+        "max": round(values[-1], 4),
+        "lt_0_05": sum(1 for value in values if value < 0.05),
+        "lt_0_10": sum(1 for value in values if value < 0.10),
+        "gt_0_70": sum(1 for value in values if value > 0.70),
+    }
+
+
+def new_layer_rows(rows):
+    return [row for row in rows if row["source_layer"].startswith("wp2_")]
+
+
+def cmd_stats(rd):
+    """Print every ledger-derivable number the report cites.
+
+    This exists so a reviewer can recompute any quoted figure in one command
+    instead of trusting the prose: report numbers must come from the products,
+    and a number that cannot be reproduced should not be cited at all.
+    """
+    pool, diagnostics = build_pool(rd)
+    core18 = [row for row in pool if row["source_layer"] == "existing_core"]
+    core_sel = select_core(pool)
+    new = new_layer_rows(pool)
+
+    by_layer = Counter(row["source_layer"] for row in pool)
+    print("WP2 cheap pool statistics -- every value is computed from the products")
+    print("")
+    print("fingerprint            : counting Morgan (rdkit GetMorganFingerprint), radius 2")
+    print("distance               : 1 - Tanimoto")
+    print("nearest-neighbour rule : minimum over every OTHER pool member (self excluded)")
+    print("")
+    print("[scale]")
+    print("  pool rows            : %d" % len(pool))
+    for layer in ("existing_core", "existing_broad", "wp2_explicit", "wp2_series"):
+        print("    %-18s : %d" % (layer, by_layer.get(layer, 0)))
+    print("  new layer (wp2_*)    : %d" % len(new))
+    print("  core selection       : %d" % len(core_sel))
+    print("  deduplicated         : %d" % len(diagnostics["duplicates"]))
+    print("")
+    for label, key in (("[structural_distance_to_pool]", "structural_distance_to_pool"),
+                       ("[structural_distance_to_core]", "structural_distance_to_core")):
+        print(label)
+        for name, subset in (("all %d" % len(pool), pool),
+                             ("new %d" % len(new), new)):
+            stats = distance_stats(subset, key)
+            print("  %-9s min %.4f  median %.4f  max %.4f  <0.05 %d  <0.10 %d  >0.70 %d"
+                  % (name, stats["min"], stats["median"], stats["max"],
+                     stats["lt_0_05"], stats["lt_0_10"], stats["gt_0_70"]))
+        print("")
+    print("[coverage]")
+    pool_cells = coverage_cells(pool)
+    core_cells = coverage_cells(core18)
+    print("  joint cells pool/core18 : %d / %d" % (len(pool_cells), len(core_cells)))
+    print("  cells core18 lacks      : %d" % len(set(pool_cells) - set(core_cells)))
+    print("  core18 cells uncovered  : %d" % len(set(core_cells) - set(pool_cells)))
+    for label, subset in (("pool", pool), ("core18", core18)):
+        bins = Counter(donor_bin(row["donor_count"]) for row in subset)
+        flex = Counter(row["flexibility_class"] for row in subset)
+        print("  %-7s donor 1/2/3/4+ : %d/%d/%d/%d"
+              % (label, bins["1"], bins["2"], bins["3"], bins["4+"]))
+        print("  %-7s flexibility    : rigid %d / semi %d / flexible %d / very %d"
+              % (label, flex["rigid"], flex["semi_flexible"],
+                 flex["flexible"], flex["very_flexible"]))
+    print("  families pool/core18    : %d / %d"
+          % (len({row["family"] for row in pool}),
+             len({row["family"] for row in core18})))
+    print("  fluorinated rows        : %d across %d families"
+          % (sum(1 for row in pool if "fluorinated" in row["functionalization_tags"]),
+             len({row["family"] for row in pool
+                  if "fluorinated" in row["functionalization_tags"]})))
+    print("")
+    print("[core cost, cost_proxy = n_heavy + 2*rotatable_bonds]")
+    core18_cost = sum(cost_proxy(row) for row in core18)
+    core_cost = sum(row["cost_proxy"] for row in core_sel)
+    pool_cost = sum(cost_proxy(row) for row in pool)
+    print("  core18 %d | core %d | pool %d | core/pool %.1f%%"
+          % (core18_cost, core_cost, pool_cost, 100.0 * core_cost / pool_cost))
+    return 0
+
+
 def build_coverage_report(pool, core18, diagnostics, core_sel):
     families = sorted({row["family"] for row in pool})
     lines = []
@@ -1210,14 +1307,13 @@ def build_coverage_report(pool, core18, diagnostics, core_sel):
     add("")
     add("## 6. 结构冗余度量（到最近 pool 成员的 Tanimoto 距离）")
     add("")
-    distances = [r["structural_distance_to_pool"] for r in pool
-                 if r["mol_id"].startswith("P")]
+    distances = [r["structural_distance_to_pool"] for r in new_layer_rows(pool)]
     distances_sorted = sorted(distances)
     if distances_sorted:
         add("新增候选 %d 个；到最近 pool 成员距离：min=%.3f，median=%.3f，max=%.3f。"
             % (len(distances),
                distances_sorted[0],
-               distances_sorted[len(distances_sorted) // 2],
+               statistics.median(distances_sorted),
                distances_sorted[-1]))
         near = [r for r in pool if r["mol_id"].startswith("P")
                 and r["structural_distance_to_pool"] < 0.10]
@@ -1234,12 +1330,11 @@ def build_coverage_report(pool, core18, diagnostics, core_sel):
     add("")
     add("## 7. 与已冻结 18 分子集的关系（结构距离）")
     add("")
-    core_dists = [r["structural_distance_to_core"] for r in pool
-                  if r["mol_id"].startswith("P")]
+    core_dists = [r["structural_distance_to_core"] for r in new_layer_rows(pool)]
     if core_dists:
         core_sorted = sorted(core_dists)
         add("新增候选到 core18 的最小距离：min=%.3f，median=%.3f，max=%.3f。"
-            % (core_sorted[0], core_sorted[len(core_sorted) // 2], core_sorted[-1]))
+            % (core_sorted[0], statistics.median(core_sorted), core_sorted[-1]))
         add("")
         beyond = [r for r in pool if r["mol_id"].startswith("P")
                   and r["structural_distance_to_core"] > 0.70]
@@ -1328,11 +1423,11 @@ def build_coverage_report(pool, core18, diagnostics, core_sel):
     add("| 集合 | n | 成本代理中位数 | 总量 |")
     add("|---|---|---|---|")
     add("| 第一层 18 seed | %d | %.0f | %d |"
-        % (len(tier1_costs), sorted(tier1_costs)[len(tier1_costs) // 2], sum(tier1_costs)))
+        % (len(tier1_costs), statistics.median(tier1_costs), sum(tier1_costs)))
     add("| **本 core 集** | %d | %.0f | **%d** |"
-        % (len(core_costs), core_costs[len(core_costs) // 2], sum(core_costs)))
+        % (len(core_costs), statistics.median(core_costs), sum(core_costs)))
     add("| 全 cheap pool | %d | %.0f | %d |"
-        % (len(pool_costs), pool_costs[len(pool_costs) // 2], sum(pool_costs)))
+        % (len(pool_costs), statistics.median(pool_costs), sum(pool_costs)))
     add("")
     add("core 集把配对计算量控制在 pool 的 %.0f%%（成本代理口径），同时拿到 %d/%d 的联合单元覆盖。"
         % (100.0 * sum(core_costs) / sum(pool_costs), len(core_cells), len(pool_cells)))
@@ -1376,6 +1471,47 @@ def build_coverage_report(pool, core18, diagnostics, core_sel):
     add("- `formal_charge` 全为 0：候选池只含中性母分子，阴离子/盐按 v2 §2.1 不在范围内。")
     add("- ether 家族占比偏高是刻意的（甘醇醚配位数序列 + 氟化醚弱给体轴），"
         "做 family 级统计时必须显式加权说明，不得按分子数直接加权。")
+    add("")
+
+    # ---- errata -----------------------------------------------------------
+    new = new_layer_rows(pool)
+    pool_stats = distance_stats(new, "structural_distance_to_pool")
+    core_stats = distance_stats(new, "structural_distance_to_core")
+    bins = Counter(donor_bin(row["donor_count"]) for row in pool)
+    flex = Counter(row["flexibility_class"] for row in pool)
+
+    add("## 10. 勘误：数值口径修正")
+    add("")
+    add("t7 报告早期引用的下列数值取自**历史中间态构建**，**已作废**，不应再被引用。"
+        "右列由当前产物直接计算，可用一条命令复算：")
+    add("")
+    add("```bash")
+    add("python scripts/build_wp2_pool.py --stats")
+    add("```")
+    add("")
+    add("| 项目 | 曾引用（作废，附来源） | 现行（可复算） |")
+    add("|---|---|---|")
+    add("| `structural_distance_to_pool` min（新增层） | 0.083 — 320 分子版本（裁 C7–C10 链之前，计数指纹） "
+        "| **%.4f** |" % pool_stats["min"])
+    add("| `structural_distance_to_pool` median（新增层） | 0.398 — 同上 320 分子版本 "
+        "| **%.4f** |" % pool_stats["median"])
+    add("| pool 的 donor_count 分布 1/2/3/4+ | 77/111/90/42 — 320 分子版本（四项合计 320） "
+        "| **%d/%d/%d/%d**（合计 %d） |"
+        % (bins["1"], bins["2"], bins["3"], bins["4+"], len(pool)))
+    add("| pool 的柔性分布 rigid/半/柔/极柔 | 84/106/62/68 — 320 分子版本（四项合计 320） "
+        "| **%d/%d/%d/%d**（合计 %d） |"
+        % (flex["rigid"], flex["semi_flexible"], flex["flexible"],
+           flex["very_flexible"], len(pool)))
+    add("| 到 core18 距离 >0.70 的新增候选 | 95 — 320 分子版本**且用位向量指纹**"
+        "（该版本 min=0.000，是位向量对链长不敏感造成的假重复） "
+        "| **%d** |" % core_stats["gt_0_70"])
+    add("")
+    add("作废原因：① 320 分子版本包含后被裁掉的 C7–C10 长链同系物，池规模与所有分布随之变化；"
+        "② 早期用 Morgan **位向量** 指纹，对链长不敏感、会把不同的同系物算成距离 0，"
+        "已改为**计数型**指纹。现行口径见第 6、7 节。")
+    add("")
+    add("纪律：本文件与任何汇报中引用的数值，必须能由 `--stats` 或本文件的生成过程复算；"
+        "无法复现的数字不得引用。")
     add("")
     return "\n".join(lines)
 
@@ -1523,13 +1659,34 @@ def _sha256_file(path):
     return _sha256_bytes(Path(path).read_bytes())
 
 
+def environment_pin():
+    """The interpreter / package set the products are pinned to.
+
+    This block IS compared by ``--check``: building under another rdkit version
+    changes the ETKDG embedding and therefore the geometry, so a mismatch must
+    fail closed instead of silently producing a table that looks the same but
+    is not byte-identical. Machine-specific paths live in
+    ``runtime_environment`` instead, which is excluded from the comparison.
+    """
+    pinned = {"python": platform.python_version()}
+    for name in ("rdkit", "scipy", "numpy"):
+        try:
+            module = __import__(name)
+            pinned[name] = getattr(module, "__version__", None)
+        except Exception:  # pragma: no cover
+            pinned[name] = None
+    pinned["pinned_by"] = (
+        "Lead ruling (t7): the WP2 cheap layer is pinned to Python 3.10.11 + "
+        "rdkit 2026.09.1 + scipy 1.15.3, reached through the .deps-wp2 --target "
+        "tree. Products must not be regenerated under a different interpreter: "
+        "an rdkit version change alters the ETKDG embedding and breaks byte "
+        "identity with the committed table."
+    )
+    return pinned
+
+
 def _tool_versions():
-    versions = {"python": platform.python_version()}
-    try:
-        import rdkit
-        versions["rdkit"] = rdkit.__version__
-    except Exception:  # pragma: no cover
-        versions["rdkit"] = None
+    versions = {}
     # Resolve the source tree explicitly: whether ``electrolyte_ranking`` is
     # importable must not depend on how the caller happened to set sys.path,
     # otherwise the manifest would differ between an interactive run and pytest.
@@ -1677,6 +1834,7 @@ def build_all(rd):
         "rejected": diagnostics["rejected"],
         "tag_agreement_with_frozen": agreement,
         "tools": _tool_versions(),
+        "environment_pin": environment_pin(),
         "runtime_environment": runtime_environment(),
         "descriptor_conventions": "scripts/build_metadata.py (frozen)",
         "structural_distance": "1 - Tanimoto(counting Morgan r=2)",
@@ -1815,11 +1973,16 @@ def main(argv=None):
                         help="do not write; compare generated files with disk")
     parser.add_argument("--summary", action="store_true",
                         help="print counts and exit (no write)")
+    parser.add_argument("--stats", action="store_true",
+                        help="print every ledger-derivable number the report cites "
+                             "(distances, coverage cells, cost) and exit; no write")
     parser.add_argument("--verbose", action="store_true",
                         help="print deduplicated / rejected candidates")
     args = parser.parse_args(argv)
 
     rd = _rdkit()
+    if args.stats:
+        return cmd_stats(rd)
     if args.summary:
         return cmd_summary(rd)
     if args.check:

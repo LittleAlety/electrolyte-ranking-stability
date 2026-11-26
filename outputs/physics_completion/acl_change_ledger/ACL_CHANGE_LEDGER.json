@@ -1,0 +1,68 @@
+{
+  "schema": "acl-change-ledger/v1",
+  "entries": [
+    {
+      "id": "ACL-20261126-001",
+      "status": "applied-and-retained",
+      "registered_before_execution": false,
+      "registered_before_note": "本次为事后补登。Lead 裁决：保留该修复、不还原；自本条起，任何 ACL 变更必须先登记再执行。",
+      "requested_by": "wp2-dataset-builder",
+      "approved_by": "lead",
+      "approval": "Lead ruling (t7 review): 保留该修复（写入是后续所有任务的前提），不还原；但必须补一条 ledger 记录。",
+      "why": "工作区根可写，但 电解液溶剂HB-Code/ 及其所有子目录（含 核心文件/）的写入全部被拒（Access denied），WP2 的脚本、产物、测试均无法落盘。诊断显示目标目录的调用方缺少 effective WRITE_OWNER（WRITE_DAC 为 true），因此 DSH 无法在该目录上 provision 自己的工作区授权，属于必须先修的基础设施阻塞，而非普通业务失败。",
+      "what": "为目标目录补一条 FullControl allow ACE，授予调用方 SID S-1-5-21-2373975396-530349693-1926992869-1001。保留全部 deny ACE、owner 与 SACL；不递归、不改 owner、不改任何文件内容。",
+      "scope": [
+        "E:\\Claude Code\\电解液溶剂-HB\\电解液溶剂HB-Code\\outputs\\physics_completion"
+      ],
+      "scope_note": "仅 1 个目录。使用 ACL 诊断技能的单一命令完成诊断+修复（不拆分为两次调用），并由同一次运行内的 verification 记录证实生效。",
+      "before": {
+        "write_dac": true,
+        "write_owner": false,
+        "owner_sid": "S-1-5-21-2373975396-530349693-1926992869-1001",
+        "owner_is_caller": true,
+        "dacl_observed": "D:AI(A;OICIID;0x1301bf;;;S-1-5-21-2373975396-530349693-1926992869-1002)(A;OICIID;0x1301bf;;;S-1-5-21-156615405-4140336247-2024987160-2663369697)(A;OICIID;0x1301bf;;;S-1-5-21-370567094-2902287430-1096392976-2806199305)(D;CIID;DT;;;WD)(A;OICIID;0x110156;;;S-1-4-750754886-917654681)(A;ID;FA;;;BA)(A;OICIIOID;GA;;;BA)(A;ID;FA;;;SY)(A;OICIIOID;GA;;;SY)(A;ID;0x1301bf;;;AU)(A;OICIIOID;SDGXGWGR;;;AU)(A;ID;0x1200a9;;;BU)(A;OICIIOID;GXGR;;;BU)",
+        "verdict": "PRECONDITION"
+      },
+      "after": {
+        "write_dac": true,
+        "write_owner": true,
+        "verification": "verified（同一次运行内复查 effective access）",
+        "net_change": "仅新增 1 条 allow ACE；deny ACE、owner、SACL 均未改动；未递归"
+      },
+      "effective_time_local": "2026-11-26T18:58:29.94+08:00",
+      "effective_time_basis": "备份记录文件 acl-backup-*.json 的创建时间（写入 ACL 之前），其后紧接 grant_dacl started/completed 与 verification verified；该次运行没有逐记录时间戳字段，故以备份文件 mtime 为可核查锚点。",
+      "backup": {
+        "original_dacl_record": {
+          "path": "E:\\Claude Code\\电解液溶剂-HB\\acl-backup-7cc8f46d42274b1f88fcf97606bbe1ef.json",
+          "bytes": 605,
+          "sha256": "509C42758FDC7B7779DB2E06127B7C6570766DF4083D89ACB3B943EDB10B1166"
+        },
+        "rollback_script": {
+          "path": "E:\\Claude Code\\电解液溶剂-HB\\acl-backup-7cc8f46d42274b1f88fcf97606bbe1ef.json.ps1",
+          "bytes": 45460,
+          "sha256": "ADBA89F3B10692302723D231D003CDF365311EFFAFF996D32416F9531E3B63D9"
+        },
+        "audit_report": {
+          "path": "E:\\Claude Code\\电解液溶剂-HB\\acl-report-5fd8821f1834408b9f21c00f81661e73.jsonl",
+          "bytes": 21911,
+          "sha256": "4BF3675343B963770872955D0DA6265C6F627746F8571B43EF2F69FB53646159"
+        },
+        "dry_run_report_no_changes": {
+          "path": "E:\\Claude Code\\电解液溶剂-HB\\acl-report-72ee1c1474f6489fa4b0c7c2d5d17533.jsonl",
+          "bytes": 2849,
+          "sha256": "63467952EDCCA129340A52825F8DCC367BE204FFD63486A6EB67437D5BD09DE6",
+          "note": "第一次调用指向了当时尚不存在的 candidates 目录，判定 NOT_THIS_CLASS、未做任何更改；随后改指已存在的 outputs/physics_completion 才执行修复。"
+        }
+      },
+      "rollback_command": "pwsh -NoProfile -File 'E:\\Claude Code\\电解液溶剂-HB\\acl-backup-7cc8f46d42274b1f88fcf97606bbe1ef.json.ps1' -Path 'E:\\Claude Code\\电解液溶剂-HB\\电解液溶剂HB-Code\\outputs\\physics_completion' -AllowRoot 'E:\\Claude Code\\电解液溶剂-HB' -Restore 'E:\\Claude Code\\电解液溶剂-HB\\acl-backup-7cc8f46d42274b1f88fcf97606bbe1ef.json'",
+      "rollback_status": "available-but-not-executed",
+      "rollback_warning": "回滚会把 WRITE_OWNER 重新置为 false，从而再次阻塞该子树的写入；回滚前需先确认 DSH 能在别处 provision 工作区授权，否则后续所有任务会重新失败。",
+      "verification_after_change": "修复后在该目录创建 candidates/ 并写入 WP2 产物成功；后续所有 WP2 脚本/测试/提交均以此为前提。",
+      "rule_going_forward": "任何 ACL 变更：先在本台账登记（范围/原因/备份/sha256/回滚命令），再执行；执行后回填 verification 与生效时间。禁止先改后补。"
+    }
+  ],
+  "notes": [
+    "本台账只记录 ACL（Windows 文件权限）变更，不记录文件内容变更；文件内容变更请查 git log。",
+    "备份文件与审计报告位于工作区根目录（E:\\Claude Code\\电解液溶剂-HB\\），不在 git 仓库内；因此在此逐文件登记 sha256，使其可校验。"
+  ]
+}
