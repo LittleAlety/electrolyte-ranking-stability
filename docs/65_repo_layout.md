@@ -25,7 +25,7 @@
 | `docs/` | 文档：`NN_*.md` 保留历史稳定链接，`progress/` 按研究主题分散原 README 周志，另含协议、结论迁移表、结题报告和本骨架图；`docs/assets/` 是终端站点的静态资源；站点入口三件在 `docs/` 顶层：`index.html`、`404.html`、`.nojekyll` | 是 |
 | `outputs/` | 全部产物：`weekNN/` 逐阶段载荷 + `manifest.json`、`physics_completion/` 新阶段、`figures/`、`gate1/`、`state_identity/`、`decision_state/`、`phase2_p1a/`、`smoke/`、`_tools/`、`_weekNN_scratch/` | 是（镜像到仓库外 `成果输出（part2）`） |
 | `scripts/` | 入口脚本：顶层扁平历史入口 + `production/`（当前生产流程，六分类）+ `wp_production/`（历史入口兼容层） | 源码；生成器与关键测试随 week44 收录 |
-| `src/electrolyte_ranking/` | 可复用库（17 个模块）：`orca`、`xtb`、`qc`、`provenance`、`uncertainty`、`ranking`、`robustness`、`decision_state`、`paper`、`toolchain`、`pc_batch`、`wp2`、`wp3`、`wp4`、`wp5`、`wp6`、`wp7`（`wp2`–`wp7` 属**旧** WP 编号，见 §2.1） | 部分（`pc_batch.py` 随 week44 收录） |
+| `src/electrolyte_ranking/` | 可复用库（18 个模块）：`orca`、`xtb`、`qc`、`provenance`、`uncertainty`、`ranking`、`robustness`、`decision_state`、`paper`、`toolchain`、`pc_batch`、`wp2`、`wp3`、`wp3_production`、`wp4`、`wp5`、`wp6`、`wp7`（`wp2`–`wp7` 属**旧** WP 编号，见 §2.1；`wp3_production` 是 **v2.1/v3.0 新体系** 的 WP3 生产契约模块） | 部分（`pc_batch.py` 随 week44 收录；`wp3_production.py` 随 WP3 生产批次收录） |
 | `structures/` | 起始几何：`conformers/`（构象池）、`li_motifs/`（Li 配位 motif）、`microsolvation/`（微溶剂化） | 是 |
 | `tests/` | pytest 契约：生成器 `--check`、镜像一致性、冻结哈希、脚本索引、骨架覆盖等 | 部分（`test_physics_completion_batch.py` 随 week44 收录） |
 | `work/` | 运行期暂存：队列 stdout、生成器基线缓存、监守单实例锁、ORCA scratch | **否**（`.gitignore` 忽略 `work/*`，仅 3 个文件白名单） |
@@ -45,10 +45,12 @@
 - 特殊命名的周：`week22_hardening/`（W22-H 复核）、`week24_corealign/`（Week 24 主协变对齐）。
 - 跨阶段公共产物：`figures/`（含 F59-F64 六张主图）、`gate1/`、`state_identity/`、
   `decision_state/`、`phase2_p1a/`、`smoke/`。
-- 新阶段批次：`physics_completion/`，其下 17 个子包：
+- 新阶段批次：`physics_completion/`，其下 18 个子包：
   `active_learning/`、`anchor/`、`closure/`、`compliance/`、`cost/`、`definition/`、`ensembles/`、
   `explicit_ligand/`、`free_states/`、`li_motif_sampling/`、`li_states/`、`method_audit/`、
-  `ml/`、`pair_evidence/`、`provenance/`、`sampling/`、`state_identity/`。
+  `ml/`、`pair_evidence/`、`production/`、`provenance/`、`sampling/`、`state_identity/`。
+  其中 `production/` 是 **WP3（P1v/P1a/P2）** 的批次目录：`wp3_status_audit_v1.{json,md}`
+  （零新增计算的状态链审计）与 `wp3_manifest_v1.{json,md}`（待授权的生产 manifest）。
 - 历史试算暂存：`_tools/`、`_weekNN_scratch/`（被 `.gitignore` 的 `outputs/_*/` 忽略）。
 
 ## 2. 周编号与 WP 的对应
@@ -105,7 +107,7 @@ week36 与 week44 只存在于 part2 镜像。
 | 位置 | 职责 | 约定 |
 | --- | --- | --- |
 | `scripts/` 顶层 | 被冻结产物引用的历史入口 + 全局工具（构建器、审计、图） | 顶层扁平 **169** 个入口（166 `*.py` + 3 `*.ps1`）；**不物理搬动**：`outputs/week2/SHA256SUMS`、`outputs/week3/SHA256SUMS` 与 `manifest.json` 里记的是这些路径，搬动即破坏可追溯性 |
-| `scripts/production/` | **当前生产流程**，按职责分六类 | `jobs/`（提交/队列/监守）、`ingest/`（回收与导入）、`validation/`（QC/身份/证据门）、`ensembles/`（候选/覆盖/去重/恢复/采样）、`analysis/`（排序/学习/成本/合规）、`release/`（产物/镜像/归档/收口） |
+| `scripts/production/` | **当前生产流程**，按职责分七类 | `jobs/`（提交/队列/监守）、`ingest/`（回收与导入）、`validation/`（QC/身份/证据门）、`ensembles/`（候选/覆盖/去重/恢复/采样）、`analysis/`（排序/学习/成本/合规）、`release/`（产物/镜像/归档/收口）、`wp3/`（**WP3 redox 生产清单与状态链审计**：P1v/P1a/P2 的腿结构、构象数、核时与可交付矩阵） |
 | `scripts/wp_production/` | **历史入口兼容层**（HISTORICAL_ENTRY） | 每个 `*.py` 都是转发文件：在本模块命名空间内 exec 真实实现。删除即让一个已登记路径悬空 |
 
 - **命名族**：`build_*`（生成器，多数带 `--check`）、`run_*`（执行器 / 队列）、
@@ -133,6 +135,8 @@ week36 与 week44 只存在于 part2 镜像。
 
 | 脚本（`.py`） | 职责 | 主要输入 → 输出 |
 | --- | --- | --- |
+| `wp3/build_wp3_status_audit.py` | **WP3 状态链审计（零新增计算）**：把现有账本读成「六个 redox 量（P1v/P1a/P2 × 氧化/还原）哪些真能交付」的证据表。逐腿把「SCF → 几何（五项阈值）→ 频率 → 身份 → 成员 QC」判成 fail-closed 三态（证据缺失记 UNKNOWN，绝不写 PASS）；频率段用 ORCA 日志里的原子数核对 `n_freq == 3N`；同时把 `outputs/phase2_p1a` 的 r2SCAN-3c/无频率/无阴离子记录登记为 pilot，禁止冒充生产 P1a | `production_ensemble_structures.csv` + `production_ensemble_labels.csv` + `cost/production_cost_ledger.csv` + `outputs/phase2_p1a/**` + 腿日志 → `outputs/physics_completion/production/wp3_status_audit_v1.{json,md}` |
+| `wp3/build_wp3_manifest_v1.py` | **WP3 生产 manifest（待授权）**：按 `electrolyte_ranking.wp3_production` 的契约生成 12 分子 × {M, M_plus, M_minus} 的腿清单（气相 P1v 单点 / P1a 弛豫 / SMD 还原轴），构象数用已登记策略（首轮每态 3、采样审计 4 分子扩到 6），核时用成本账本**实测中位数**、无实测项显式标 assumption；分 Tier 1/2/3 与 20% 救援预留；已存在的 SMD M/M_plus 腿标记复用而不是重算；`manifest_hash` 供 Lead 授权存档 | 成本账本 + `production_ensemble_labels.csv` + 冻结配置 → `outputs/physics_completion/production/wp3_manifest_v1.{json,md}` |
 | `jobs/run_wp2_queue.py` | 12 主集分子 × 5 腿 = **60 条腿**（{`M`,`M_tzvpd`,`M_plus`,`LiM_plus`,`LiM_2plus`}）的幂等队列器：统一调度、并发上限（3 worker × 4 核）、断点续跑、逐次开跑与周期复查 `smpd`；覆盖范围与 `physics_completion_set.csv` 的 `in_main=true` 集合由 `tests/test_wp2_queue_scope.py` 钉死 | 队列登记表 → `work/wp2prod/**` 现场 + `_queue_<NAME>_<STATE>.out` |
 | `jobs/prepare_hpc_main_remaining.py` | 把队列 `missing` 的腿打成**超算任务包**（`tasks/<name>/<state>/` + `job.inp` + `geom.xyz` + `inputs.sha256`，17+18 分批 + `manifest.json` 记源文件 sha256）；只准备，不上传、不提交、不跑 ORCA | 队列 `inventory()` → `work/hpc_main_remaining_17_18/` |
 | `jobs/submit_hpc_batch.py` | 受控提交已冻结的 HPC 包：提交前核验包清单、任务身份、输入哈希、并发上限与 Slurm 现有占用；提供只读预检，实际提交必须显式启用，防止观察超时造成重复投递 | 冻结任务包 + Slurm 现场 → 单次 `sbatch` 作业号与提交记录 |
