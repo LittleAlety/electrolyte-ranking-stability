@@ -44,6 +44,25 @@ cd 电解液溶剂HB-Code
 > `emit_wp2.py`（重打补丁）本身**不需要** scipy，项目 venv 可跑；它写完生成器后，
 > **运行**生成器仍须用 review venv。
 
+### 2.1 重生成产物时的一个坑（本机实测）
+
+review venv 能**算**，但在本机受限进程下**不能写** `电解液溶剂HB-Code/` 子树
+（低完整性级别 + 该目录无 Low 标签）。所以"重生成"不能直接跑
+`build_physics_completion_batch.py`（写盘那一步会 `PermissionError`）。
+实测可用的流程是**算—转—拷**：
+
+```bash
+# 1) 用 review venv 计算，把产物写到可写区（工作区根 _staging> 这一层是可写的）
+./.venv-review-20261103/Scripts/python.exe -B _staging/regen_batch.py   # 内部调 gen.build_all()
+# 2) 把需要的文件拷回仓库（shell 写入不受该限制）
+cp _staging/gen_out/outputs/week39/wp2_acceptance.csv 电解液溶剂HB-Code/outputs/week39/
+# 3) 用 review venv 复核（只读）
+../.venv-review-20261103/Scripts/python.exe -B scripts/build_physics_completion_batch.py --check
+```
+
+2026-11-26 用这条流程重生成 5 个产物（acceptance + docs/60 + manifest + summary + labels），
+`--check` 仍报 **89 files byte-identical**；全程**没有**向 `.venv` 装任何包。
+
 ---
 
 ## 3. 硬规则（三条）
