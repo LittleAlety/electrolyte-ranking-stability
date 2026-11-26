@@ -79,7 +79,30 @@
 
 **不合并声明：** 本文件不产生任何合并后的等级列，也不写回两张来源表；逐位置记录同时保留两边的原始字段与各自的证据哈希
 
-## 6. 复现与自检
+## 7. 续篇：week4 日志 vs V3 的 `geometry_opt_input`（并入 t13 的 producer_opt_evidence）
+
+完整对账在 **`config\geometry_source_attribution_v1.json`**（sha256 `c29eb4d05e51efee…`，schema `geometry_source_attribution/v1`）；下面是摘要，数字由该文件给出、不在此重算。
+
+| 量 | 实测 |
+|---|---|
+| 腿数 | 60 |
+| `superseded_numfreq/` 下有 Opt 日志 | 60 |
+| 该日志含收敛声明 | 60 |
+| 日志末几何 == 标签几何 | 60 |
+| 标签几何归属 | {'ATTRIBUTABLE': 60} |
+| Opt 等级 | {'TightOpt': 58, 'VeryTightOpt': 2} |
+| t13 行数 → 建议升级 | 48 → 48 |
+
+**两阶段链：** G1 --week4 r2SCAN-3c Opt--> G2 == 腿的 geom.xyz --superseded wB97X-D4 TightOpt Opt NumFreq--> <MOL>_<STATE>_opt.xyz（标签几何）；生产 AnFreq 在标签几何上跑（59/60；TMP|LiM_plus 例外）
+
+**这条续篇解决了两个看似互斥的问题：**
+
+- V3 与 MAIN 的冲突：V3 说的是标签几何的生产者（superseded Opt），MAIN 说的是起点几何旁边的 producer input
+- t13 的 LOG_INPUT_SOURCE_SPLIT：week4 日志是**起点几何**的生产者，不是标签几何的生产者；两者是同一链的两级
+
+**边界不变：** 等级口径仍是 58 TightOpt + 2 VeryTightOpt（`OPT_TIER_MISMATCH` 成立，冻结的 VeryTightOpt 从未在 58 个生产位置执行）；C01 的 `BASIS_MISMATCH` 属**起点阶段**，标签几何阶段是 wB97X-D4——两级不能混成一句。
+
+## 8. 复现与自检
 
 ```bash
 cd 电解液溶剂HB-Code

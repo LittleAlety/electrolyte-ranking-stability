@@ -61,6 +61,9 @@ V3_SUMMARY = SRC / "GEOMETRY_PROVENANCE_V3_summary.json"
 MAIN_SUMMARY = SRC / "GEOMETRY_PROVENANCE_MAIN_summary.json"
 OUT_JSON = REPO / "config" / "geometry_provenance_reconciliation_v1.json"
 OUT_MD = REPO / "config" / "geometry_provenance_reconciliation_v1.md"
+#: t14 第 1 项续篇（并入 t13 的 producer_opt_evidence）：它回答"week4 日志 vs V3 的
+#: geometry_opt_input 谁是谁"，本文件只引用它的摘要与哈希，不复制它的逐腿数据。
+ATTRIBUTION_JSON = REPO / "config" / "geometry_source_attribution_v1.json"
 
 SCHEMA = "geometry_provenance_reconciliation/v1"
 
@@ -413,7 +416,44 @@ def render_md(payload: dict) -> str:
         "",
         "**不合并声明：** %s" % dec["no_merge"],
         "",
-        "## 6. 复现与自检",
+        "## 7. 续篇：week4 日志 vs V3 的 `geometry_opt_input`（并入 t13 的 producer_opt_evidence）",
+        "",
+    ]
+    ra = payload["related_attribution"]
+    if ra.get("status") != "built":
+        lines += ["续篇尚未生成（`%s`）；请先跑 `build_geometry_source_attribution.py`。" % ra.get("path", "")]
+    else:
+        dg = ra["digest"]
+        lines += [
+            "完整对账在 **`%s`**（sha256 `%s…`，schema `%s`）；下面是摘要，数字由该文件给出、不在此重算。" % (
+                ra["path"], ra["sha256"][:16], ra["schema"]),
+            "",
+            "| 量 | 实测 |",
+            "|---|---|",
+            "| 腿数 | %s |" % dg.get("n_legs"),
+            "| `superseded_numfreq/` 下有 Opt 日志 | %s |" % dg.get("superseded_opt_log_present"),
+            "| 该日志含收敛声明 | %s |" % dg.get("superseded_opt_log_with_converged_marker"),
+            "| 日志末几何 == 标签几何 | %s |" % dg.get("superseded_final_equals_label"),
+            "| 标签几何归属 | %s |" % dg.get("attribution"),
+            "| Opt 等级 | %s |" % dg.get("level_tokens"),
+            "| t13 行数 → 建议升级 | %s → %s |" % (dg.get("t13_rows"), dg.get("t13_upgrades_proposed")),
+            "",
+            "**两阶段链：** %s" % ra["two_stage_chain"],
+            "",
+            "**这条续篇解决了两个看似互斥的问题：**",
+            "",
+        ]
+        for item in ra["resolves"]:
+            lines.append("- %s" % item)
+        lines += [
+            "",
+            "**边界不变：** 等级口径仍是 58 TightOpt + 2 VeryTightOpt（`OPT_TIER_MISMATCH` 成立，"
+            "冻结的 VeryTightOpt 从未在 58 个生产位置执行）；C01 的 `BASIS_MISMATCH` 属**起点阶段**，"
+            "标签几何阶段是 wB97X-D4——两级不能混成一句。",
+        ]
+    lines += [
+        "",
+        "## 8. 复现与自检",
         "",
         "```bash",
         "cd 电解液溶剂HB-Code",
@@ -425,6 +465,40 @@ def render_md(payload: dict) -> str:
         "",
     ]
     return "\n".join(lines) + "\n"
+
+
+def related_attribution() -> dict:
+    """读续篇（几何归属）的摘要 + 哈希；缺文件时明确写 not_built，不猜。"""
+    if not ATTRIBUTION_JSON.is_file():
+        return {"status": "not_built", "path": str(ATTRIBUTION_JSON.relative_to(REPO))}
+    payload = json.loads(ATTRIBUTION_JSON.read_text(encoding="utf-8"))
+    summary = payload.get("summary", {})
+    return {
+        "status": "built",
+        "path": str(ATTRIBUTION_JSON.relative_to(REPO)),
+        "schema": payload.get("schema", ""),
+        "sha256": sha256_file(ATTRIBUTION_JSON),
+        "digest": {
+            "n_legs": summary.get("n_legs"),
+            "superseded_opt_log_present": summary.get("superseded_opt_log_present"),
+            "superseded_opt_log_with_converged_marker": summary.get(
+                "superseded_opt_log_with_converged_marker"),
+            "superseded_final_equals_label": summary.get(
+                "superseded_final_equals_label_within_tol"),
+            "attribution": summary.get("attribution"),
+            "level_tokens": summary.get("level_tokens"),
+            "t13_rows": summary.get("t13_rows"),
+            "t13_upgrades_proposed": summary.get("t13_upgrades_proposed"),
+        },
+        "two_stage_chain": (
+            "G1 --week4 r2SCAN-3c Opt--> G2 == 腿的 geom.xyz --superseded wB97X-D4 TightOpt "
+            "Opt NumFreq--> <MOL>_<STATE>_opt.xyz（标签几何）；生产 AnFreq 在标签几何上跑"
+            "（59/60；TMP|LiM_plus 例外）"),
+        "resolves": [
+            "V3 与 MAIN 的冲突：V3 说的是标签几何的生产者（superseded Opt），MAIN 说的是起点几何旁边的 producer input",
+            "t13 的 LOG_INPUT_SOURCE_SPLIT：week4 日志是**起点几何**的生产者，不是标签几何的生产者；两者是同一链的两级",
+        ],
+    }
 
 
 def build_outputs() -> dict:
@@ -443,6 +517,7 @@ def build_outputs() -> dict:
         "difference_matrix": built["matrix"],
         "reason_counts": built["reasons"],
         "decision": decision(),
+        "related_attribution": related_attribution(),
         "positions": built["positions"],
         "no_merge": True,
     }
