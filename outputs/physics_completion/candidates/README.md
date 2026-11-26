@@ -32,7 +32,28 @@
 `.venv`（Python 3.12）下重装重生成**：rdkit 版本变化会改变 ETKDG 嵌入，进而改变 P0 的
 几何与数值，破坏与已提交表的字节一致性。
 
+三条硬规则：
+
+1. **Python 3.10 是唯一支持的解释器**；`.venv`（3.12）**不受支持**，不要往 `.venv` 装 scipy
+   当作替代路径（那会产出「看起来一样」的表，是最危险的失败）。
+2. **`.deps-wp2` 不是安装契约**，它必须用 `scripts/bootstrap_wp2_env.ps1` 重建；该脚本会先
+   逐条校验 4 个 wheel 的 sha256，任一不符即停、什么都不安装。
+3. **入口 fail-closed**：两个脚本启动时先比对解释器与 rdkit/numpy（P0 还要 scipy）版本，
+   不符直接退出并打印 bootstrap 指引——没有自动降级。
+
 ### bootstrap（从项目自带离线 wheel 重建）
+
+**首选一条命令**（自动校验 4 个 wheel 的 sha256、自动绕开中文路径的 `--find-links` 问题、
+装完自检版本）：
+
+```powershell
+pwsh ./scripts/bootstrap_wp2_env.ps1              # 重建 .deps-wp2
+pwsh ./scripts/bootstrap_wp2_env.ps1 -VerifyOnly  # 只校验 wheel，不安装
+pwsh ./scripts/bootstrap_wp2_env.ps1 -Force       # 先删 .deps-wp2 再重建
+$env:PYTHONPATH = '<workspace>/.deps-wp2'
+```
+
+下面是等价的**手工**步骤，用于理解脚本做了什么或脚本不可用时兜底。
 
 wheel 来源：`E:\Claude Code\电解液溶剂-HB\.venv-review-20261103\wheels`，其中 cp310 的四个包为
 

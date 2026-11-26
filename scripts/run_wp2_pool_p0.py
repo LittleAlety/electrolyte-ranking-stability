@@ -60,8 +60,14 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
+from build_wp2_pool import require_pinned_environment, runtime_environment  # noqa: E402
+
+# Guard BEFORE the heavy imports: ``run_broad_pool_p0`` pulls in scipy at import
+# time, so an unpinned interpreter would otherwise die with a raw
+# ModuleNotFoundError instead of the actionable bootstrap instructions.
+require_pinned_environment("run_wp2_pool_p0.py", need_scipy=True)
+
 import run_broad_pool_p0 as rb  # noqa: E402  (frozen protocol owner)
-from build_wp2_pool import runtime_environment  # noqa: E402
 from electrolyte_ranking import toolchain  # noqa: E402
 
 POOL_CSV = REPO_ROOT / "outputs" / "physics_completion" / "candidates" / "wp2_cheap_pool.csv"

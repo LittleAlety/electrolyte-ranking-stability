@@ -1659,6 +1659,96 @@ def _sha256_file(path):
     return _sha256_bytes(Path(path).read_bytes())
 
 
+# ---------------------------------------------------------------------------
+# Pinned interpreter guard (task t19)
+# ---------------------------------------------------------------------------
+#: The one interpreter this layer supports. This is not a preference: a
+#: different rdkit build changes the ETKDG embedding, which changes P0 geometry
+#: and therefore breaks byte identity with the committed table.
+PINNED_PYTHON = (3, 10)
+PINNED_VERSIONS = {"rdkit": "2026.09.1", "scipy": "1.15.3", "numpy": "2.2.6"}
+
+BOOTSTRAP_HINT = (
+    "WP2 cheap layer supports Python 3.10.11 + rdkit 2026.09.1 + scipy 1.15.3 + "
+    "numpy 2.2.6 only.\n"
+    "Fix:\n"
+    "  1) pwsh ./scripts/bootstrap_wp2_env.ps1   "
+    "(verifies the 4 wheel sha256 and rebuilds .deps-wp2)\n"
+    "  2) $env:PYTHONPATH = '<workspace>/.deps-wp2'\n"
+    "  3) run again with the Python 3.10 interpreter\n"
+    ".venv (Python 3.12) is NOT supported for WP2 products -- do not regenerate "
+    "there: a different rdkit changes ETKDG embedding and breaks byte identity."
+)
+
+
+def environment_report(*, need_scipy=True, python_version=None, module_versions=None):
+    """Compare this interpreter with the pin, without raising.
+
+    ``python_version`` and ``module_versions`` can be injected so the decision
+    logic is testable: the guard is exactly the thing that must fail closed, so
+    its verdict has to be checkable without actually launching a wrong
+    interpreter.
+    """
+    if python_version is None:
+        python_version = tuple(sys.version_info[:2])
+    elif isinstance(python_version, str):
+        parts = python_version.split(".")
+        python_version = (int(parts[0]), int(parts[1]))
+    python_version = tuple(python_version[:2])
+
+    required = ["rdkit", "numpy"] + (["scipy"] if need_scipy else [])
+    if module_versions is None:
+        resolved = {}
+        for name in required:
+            try:
+                module = __import__(name)
+                resolved[name] = getattr(module, "__version__", None)
+            except Exception:  # pragma: no cover - the absent case is a result
+                resolved[name] = None
+    else:
+        resolved = {name: module_versions.get(name) for name in required}
+
+    problems = []
+    if python_version != PINNED_PYTHON:
+        problems.append("python is %d.%d, pinned %d.%d"
+                        % (python_version[0], python_version[1],
+                           PINNED_PYTHON[0], PINNED_PYTHON[1]))
+    for name in required:
+        expected = PINNED_VERSIONS[name]
+        actual = resolved.get(name)
+        if actual is None:
+            problems.append("%s is not importable (pinned %s)" % (name, expected))
+        elif actual != expected:
+            problems.append("%s is %s, pinned %s" % (name, actual, expected))
+
+    return {
+        "python": "%d.%d" % python_version,
+        "expected_python": "%d.%d" % PINNED_PYTHON,
+        "checked_modules": required,
+        "versions": resolved,
+        "expected_versions": {name: PINNED_VERSIONS[name] for name in required},
+        "matches": not problems,
+        "problems": problems,
+    }
+
+
+def require_pinned_environment(entry, *, need_scipy=True, **overrides):
+    """Exit with the bootstrap instructions when the interpreter is not pinned.
+
+    There is no fallback and no silent downgrade: an unpinned interpreter is
+    refused, because producing a table that merely *looks* the same is the exact
+    failure this guard exists to prevent.
+    """
+    report = environment_report(need_scipy=need_scipy, **overrides)
+    if report["matches"]:
+        return report
+    detail = "\n".join("  - " + problem for problem in report["problems"])
+    raise SystemExit(
+        "%s: refusing to run outside the pinned WP2 environment.\n%s\n%s"
+        % (entry, detail, BOOTSTRAP_HINT)
+    )
+
+
 def environment_pin():
     """The interpreter / package set the products are pinned to.
 
@@ -1967,6 +2057,9 @@ def main(argv=None):
             stream.reconfigure(encoding="utf-8", errors="replace")
         except (AttributeError, ValueError):  # pragma: no cover
             pass
+    # Fail closed before doing anything else: an unpinned interpreter must not
+    # even get as far as producing a table that looks like the committed one.
+    require_pinned_environment("build_wp2_pool.py", need_scipy=False)
     parser = argparse.ArgumentParser(
         description="Build the WP2 cheap pool and core selection (task t7).")
     parser.add_argument("--check", action="store_true",

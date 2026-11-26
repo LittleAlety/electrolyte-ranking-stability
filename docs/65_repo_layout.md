@@ -362,3 +362,39 @@ anchors → emit-wp2 → generator → provenance → state-identity → anchor-
   队列停掉后重建归档再核验才应回到 0 不符。所以门禁只在 20/20 时生效，针对的正是
   「拿着过期归档声称可复核」这种唯一不能容忍的情形；「归档能被重新解析」因此是**可执行、可复算**的断言，不是一句口号。
 
+## 8. WP2 cheap 层的规范解释器（钉死 3.10）
+
+WP2 的 cheap 层（`scripts/build_wp2_pool.py`、`scripts/run_wp2_pool_p0.py`）只支持**一个**解释器：
+
+| 组件 | 版本 |
+|---|---|
+| Python | **3.10.11** |
+| rdkit | **2026.09.1** |
+| scipy | **1.15.3** |
+| numpy | **2.2.6** |
+
+**为什么必须钉死**：P0 几何由 RDKit ETKDG 嵌入生成，rdkit 换一个小版本就会改变嵌入结果，
+进而改变 xTB 优化得到的几何与 P0 数值，与已提交的表**不再字节一致**。这是产物的可复现条件，不是偏好。
+
+**`.venv`（Python 3.12）不受支持**，也不要把 scipy 装进 `.venv` 当替代路径：那样能得到「看起来一样」
+的表，恰恰是最危险的失败。若将来确需变更，属版本化决定，且不得用于 WP2 产物生成。
+
+**`.deps-wp2` 不是安装契约**：它是 `pip --target` 出来的依赖树，位于 git 仓库**之外**
+（`<workspace>/.deps-wp2`），干净克隆里不存在。重建方式：
+
+```powershell
+pwsh ./scripts/bootstrap_wp2_env.ps1              # 校验 4 个 wheel 的 sha256 后重建
+pwsh ./scripts/bootstrap_wp2_env.ps1 -VerifyOnly  # 只校验，不安装
+$env:PYTHONPATH = '<workspace>/.deps-wp2'
+```
+
+脚本把 4 个 wheel 的 sha256 硬编码在自身里，并由 `tests/test_wp2_env_guard.py` 强制它与
+`wp2_pool_manifest.json` 的 `runtime_environment.offline_wheels_sha256` 一致；任一不符即停、
+打印 expected/actual，**什么都不安装**。脚本刻意保持 ASCII-only（Windows PowerShell 5.1
+会把无 BOM 的 UTF-8 误读为 ANSI）。
+
+**入口 fail-closed**：两个入口脚本在做任何事之前先比对解释器与 rdkit/numpy（P0 还要 scipy）版本，
+不符则 `SystemExit` 并打印 bootstrap 指引。`run_wp2_pool_p0.py` 的 guard 排在
+`import run_broad_pool_p0` **之前**，否则错误解释器会先死在 scipy 的裸 `ModuleNotFoundError` 上。
+没有自动降级、没有 fallback。
+
