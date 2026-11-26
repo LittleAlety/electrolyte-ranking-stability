@@ -45,13 +45,17 @@
 - 特殊命名的周：`week22_hardening/`（W22-H 复核）、`week24_corealign/`（Week 24 主协变对齐）。
 - 跨阶段公共产物：`figures/`（含 F59-F64 六张主图）、`gate1/`、`state_identity/`、
   `decision_state/`、`phase2_p1a/`、`smoke/`。
-- 新阶段批次：`physics_completion/`，其下 18 个子包：
-  `active_learning/`、`anchor/`、`closure/`、`compliance/`、`cost/`、`definition/`、`ensembles/`、
-  `explicit_ligand/`、`free_states/`、`li_motif_sampling/`、`li_states/`、`method_audit/`、
-  `ml/`、`pair_evidence/`、`production/`、`provenance/`、`sampling/`、`state_identity/`。
+- 新阶段批次：`physics_completion/`，其下 23 个子包：
+  `acl_change_ledger/`、`active_learning/`、`anchor/`、`candidates/`、`closure/`、`compliance/`、
+  `cost/`、`definition/`、`ensembles/`、`explicit_ligand/`、`free_states/`、`frontier/`、
+  `li_coordination/`、`li_motif_sampling/`、`li_states/`、`method_audit/`、`ml/`、`pair_evidence/`、
+  `production/`、`provenance/`、`recovery/`、`sampling/`、`state_identity/`。
   其中 `production/` 是 **WP3（P1v/P1a/P2）** 的批次目录：`wp3_status_audit_v1.{json,md}`
   （零新增计算的状态链审计）与 `wp3_manifest_v1.{json,md}`（待授权的生产 manifest）。
-- 历史试算暂存：`_tools/`、`_weekNN_scratch/`（被 `.gitignore` 的 `outputs/_*/` 忽略）。
+  `candidates/` 是 **WP2（t7）** 的 cheap pool / core 集产物目录（含 README、manifest、P0 表）；
+  `acl_change_ledger/` 是 Windows 文件权限变更台账（范围 / 备份 sha256 / 回滚命令）。
+- 历史试算暂存：`_tools/`、`_weekNN_scratch/`、`_wp2_scratch/`（被 `.gitignore` 的 `outputs/_*/`
+  忽略；`_wp2_scratch/` 是 WP2 P0 层的逐分子 xTB 记录缓存）。
 
 ## 2. 周编号与 WP 的对应
 
@@ -146,6 +150,18 @@ week36 与 week44 只存在于 part2 镜像。
      （提示写 `dir/*`）。原因：WP2 写 `--allow outputs/physics_completion/candidates/` 时，
      fnmatch 只匹配该字符串本身、不匹配子路径，自家 7 条全被报 FOREIGN——一次误报就足以让人
      以为提交越界。`--list-groups` 会打印这条规则与三种 `--allow` 语法。
+     **三条提交形状规则**（2026-11-26 WP2 事故复盘，Lead 采纳）：
+     1. **只按文件名 `git add`**，不用目录级 pathspec（`git add -- <dir>/`）。目录级 add 会把
+        当次该目录下所有变更一次性挂上索引，敞口大小由目录内容决定，而不是由你要提交的内容决定。
+     2. **`git add` 与 `git commit` 必须紧邻执行**，中间不跑构建 / `--check` / pytest 等长验证。
+        验证要嘛放在 add 之前（对工作树），要嘛放在 commit 之后（对已提交内容）。
+        实测反例：某次 19:20 `add`、19:26 `commit`，中间跑了 6 轮验证，队友在此期间看到
+        3 条自有路径挂在索引里。
+     3. **提交前双核对**（已有）：`check_commit_scope.py --staged` + `git status --short`
+        只列出自己的路径。
+     **所有人都要注意：暂存区是共享的**——你 `git add` 的东西会在别人 `commit` 时被一起带走
+     （`f2cd883` 正是这样把 wp0 已 `add` 未 `commit` 的 12 个文件卷走的）。"先挂上去、等会儿
+     再提交"这个动作本身就有风险，不是无害的中间态。
 - **`registry.json`** 是「旧路径 → 新路径 + 分类」的唯一权威表；生成器、兼容入口、索引都从它派生。
 
 ### 3.1 `scripts/production/` 逐脚本职责
