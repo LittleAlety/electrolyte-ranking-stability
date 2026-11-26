@@ -19,7 +19,8 @@ t2 的 72 个源文件（blob 被归一化成 LF）、WP3 pilot 的 `start.xyz`�
 6. `-text` 例外目录必须同时出现在白名单里，且白名单条目必须有对应 `-text` 规则。
 
 历史债：`outputs/` 下有 291 个文本产物**工作树**是 CRLF，但 **git blob 全是 LF**
-（干净克隆不受影响，只是本地字节与克隆不同）。它们登记在
+（干净克隆不受影响，只是本地字节与克隆不同）；另有 37 个 CRLF blob **只在字节 pin 的 `-text`
+目录内**（那是被 pin 的原始字节，豁免口径必须写出来，否则 `grep -c i/crlf` 会得到 37）。它们登记在
 `scripts/production/validation/lf_legacy_debt.txt`，测试按「只许缩小」的口径盯住：
 新生成物不得再新增 CRLF，盘点到旧债时不再报警。
 
@@ -145,22 +146,39 @@ def test_each_lf_exempt_dir_has_tracked_files() -> None:
 
 
 def test_outputs_blobs_are_lf_outside_pinned_dirs() -> None:
+    """blob 级（干净克隆契约）：**非 `-text` 目录内** blob CRLF 必须为 0。
+
+    口径必须自带豁免：全仓 `i/crlf` 的总数**不是 0**——字节 pin 目录（`-text`）里
+    本来就有 37 个 CRLF blob（那是被 pin 的原始字节）。所以这里断言的是
+    「pinned 目录之外 = 0」，并在输出里同时报两个数，避免后来人用
+    `git ls-files --eol | grep -c i/crlf` 拿到 37 就以为结论被证伪。
+    """
+
     rows = _eol_rows()
     if not rows:
         pytest.skip("no tracked files under outputs/")
+    pinned_crlf = [path for index_state, _, attr, path in rows
+                   if "attr/-text" in attr and index_state == "i/crlf"]
     offenders = [path for index_state, _, attr, path in rows
                  if "attr/-text" not in attr and index_state == "i/crlf"]
+    print("blob_crlf_outside_pinned=%d blob_crlf_pinned=%d tracked=%d"
+          % (len(offenders), len(pinned_crlf), len(rows)))
     assert not offenders, (
-        "outputs 下这些文件的 git blob 含 CRLF（干净克隆会拿到 CRLF，pin 会失效）：%s"
-        % offenders[:10])
+        "outputs 下这些文件的 git blob 含 CRLF（干净克隆会拿到 CRLF，pin 会失效；"
+        "pinned 目录内的 %d 个不算）：%s" % (len(pinned_crlf), offenders[:10]))
 
 
 def test_outputs_worktree_crlf_is_only_known_legacy_debt() -> None:
     rows = _eol_rows()
     if not rows:
         pytest.skip("no tracked files under outputs/")
-    debt = {line.strip() for line in LF_DEBT.read_text(encoding="utf-8").splitlines()
-            if line.strip() and not line.startswith("#")}
+    # debt 表格式：added_month <TAB> path（首列是来源类别的代理，便于将来判断能否清）
+    debt = set()
+    for line in LF_DEBT.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        parts = line.split("	")
+        debt.add(parts[-1].strip())
     current = {path for _, worktree_state, attr, path in rows
                if "attr/-text" not in attr and worktree_state == "w/crlf"}
     new = sorted(current - debt)
@@ -169,7 +187,6 @@ def test_outputs_worktree_crlf_is_only_known_legacy_debt() -> None:
         "新增违例：%s" % new[:10])
     # 只许缩小：报告剩余债与已清条目，便于定期清理
     cleared = sorted(debt - current)
-    assert debt <= (current | debt)  # 恒真，仅保留语义说明
     print("legacy_debt_remaining=%d cleared=%d pinned_dirs=%d"
           % (len(current & debt), len(cleared), len(LF_EXEMPT_DIRS)))
 

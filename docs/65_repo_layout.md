@@ -45,6 +45,9 @@
 - 特殊命名的周：`week22_hardening/`（W22-H 复核）、`week24_corealign/`（Week 24 主协变对齐）。
 - 跨阶段公共产物：`figures/`（含 F59-F64 六张主图）、`gate1/`、`state_identity/`、
   `decision_state/`、`phase2_p1a/`、`smoke/`。
+- 一次性对账交付：`evidence18_reconciliation_20261114_codex/`（2026-11-14 的 72 位置证据矩阵
+  `EVIDENCE72_RECONCILED_20261114.xlsx` + 检查转储 `.inspect.ndjson` + `evidence72_preview.png` /
+  `sources_preview.png` 两张 preview；是当时的交付快照，不参与后续生产链）。
 - 新阶段批次：`physics_completion/`，其下 23 个子包：
   `acl_change_ledger/`、`active_learning/`、`anchor/`、`candidates/`、`closure/`、`compliance/`、
   `cost/`、`definition/`、`ensembles/`、`explicit_ligand/`、`free_states/`、`frontier/`、
@@ -113,6 +116,7 @@ week36 与 week44 只存在于 part2 镜像。
 | `scripts/` 顶层 | 被冻结产物引用的历史入口 + 全局工具（构建器、审计、图） | 顶层扁平 **169** 个入口（166 `*.py` + 3 `*.ps1`）；**不物理搬动**：`outputs/week2/SHA256SUMS`、`outputs/week3/SHA256SUMS` 与 `manifest.json` 里记的是这些路径，搬动即破坏可追溯性 |
 | `scripts/production/` | **当前生产流程**，按职责分七类 | `jobs/`（提交/队列/监守）、`ingest/`（回收与导入）、`validation/`（QC/身份/证据门）、`ensembles/`（候选/覆盖/去重/恢复/采样）、`analysis/`（排序/学习/成本/合规）、`release/`（产物/镜像/归档/收口）、`wp3/`（**WP3 redox 生产清单与状态链审计**：P1v/P1a/P2 的腿结构、构象数、核时与可交付矩阵） |
 | `scripts/wp_production/` | **历史入口兼容层**（HISTORICAL_ENTRY） | 每个 `*.py` 都是转发文件：在本模块命名空间内 exec 真实实现。删除即让一个已登记路径悬空 |
+| `scripts/v2/` | **v1.3 阶段的只读审计脚本（历史批次，2 个）** | `a00_audit.py`（A00-v1.3 本地证据冻结、跨代对账、72 态注册表）与 `a13_verify.py`（v1.3 精化核验：证据根、全源哈希、操作数可比性）。两者均只读、不启动量化计算、只写 `outputs/physics_completion_v2/a00_v1_3/` |
 
 - **命名族**：`build_*`（生成器，多数带 `--check`）、`run_*`（执行器 / 队列）、
   `audit_*` 与 `check_*`（审计与校验）、`make_*`（图与提交包）、`freeze_gates.py`（冻结门）。
@@ -331,6 +335,13 @@ week36 与 week44 只存在于 part2 镜像。
    `outputs/` 现存 **291 个**「工作树 CRLF、blob 已 LF」的历史产物（干净克隆不受影响），登记在
    `scripts/production/validation/lf_legacy_debt.txt`，测试按「只许缩小」盯住：新生成物不得再新增，
    清掉旧债时从清单删除即可。
+   **blob 级口径要自带豁免**：非 `-text` 目录内 CRLF blob = **0**；另有 **37 个 CRLF blob 全部在**
+   两个字节 pin 的 `-text` 目录内（`li_coordination` + `wp3_pilot_v1`，那是被 pin 的原始字节）。
+   所以别用 `git ls-files --eol | grep -c i/crlf` 得到 37 就怀疑整条结论——测试会同时打印
+   `blob_crlf_outside_pinned=0 blob_crlf_pinned=37`。债务清单是 `added_month <TAB> path` 两列，
+   首列给出「首次进入 git 的月份」作为来源类别代理（当前 2026-09:139 / 2026-10:118 / 2026-11:34）。
+   注：`.gitattributes` 里的 `binary` 等价于 `-text -diff -merge`（不只影响 diff）；需要原始字节
+   保留时 `-text` 与 `binary` 都能达到目的，但同样必须在 `LF_EXEMPT_DIRS` 白名单里登记。
 2. **`--check`/`--verify` 必须逐字节**：重建到内存、与磁盘字节比较，不一致给出行号并以非 0 退出；
    不允许"人工忽略"某个字段，也不允许用 `git status` 代替。
 3. **易变字段用代码排除**：时间戳用 `SOURCE_DATE_EPOCH` 固定，或在比对时替换成占位符（wp3f 的
