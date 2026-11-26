@@ -1,0 +1,186 @@
+{
+  "schema_version": "wp4-authorization-1.0",
+  "generator": "scripts/wp4_li_coordination/build_wp4_authorization_v1.py",
+  "decision": {
+    "approver": "lead",
+    "decision_date": "2026-11-26",
+    "scope": "WP4 motif/reduction budget, two mandatory stages; C17 metadata fix; C04 hold; PC method band"
+  },
+  "budget": {
+    "total_cap_core_hours_median": 194.8,
+    "total_cap_core_hours_p90": 360.1,
+    "p90_status": "emergency only; a further approval is required before using it",
+    "stage_a": {
+      "scope": "4 [LiM]0 legs (DEC/SL/DME/DOL) + xTB ESP_min",
+      "core_hours_estimate": 43.3,
+      "core_hours_basis": "4 x measured median 10.824 core-h per finished Li leg",
+      "esp_min": {
+        "status": "EXECUTED",
+        "new_electronic_structure": "none",
+        "how": "orca_vpot on the existing production M_tzvpd (or M) wavefunction; 6/12 molecules had a kept wavefunction, 6 are fail-visible as wavefunction_not_kept",
+        "outputs": [
+          "esp_site_basicity.csv",
+          "esp_site_basicity.json"
+        ]
+      },
+      "dft_legs": {
+        "status": "PREPARED_NOT_SUBMITTED",
+        "package_dir": "work/wp4_li_m0_v1",
+        "n_legs": 4,
+        "blocking_protocol_items": [
+          "P1: the frozen production driver lists four states; a LiM_0 state must be added (or a WP4 driver written).  Changing a frozen driver needs a sign-off.",
+          "P2: the starting-geometry rule for [LiM]0 must be accepted: pilot [LiM]0 optimum where it exists, else the molecule's own production [LiM]+ geometry (the reduced state shares the 1+ connectivity; no chaining into another state's ensemble)."
+        ]
+      }
+    },
+    "stage_b": {
+      "condition": "only if the measured Stage A cost stays within +25% of the model (43.3 core-h); otherwise report and re-estimate, never continue by oneself",
+      "scope": [
+        "8 remaining [LiM]0 legs",
+        "5 motif-check DFT legs (C03|LiM_plus, C09|LiM_2plus, C14|LiM_2plus, C17|LiM_plus, C17|LiM_2plus)",
+        "C16|AN|LiM_2plus targeted re-screen + 1 DFT leg"
+      ],
+      "core_hours_estimate_median": 151.5
+    }
+  },
+  "quota_discipline": {
+    "do_not_preempt": "b742 (16 CPU in GrpTRES)",
+    "max_concurrent_legs": 4,
+    "cpu_ceiling": 16,
+    "before_submit": [
+      "check squeue/sacctmgr actual occupancy",
+      "record the package content hash in the submission record",
+      "one immutable run directory per job with input+log+sha256"
+    ]
+  },
+  "other_rulings": {
+    "C17": {
+      "ruling": "approved, zero computation",
+      "owner": "wp0 / t5",
+      "conditions": "versioned metadata fix (old/new, evidence SHA 0fa42c38..., scope); keep old bytes; never silently overwrite the frozen ledger",
+      "effect": "C17 moves from HOLD to explained-and-corrected"
+    },
+    "C04": {
+      "ruling": "hold maintained, no computation",
+      "owner": "wp0 / t5",
+      "conditions": "zero-computation reconciliation of which record is authoritative; until resolved use the conservative reading (QC failed / same basin)"
+    },
+    "PC_method_band": {
+      "ruling": "approved, single points only",
+      "owner": "wp1 / t6",
+      "scope": "PC x 4 main states x S2/S4, ~8-16 SP, ~0.068 core-h/SP",
+      "follow_up": "when the PC band lands, WP4 upgrades the Top-3/4 boundary from unresolved to a decidable verdict per the pre-registered rule in WP4_addendum §9"
+    }
+  },
+  "pins": {
+    "motif_budget_request_canonical": "2f864c34d44510e8e2fce5f660627b6f9f4b2a03847650a1fcb6c157852e75dd",
+    "motif_budget_request_file_sha256": "6982680b9b322b6067958a953bfbe9758135fc1bc029a050e8434c937afbf4ad",
+    "flip_certification_manifest_canonical": "1c563090c67875cfa976551b379e201a4a28c419274bb9c1aab73f163b545dd9",
+    "flip_certification_manifest_file_sha256": "1750f186ac1c5f90bc8862ec7c2c7358460ee0d67851fe152cfeea555b9d8ecf",
+    "note": "the JSON file sha256 cannot be written inside the file it hashes; it is recorded here and the canonical (newline-independent) hash is self-reported by the manifest"
+  },
+  "stage_a_jobs": [
+    {
+      "mol_id": "C03",
+      "name": "DEC",
+      "state": "LiM_0",
+      "charge": 0,
+      "multiplicity": 2,
+      "start_geometry": "work/wp2prod/DEC/LiM_plus/DEC_LiM_plus_opt.xyz",
+      "start_sha256": "137b0726b385175dbfdb61dac0c11855bce3b1a469950e0c8af19c3a0b5966d9",
+      "start_kind": "production_LiM_plus_optimum",
+      "opt_input": "work/wp4_li_m0_v1/DEC/LiM_0/job.inp",
+      "opt_input_sha256": "1c14329ca5b24c6b864412443c712bac032df57883fa3cdfc93a70badf5af79c",
+      "freq_input": "work/wp4_li_m0_v1/DEC/LiM_0/job_freq.inp",
+      "freq_input_sha256": "0a0cab285adf2de03898c86c0b112bd277f2061df9d7078a2c0fc60cdf4c4c22",
+      "protocol": "wB97X-D4 def2-TZVPD SMD(acetonitrile) TightSCF SlowConv, Opt VeryTightOpt then AnFreq",
+      "cores": 4,
+      "estimated_core_hours": 10.824,
+      "qc_required": [
+        "five geometry thresholds (v3.0 §7.3)",
+        "no imaginary mode",
+        "spin <S**2> and Li spin share",
+        "connectivity + Li donor",
+        "identity class per WP4 v3 rules"
+      ],
+      "status": "prepared_awaiting_driver_decision"
+    },
+    {
+      "mol_id": "C14",
+      "name": "SL",
+      "state": "LiM_0",
+      "charge": 0,
+      "multiplicity": 2,
+      "start_geometry": "outputs/week5/c1/SL/SL_m1_reduced_opt.xyz",
+      "start_sha256": "721c05b04a615aef44dfcc69f66c08d87d73d66732962d5daebbbbb7bec2e78c",
+      "start_kind": "pilot_LiM0_optimum",
+      "opt_input": "work/wp4_li_m0_v1/SL/LiM_0/job.inp",
+      "opt_input_sha256": "1c14329ca5b24c6b864412443c712bac032df57883fa3cdfc93a70badf5af79c",
+      "freq_input": "work/wp4_li_m0_v1/SL/LiM_0/job_freq.inp",
+      "freq_input_sha256": "0a0cab285adf2de03898c86c0b112bd277f2061df9d7078a2c0fc60cdf4c4c22",
+      "protocol": "wB97X-D4 def2-TZVPD SMD(acetonitrile) TightSCF SlowConv, Opt VeryTightOpt then AnFreq",
+      "cores": 4,
+      "estimated_core_hours": 10.824,
+      "qc_required": [
+        "five geometry thresholds (v3.0 §7.3)",
+        "no imaginary mode",
+        "spin <S**2> and Li spin share",
+        "connectivity + Li donor",
+        "identity class per WP4 v3 rules"
+      ],
+      "status": "prepared_awaiting_driver_decision"
+    },
+    {
+      "mol_id": "C08",
+      "name": "DME",
+      "state": "LiM_0",
+      "charge": 0,
+      "multiplicity": 2,
+      "start_geometry": "outputs/week5/c1/DME/DME_m1_reduced_opt.xyz",
+      "start_sha256": "ec8fdd7f5a7f632df6a09c4b56d2892304cd52257d1015219355da01889b1213",
+      "start_kind": "pilot_LiM0_optimum",
+      "opt_input": "work/wp4_li_m0_v1/DME/LiM_0/job.inp",
+      "opt_input_sha256": "1c14329ca5b24c6b864412443c712bac032df57883fa3cdfc93a70badf5af79c",
+      "freq_input": "work/wp4_li_m0_v1/DME/LiM_0/job_freq.inp",
+      "freq_input_sha256": "0a0cab285adf2de03898c86c0b112bd277f2061df9d7078a2c0fc60cdf4c4c22",
+      "protocol": "wB97X-D4 def2-TZVPD SMD(acetonitrile) TightSCF SlowConv, Opt VeryTightOpt then AnFreq",
+      "cores": 4,
+      "estimated_core_hours": 10.824,
+      "qc_required": [
+        "five geometry thresholds (v3.0 §7.3)",
+        "no imaginary mode",
+        "spin <S**2> and Li spin share",
+        "connectivity + Li donor",
+        "identity class per WP4 v3 rules"
+      ],
+      "status": "prepared_awaiting_driver_decision"
+    },
+    {
+      "mol_id": "C09",
+      "name": "DOL",
+      "state": "LiM_0",
+      "charge": 0,
+      "multiplicity": 2,
+      "start_geometry": "outputs/week5/c1/DOL/DOL_m1_reduced_opt.xyz",
+      "start_sha256": "eefb3774eeb88bd7732e4c794e10b246413354554ae15f46b1dacec06188cd24",
+      "start_kind": "pilot_LiM0_optimum",
+      "opt_input": "work/wp4_li_m0_v1/DOL/LiM_0/job.inp",
+      "opt_input_sha256": "1c14329ca5b24c6b864412443c712bac032df57883fa3cdfc93a70badf5af79c",
+      "freq_input": "work/wp4_li_m0_v1/DOL/LiM_0/job_freq.inp",
+      "freq_input_sha256": "0a0cab285adf2de03898c86c0b112bd277f2061df9d7078a2c0fc60cdf4c4c22",
+      "protocol": "wB97X-D4 def2-TZVPD SMD(acetonitrile) TightSCF SlowConv, Opt VeryTightOpt then AnFreq",
+      "cores": 4,
+      "estimated_core_hours": 10.824,
+      "qc_required": [
+        "five geometry thresholds (v3.0 §7.3)",
+        "no imaginary mode",
+        "spin <S**2> and Li spin share",
+        "connectivity + Li donor",
+        "identity class per WP4 v3 rules"
+      ],
+      "status": "prepared_awaiting_driver_decision"
+    }
+  ],
+  "submitted_jobs": 0,
+  "status": "authorized_stage_a_esp_executed_dft_prepared"
+}

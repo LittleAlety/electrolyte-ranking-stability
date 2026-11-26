@@ -1,0 +1,103 @@
+{
+  "schema_version": "wp4-flip-certification-1.0",
+  "generator": "scripts/wp4_li_coordination/build_flip_cases.py",
+  "status": "REQUEST_ONLY",
+  "authorisation_required": true,
+  "submitted_jobs": 0,
+  "purpose": "certify or reject the two coordination-induced inversions DEC|SL and DME|DOL on the method axis (A2 projection) so that they may move from provisional/NOT_CERTIFIABLE to CERTIFIED or be withdrawn",
+  "cohort": {
+    "name": "P",
+    "definition": "12 in_main molecules, contains DEC, not SN",
+    "pairs_in_scope": [
+      "DEC|SL",
+      "DME|DOL"
+    ],
+    "cohort_note": "DEC|SL exists only in cohort P (cohort R replaces DEC with SN); DME|DOL exists in both cohorts."
+  },
+  "settings": {
+    "S2_existing": {
+      "functional": "omegaB97X-D4",
+      "basis": "def2-TZVPD",
+      "source": "the frozen production legs (already paid for)"
+    },
+    "S4_new": {
+      "functional": "PBE0-D4",
+      "basis": "def2-TZVPD",
+      "why": "the only pre-accepted second setting with diffuse functions; S1/S3 are valid_for_decision=false for Li states"
+    }
+  },
+  "design": {
+    "states": [
+      "M (M_tzvpd geometry)",
+      "M_plus",
+      "LiM_plus",
+      "LiM_2plus"
+    ],
+    "molecules": [
+      "DEC",
+      "SL",
+      "DME",
+      "DOL"
+    ],
+    "n_single_points": 16,
+    "geometry": "each leg's own production Opt geometry; no re-optimisation, no frequency",
+    "why_all_four_states": "the inversion is the sign change between D_Sf and D_SLi, so the method axis is needed on BOTH models, not only on the Li leg",
+    "minimal_alternative": {
+      "states": [
+        "LiM_plus",
+        "LiM_2plus"
+      ],
+      "n_single_points": 8,
+      "covers": "D_SLi only; D_Sf method axis stays missing"
+    }
+  },
+  "cost": {
+    "per_sp_estimator": "median measured core-hours of the 12 existing S4 single points",
+    "n_measured_s4_points": 12,
+    "median_core_hours_per_sp": 0.0609,
+    "min_core_hours_per_sp": 0.042661,
+    "max_core_hours_per_sp": 0.102672,
+    "estimated_total_core_hours_median": 0.975,
+    "estimated_total_core_hours_worst": 1.643,
+    "wp5_estimate_reference": "0.9-1.8 core-h (ESTIMATE, not measured)",
+    "cost_source": "outputs/physics_completion/pair_evidence/targeted_recheck/recheck_results.csv"
+  },
+  "quota_and_protocol": {
+    "cores_per_job": 2,
+    "max_concurrent_jobs": 4,
+    "cpu_ceiling": 8,
+    "do_not_preempt": "b742 (holds 16 CPU in GrpTRES); this package waits or shares only",
+    "before_submit": [
+      "check squeue/sacctmgr actual occupancy",
+      "record the manifest content hash in the submission record",
+      "one immutable run directory per job, keep input+log+sha256"
+    ],
+    "workdir": "work/hpc_wp4_flip_cert_v1",
+    "no_optimisation": true,
+    "no_frequency": true
+  },
+  "pre_registered_decision_rule": {
+    "registered_before_any_result": true,
+    "definitions": {
+      "D_Sf(s)": "E_s(M_plus) - E_s(M) for molecule a minus the same for molecule b",
+      "D_SLi(s)": "E_s(LiM_2plus) - E_s(LiM_plus) for a minus the same for b",
+      "h_method": "|D(s=S4) - D(s=S2)| / 2 (half the spread over the two accepted settings)"
+    },
+    "certified_flip": "sign(D_Sf) and sign(D_SLi) are opposite at BOTH settings, AND the intervals D_SLi(S2) +- (h_method + h_numerical) and D_Sf(S2) +- (...) do not touch zero",
+    "rejected_flip": "the sign change disappears at S4, or either interval crosses zero",
+    "still_unresolved": "the numerical leg is missing for these legs at the time of the decision; in that case report NOT_CERTIFIABLE again rather than upgrading",
+    "consequences": {
+      "certified": "may be reported as a coordination-induced ROBUST_INVERSION with the method axis basis recorded",
+      "rejected": "must be withdrawn from the inversion list in the WP4 report and the WP5 A2 pair table",
+      "unresolved": "stays provisional / NOT_CERTIFIABLE; no wording change"
+    }
+  },
+  "if_approved": {
+    "report_back": [
+      "the 16 S4 single points + logs + sha256",
+      "D_Sf/D_SLi at both settings for both pairs",
+      "h_method and the interval verdict per pair",
+      "whether the numerical leg can be closed for these legs"
+    ]
+  }
+}

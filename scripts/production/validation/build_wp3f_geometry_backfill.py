@@ -222,6 +222,19 @@ def five_from_artifacts(leg_dir, stem):
     return values, notes
 
 
+def _fmt_raw(x):
+    """复算浮点的**确定性**字符化（跨解释器稳定）。
+
+    背景（wp3 报告的缺陷，2026-11-26）：`opt_evidence_calibration.csv` 里一处 per-atom 复算
+    直接写了裸 float，3.12 与 3.10 的 `str(float)` 差 1 ULP
+    （`0.0007557690615407826` vs `…27`），于是 `--check` 在 3.10 下误报 MISMATCH。
+    修法：输出固定 9 位有效十进制（`%.9e`）。该量级下 1 ULP ≈ 1e-19 相对，
+    9 位有效数字远粗于 ULP，所以**任何 IEEE-754 兼容解释器都会得到同一字符串**；
+    比较仍用原始 float，不受影响。
+    """
+    return "" if x is None else "%.9e" % x
+
+
 def calibrate():
     """在唯一两件齐备的腿上比对"副产物复算" vs "日志印值"。"""
     rows = []
@@ -248,15 +261,15 @@ def calibrate():
             if not good:
                 ok = False
             rows.append(OrderedDict([
-                ("leg", rel), ("item", label), ("logged_value", want),
-                ("artifact_value", got), ("abs_delta", delta),
+                ("leg", rel), ("item", label), ("logged_value", _fmt_raw(want)),
+                ("artifact_value", _fmt_raw(got)), ("abs_delta", _fmt_raw(delta)),
                 ("matches", good), ("rms_convention", "3N components"),
             ]))
         # 顺带记录"按原子"口径的 RMS step，便于说明为何选 3N
         rows.append(OrderedDict([
             ("leg", rel), ("item", "RMS step (per-atom alt)"),
-            ("logged_value", logged["items"].get("RMS step", {}).get("value")),
-            ("artifact_value", notes.get("rms_step_per_atom")), ("abs_delta", None),
+            ("logged_value", _fmt_raw(logged["items"].get("RMS step", {}).get("value"))),
+            ("artifact_value", _fmt_raw(notes.get("rms_step_per_atom"))), ("abs_delta", ""),
             ("matches", None), ("rms_convention", "per-atom (not used)"),
         ]))
         # 先证明副产物与日志是同一个作业（能量逐位相同），否则后面的比对没有意义
@@ -637,13 +650,13 @@ def main():
     print("calibration:", "PASS" if calib_ok else "FAILED")
     for row in calib_rows:
         if row["item"].endswith("alt)"):
-            print("  %-16s %-24s artifact=%.6e" % (row["leg"], row["item"], row["artifact_value"] or -1))
+            print("  %-16s %-24s artifact=%s" % (row["leg"], row["item"],
+                                                row["artifact_value"] or "-"))
         else:
-            print("  %-16s %-16s logged=%.6e artifact=%s delta=%s ok=%s"
-                  % (row["leg"], row["item"],
-                     row["logged_value"] if row["logged_value"] is not None else float("nan"),
-                     "%.6e" % row["artifact_value"] if row["artifact_value"] is not None else "None",
-                     "%.1e" % row["abs_delta"] if row["abs_delta"] is not None else "n/a",
+            # 值已在 _fmt_raw 里定过字符串，这里只打印，不再二次格式化
+            print("  %-16s %-16s logged=%s artifact=%s delta=%s ok=%s"
+                  % (row["leg"], row["item"], row["logged_value"] or "-",
+                     row["artifact_value"] or "-", row["abs_delta"] or "-",
                      row["matches"]))
     print("recoverability:", dict(tiers))
     print("canonical log tri-state:", dict(Counter(r["canonical_log_opt_tristate"] for r in recover)))
