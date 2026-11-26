@@ -125,6 +125,13 @@ week36 与 week44 只存在于 part2 镜像。
      由 `scripts/production/build_script_index.py` 写出；`--check` 不一致即失败
      （`tests/test_repo_layout.py::test_production_layout_contract_holds`）；
   3. 每个生产脚本必须在 §3.1 出现（`test_layout_doc_covers_every_production_script`）。
+  4. **提交前跑提交范围校验**（t16，非阻塞）：`python scripts/production/validation/check_commit_scope.py --staged --allow group=<你的组>`，
+     并核对 `git status --short` 只列出自己的路径。2026-11-26 的 `f2cd883` 用**不带路径**的
+     `git commit -F -` 提交了整个共享索引，把 wp0 已 `git add` 未 commit 的 t4 文件一并带走
+     （实测 **37 = 12 外来 + 25 自有（24 wp3 + 1 仓库骨架文档）**）。Lead 裁决 **不做 rebase**，
+     改为强制 path-scoped 提交（`git commit -m … -- <paths>`）。**默认不装 pre-commit 钩子**：
+     钩子不随仓库分发（需 `core.hooksPath` 配置），默认拦截还可能卡住队友的无关提交；
+     等本轮冲刺收尾再议。校验脚本只读、可离线复算（`--staged` / `--commit <sha>` / `--self-audit`）。
 - **`registry.json`** 是「旧路径 → 新路径 + 分类」的唯一权威表；生成器、兼容入口、索引都从它派生。
 
 ### 3.1 `scripts/production/` 逐脚本职责
@@ -139,6 +146,7 @@ week36 与 week44 只存在于 part2 镜像。
 | `wp3/build_wp3_manifest_v1.py` | **WP3 生产 manifest（已授权）**：按 `electrolyte_ranking.wp3_production` 的契约生成 12 分子 × {M, M_plus, M_minus} 的腿清单（气相 P1v 单点 / P1a 弛豫 / SMD 还原轴），构象数用已登记策略（首轮每态 3、采样审计 4 分子扩到 6），核时用成本账本**实测中位数**、无实测项显式标 assumption；分 Tier 1/2/3 与 20% 救援预留；已存在的 SMD M/M_plus 腿标记复用而不是重算；`manifest_hash` 是**规范内容哈希**（排除自指、sort_keys、与换行无关），`--verify` 重建后比对规范哈希/腿哈希并打印字节 sha256 与 CRLF 计数；以 LF 写盘使工作树字节 = git blob 字节 | 成本账本 + `production_ensemble_labels.csv` + 冻结配置 → `outputs/physics_completion/production/wp3_manifest_v1.{json,md}` |
 | `wp3/build_wp3_authorization_v1.py` | **WP3 授权记录生成器**：把 Lead 2026-11-26 裁决（额度 1177.8 core-h、Tier 1 + 救援、pilot 8 腿 +25% 继续门槛、CREST=b（不装）、b742 之后 ≤4 并发腿、气相阴离子有界表述、t13 只读回填）落成可机读记录，并登记 manifest/audit/契约模块/测试的**规范内容哈希 + 文件字节 sha256**；构建时硬校验「腿清单哈希 == 授权版本」，任何范围改动直接失败 | `wp3_manifest_v1.json` + `wp3_status_audit_v1.json` + 契约模块 → `outputs/physics_completion/production/wp3_authorization_v1.{json,md}` |
 | `wp3/build_wp3_pilot_package.py` | **授权分段 pilot 包组装器（只组装不提交）**：2 分子（C01 DMC / C08 DME）× {气相 M Opt+AnFreq, SMD M− Opt+AnFreq, 气相 M+ 单点, 气相 M− 单点} = 8 腿，分两波（单点必须落在 wave A 的气相 M 极小上）；起点可追溯（气相 M 用已登记 GFN2 采样层最低盆地，SMD M− 用 GFN2 阴离子 Opt 末几何）；每腿写 `job.inp`/`geom.xyz`/`start.xyz`/`inputs.sha256`，模型核时逐腿标注来源 | `work/sampling/**` + `work/wp3_production_20261126/xtb_anion/**` → `work/wp3_production_20261126/pilot_package/**` |
+| `validation/check_commit_scope.py` | **提交范围校验（t16，非阻塞、只读）**：按 `commit_scopes.json` 的白名单分组（fnmatch，按书写顺序取第一个命中）判定路径归属；`--staged` 提交前自检暂存区、`--commit <sha>` 事后审计某次提交、`--self-audit` 复算账本里登记的事故计数与外来清单；foreign 非空退出 1、用法错误退出 2、合并提交显式报 `merge_commit_no_paths`。不 add、不改索引、不装钩子 | `git diff --cached` / `git show --name-only` + `validation/commit_scopes.json` → 逐路径 allowed/foreign 报告 + 退出码 |
 | `wp3/record_wp3_pilot_submission.py` | **pilot 提交事实入库器**：把 pilot 包导出到入库目录（work/=scratch，规则见 t12），并把作业号、数组、依赖关系（`afterany:4592091:4592244`，排在 b742 之后）、提交时集群占用快照、集群侧 `sha256sum -c` 结果、wave A/B 腿清单与 +25% 门槛写进提交记录 | `pilot_package/**` → `outputs/physics_completion/production/wp3_pilot_v1/{jobs/**,pilot_manifest.json,wp3_pilot_submission_v1.json}` |
 | `jobs/run_wp2_queue.py` | 12 主集分子 × 5 腿 = **60 条腿**（{`M`,`M_tzvpd`,`M_plus`,`LiM_plus`,`LiM_2plus`}）的幂等队列器：统一调度、并发上限（3 worker × 4 核）、断点续跑、逐次开跑与周期复查 `smpd`；覆盖范围与 `physics_completion_set.csv` 的 `in_main=true` 集合由 `tests/test_wp2_queue_scope.py` 钉死 | 队列登记表 → `work/wp2prod/**` 现场 + `_queue_<NAME>_<STATE>.out` |
 | `jobs/prepare_hpc_main_remaining.py` | 把队列 `missing` 的腿打成**超算任务包**（`tasks/<name>/<state>/` + `job.inp` + `geom.xyz` + `inputs.sha256`，17+18 分批 + `manifest.json` 记源文件 sha256）；只准备，不上传、不提交、不跑 ORCA | 队列 `inventory()` → `work/hpc_main_remaining_17_18/` |
@@ -248,7 +256,9 @@ week36 与 week44 只存在于 part2 镜像。
 非 Python 的跟踪文件（第一列同样是 `<分类>/<文件名>`）：
 `release/finalize_wp2.ps1`（一键收口链）、`jobs/supervise_pending.ps1`（无人值守监守）、
 `jobs/watch_smpd.ps1`（轻量 smpd 看护）、`jobs/watch_supervisor.ps1`（监守看护：接住监守 `exit 3` 的信号）、
-`ingest/wp1_audit_src.txt`（WP1 分段源码）；
+`ingest/wp1_audit_src.txt`（WP1 分段源码）、
+`validation/commit_scopes.json`（t16 提交范围白名单分组 + 事故账本：`f2cd883` 的
+`37 = 12 外来 + 25 自有（24 wp3 + 1 仓库骨架文档）`在这里被 pin 住，`check_commit_scope.py --self-audit` 复算）；
 `README.md` 有两份，都是**生成物**（`scripts/production/build_script_index.py`）：
 `scripts/production/SCRIPT_INDEX.md` 是按六分类的实现索引，`scripts/wp_production/README.md` 是兼容入口索引；
 手写的流程说明（导数政策 / 收口链 / 队列纪律）在 `scripts/production/README.md`。
