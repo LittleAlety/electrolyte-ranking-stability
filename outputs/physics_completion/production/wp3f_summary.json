@@ -1,0 +1,44 @@
+{
+  "schema": "wp3f_geometry_backfill/v1",
+  "generated_utc": "2026-11-26T11:22:18Z",
+  "legs": 48,
+  "calibration": {
+    "legs": [
+      "_saddle_attempt1/GBL_LiM_2plus",
+      "_saddle_attempt1/SL_LiM_2plus"
+    ],
+    "passed": false,
+    "rms_convention_used": "3N cartesian components",
+    "note": "唯一同时具备带收敛表 Opt 日志与 .engrad/_trj.xyz 的腿；先在此证明复算值 == 日志印值，再把同一实现用到其余腿"
+  },
+  "recoverability": {
+    "UNRECOVERABLE": 28,
+    "PARTIAL": 20
+  },
+  "recoverable_examples": [],
+  "unrecoverable_examples": [
+    "C16|M",
+    "C08|M",
+    "C15|M",
+    "C09|M",
+    "C04|M",
+    "C05|M"
+  ],
+  "canonical_log_tristate": {
+    "UNKNOWN": 48
+  },
+  "reading": "腿日志（AnFreq）无 Opt 段 ⇒ 三态 UNKNOWN；这与'Opt 发生过没有'是两个问题。本任务查的是后者：48 条 SMD 腿里 20 条仍留有 .engrad + _trj.xyz，28 条什么都没有。**但标定失败**：在唯一同时具备带收敛表 Opt 日志与副产物的两条腿上，复算的五项与日志印值不吻合（例如 MAX gradient 8.69e-05 vs 3.82e-05），而两者的**能量逐位相同**（ARTIFACT_SAME_JOB=True），说明副产物确实属于同一个作业，只是其口径与 ORCA 收敛表不一致（最可能是'表在迈步前打印、副产物在末几何'）。⇒ **RECOVERABLE 0 条**：现有产物不能按 ORCA 定义恢复五项；有副产物的 20 条只能记 PARTIAL（可复算但未认证）。",
+  "why_not_recoverable": {
+    "archive_holds_no_opt_artifacts": "_compute_archive 的 6,566 个条目只有 .log/.xyz/.inp（无 .opt/.engrad）⇒ 归档也补不上",
+    ".opt_is_binary": "ORCA .opt 是二进制，未尝试逆向（不做逆向解析）",
+    "calibration_gap_evidence": "两条标定腿的 5 项差异全部超容差；同一作业已由能量逐位相等证明",
+    "consequence": "要拿到 ORCA 口径的五项，只能(a) 找到原始 Opt 日志（当前不存在）或 (b) 重跑 Opt（新计算）"
+  },
+  "not_done": [
+    "未重跑任何 ORCA/xTB",
+    "未改写任何 acceptance/label 表",
+    ".opt 是二进制，未尝试解析（不做逆向）"
+  ],
+  "invariant_failures": [],
+  "verdict": "PASS"
+}
