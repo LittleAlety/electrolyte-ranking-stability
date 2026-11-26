@@ -107,6 +107,13 @@ def _wp2_production_identity(state, li_o_ang):
 # 没有这些定义，所以"从基线重新打补丁"必须由本块提供，否则重新打补丁会丢掉写入端。
 # 注意：本块在基线 ``csv_text`` 之后执行，因此下面的重定义覆盖基线实现。
 # ---------------------------------------------------------------------------
+import sys  # noqa: F401  (模板自包含：被 exec 时不能假设宿主已 import sys)
+try:                       # 宿主（生成器）已定义 REPO；单独 exec（测试）时回推
+    REPO  # noqa: B018
+except NameError:
+    import pathlib as _pathlib
+    REPO = (_pathlib.Path(__file__).resolve().parents[1]
+            if "__file__" in globals() else _pathlib.Path(".").resolve())
 sys.path.insert(0, str(REPO / "scripts" / "production" / "validation"))
 from opt_converged_qc import (  # noqa: E402,F401
     TRISTATE, coerce_status, qc_fields, qc_row, qc_verdict_fields,
