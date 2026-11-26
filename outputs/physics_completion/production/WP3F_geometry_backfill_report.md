@@ -108,3 +108,47 @@ cd 电解液溶剂HB-Code
 
 - `EVIDENCE_RECORD_AUDIT` 仍 **HOLD**；本条不升级、不传播 `CHEMICAL_IDENTITY_AUDIT` 的 PASS。
 - 零新增电子结构计算；未改任何 acceptance/label 表；Gate 1 仍 NOT CLOSABLE、C26 仍 CLOSED。
+
+---
+
+## 8. 追加：按 Lead 11-13 版改写后的 B/C 段（生产者日志）
+
+§3–§4 是我先按"`.engrad`/`_trj.xyz` 副产物"路线做的，结论是**不可标定**。你随后把主证据改成
+**几何生产者日志**，下面按新口径重做，产物 `producer_opt_evidence.csv`（48 行）。
+
+### 8.1 B 段：生产者日志可恢复性
+
+| 档 | 条数 |
+|---|---:|
+| `RECOVERABLE_FROM_PRODUCER_LOG` | **44** |
+| `PARTIAL` | 0 |
+| `UNRECOVERABLE` | **4**（`C03` DEC 四条腿——DEC 的几何是 xTB 极小点，本来就没有 DFT 生产者日志） |
+
+五项数值**直接读自生产者日志自己的 `Geometry convergence` 表**（不是从副产物反推、也不是腿日志关键字自证），
+随行记录 `producer_log` 路径 + sha256 + `producer_converged_marker`。
+
+### 8.2 ⚠️ 但 44 条全部带 `LOG_INPUT_SOURCE_SPLIT`
+
+我发现的生产者日志都在 `outputs/week4/t2_opt_freq/<MOL>/<MOL>_optfreq.out`，而 V3 记录的
+`geometry_opt_input` 在 `work/wp2prod/<NAME>/<STATE>/superseded_numfreq/*.inp`——**两者不同目录**。
+所以严格说法是：**收敛表确实存在且可读，但"这份日志对应该腿几何"的指针尚未被证明**。
+这正是 t4 暴露、归 **t14** 裁决的 V3-vs-实际链条冲突；t13 只负责把指针与数值摆出来，不代裁决。
+
+### 8.3 C 段：生产者等级 vs 冻结生产等级（wB97X-D4 / def2-TZVPD / VeryTightOpt）
+
+| 判定 | 条数 |
+|---|---:|
+| 完全符合冻结等级 | **0 / 48** |
+| `OPT_TIER_MISMATCH`（`TightOpt`，冻结要 `VeryTightOpt`） | **48 / 48** |
+| `BASIS_MISMATCH`（`def2-TZVP`，冻结要 `def2-TZVPD`） | 12 |
+| `LOG_INPUT_SOURCE_SPLIT` | 44 |
+| `NO_PRODUCER_CONVERGENCE_TABLE` | 4 |
+
+等级判定以 V3 的 `geometry_opt_level` 为准（t13 指定来源），同时保留 `.inp` 实读值 `producer_level_from_input` 供交叉核对。
+**48/48 都是 `TightOpt`** —— 与 t3 的 `LEGACY_PILOT` 结论一致，也与 R3 的"冻结 VeryTightOpt 从未在生产位置执行"一致。
+`C01 DMC` 另有 t4 实测的 `! r2SCAN-3c` 链条，本轮不在此消解（归 t14）；它的 `BASIS_MISMATCH;OPT_TIER_MISMATCH` 已如实标出。
+
+### 8.4 一句话
+**Opt 收敛的五项数值可以从 44/48 条腿的生产者日志里读到，但 (a) 指针来源分裂待 t14 裁决，
+(b) 没有任何一条腿的生产者等级等于冻结生产等级（0/48）。**
+所以"NOT_VERIFIED"的解除不能只看"能不能读到数"，还要看"读到的是不是这条腿的数、以及是不是冻结档位"。

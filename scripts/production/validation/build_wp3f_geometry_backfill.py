@@ -266,6 +266,120 @@ def calibrate():
     return rows, ok
 
 
+# ---------------------------------------------------------------- 生产者日志（Lead 11-13 版 B 段）
+FROZEN_LEVEL = {"functional": "wB97X-D4", "basis": "def2-TZVPD", "opt": "VeryTightOpt"}
+
+
+def find_producer_log(geometry_source):
+    """在几何来源所在目录（及其 t2_opt_freq 对应目录）找带收敛表的 ORCA 生产者日志。"""
+    candidates = []
+    if geometry_source:
+        src = os.path.join(REPO, geometry_source.replace("/", os.sep))
+        folder = os.path.dirname(src)
+        try:
+            candidates += [os.path.join(folder, n) for n in os.listdir(folder)
+                           if n.lower().endswith((".log", ".out"))]
+        except OSError:
+            pass
+        # t2_opt_freq 的命名约定：outputs/week4/t2_opt_freq/<MOL>/<MOL>_optfreq.out
+        name = os.path.basename(src).split("_")[0]
+        candidates.append(os.path.join(REPO, "outputs", "week4", "t2_opt_freq", name,
+                                       name + "_optfreq.out"))
+    for path in candidates:
+        if not os.path.exists(path):
+            continue
+        try:
+            text = open(path, encoding="utf-8", errors="replace").read()
+        except OSError:
+            continue
+        if not any(tok in text for tok in qc_engine_tokens()):
+            continue
+        conv = parse_log_convergence(path)
+        if conv["items"]:
+            return path, conv
+    return None, None
+
+
+def qc_engine_tokens():
+    return ("O   R   C   A", "Program Version")
+
+
+def producer_level(input_rel):
+    """从生产者 .inp 的 `!` 行取泛函/基组/Opt 关键字。"""
+    path = os.path.join(REPO, input_rel.replace("/", os.sep))
+    if not input_rel or not os.path.exists(path):
+        return ""
+    for line in open(path, encoding="utf-8", errors="replace"):
+        if line.strip().startswith("!"):
+            return line.strip()
+    return ""
+
+
+def build_producer_evidence(legs):
+    v3 = {r["record_id"]: r for r in read_csv(GEOM_V3)}
+    out = []
+    for mol_id, name, state, acceptance, sampling in legs:
+        key = "%s|%s" % (mol_id, state)
+        row = v3.get(key, {})
+        geom_source = (row.get("geometry_source") or "").strip()
+        inp_rel = (row.get("geometry_opt_input") or "").strip()
+        log_path, conv = find_producer_log(geom_source)
+        items = (conv or {}).get("items", {})
+        value = {k: items.get(k, {}).get("value") for k in
+                 ("Energy change", "MAX gradient", "RMS gradient", "MAX step", "RMS step")}
+        have = [k for k, v in value.items() if v is not None]
+        if have and len(have) == 5:
+            tier = "RECOVERABLE_FROM_PRODUCER_LOG"
+        elif have:
+            tier = "PARTIAL"
+        else:
+            tier = "UNRECOVERABLE"
+        level = producer_level(inp_rel)
+        level_v3 = (row.get("geometry_opt_level") or "").strip()
+        # 等级判定优先用 V3 记录的 geometry_opt_level（t13 指定来源）；.inp 实读值另存
+        judge_level = level_v3 or level
+        flags = []
+        if judge_level:
+            if FROZEN_LEVEL["functional"] not in judge_level:
+                flags.append("FUNCTIONAL_MISMATCH")
+            if FROZEN_LEVEL["basis"] not in judge_level:
+                flags.append("BASIS_MISMATCH")
+            if FROZEN_LEVEL["opt"] not in judge_level:
+                flags.append("OPT_TIER_MISMATCH")
+        else:
+            flags.append("PRODUCER_LEVEL_UNKNOWN")
+        if not have:
+            flags.append("NO_PRODUCER_CONVERGENCE_TABLE")
+        # 日志与 input 是否同一作业链（不同目录 ⇒ 证据拼接过，必须标出来）
+        if log_path and inp_rel:
+            log_dir = os.path.dirname(os.path.normpath(log_path)).lower()
+            inp_dir = os.path.dirname(os.path.normpath(
+                os.path.join(REPO, inp_rel.replace("/", os.sep)))).lower()
+            if log_dir != inp_dir:
+                flags.append("LOG_INPUT_SOURCE_SPLIT")
+        out.append(OrderedDict([
+            ("record_id", key), ("name", name), ("state", state),
+            ("geometry_source", geom_source),
+            ("producer_input", inp_rel),
+            ("producer_level_from_input", level),
+            ("producer_level_v3", level_v3),
+            ("producer_level_judged_by", "geometry_opt_level (V3)" if level_v3 else "input .inp"),
+            ("producer_log", os.path.relpath(log_path, REPO).replace("\\", "/") if log_path else ""),
+            ("producer_log_sha256", sha256_file(log_path) if log_path else ""),
+            ("producer_converged_marker", (conv or {}).get("converged_marker", "")),
+            ("energy_change_eh", "" if value["Energy change"] is None else "%.10e" % value["Energy change"]),
+            ("max_gradient_eh_bohr", "" if value["MAX gradient"] is None else "%.10f" % value["MAX gradient"]),
+            ("rms_gradient_eh_bohr", "" if value["RMS gradient"] is None else "%.10f" % value["RMS gradient"]),
+            ("max_step_bohr", "" if value["MAX step"] is None else "%.10f" % value["MAX step"]),
+            ("rms_step_bohr", "" if value["RMS step"] is None else "%.10f" % value["RMS step"]),
+            ("recoverability_tier", tier),
+            ("level_flags", ";".join(flags)),
+            ("producer_level_matches_frozen", "yes" if not flags else "no"),
+            ("source_note", "从几何生产者日志的 Geometry convergence 读取；不是腿日志关键字自证"),
+        ]))
+    return out
+
+
 # ---------------------------------------------------------------- 主流程
 def leg_dirs():
     """production_ensemble_labels.csv 里的 SMD 腿（M/M_plus/LiM_plus/LiM_2plus），含 limited。"""
@@ -417,6 +531,26 @@ def main():
         writer = csv.DictWriter(handle, fieldnames=list(calib_rows[0].keys()))
         writer.writeheader()
         writer.writerows(calib_rows)
+
+    producer = build_producer_evidence(legs)
+    with open(os.path.join(OUT_DIR, "producer_opt_evidence.csv"), "w",
+              encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(producer[0].keys()))
+        writer.writeheader()
+        writer.writerows(producer)
+    summary["producer_opt_evidence"] = OrderedDict([
+        ("rows", len(producer)),
+        ("tiers", dict(Counter(r["recoverability_tier"] for r in producer))),
+        ("level_mismatch_positions",
+         [r["record_id"] for r in producer if r["producer_level_matches_frozen"] == "no"]),
+        ("level_match_positions",
+         [r["record_id"] for r in producer if r["producer_level_matches_frozen"] == "yes"]),
+        ("flag_counts", dict(Counter(f for r in producer for f in r["level_flags"].split(";") if f))),
+        ("reading",
+         "Lead 11-13 版要求的主证据：几何生产者日志的收敛表。它直接给出 ORCA 自己的五项，"
+         "不需要从 .engrad/_trj.xyz 反推（那条路已在本脚本标定失败）。"
+         "等级列同时回答 t4 暴露的'生产者等级 = 冻结生产等级吗'：flags 非空即不等。"),
+    ])
     with open(os.path.join(OUT_DIR, "wp3f_summary.json"), "w", encoding="utf-8") as handle:
         json.dump(summary, handle, ensure_ascii=False, indent=2)
 
