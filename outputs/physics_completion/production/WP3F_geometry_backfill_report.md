@@ -180,3 +180,26 @@ cd 电解液溶剂HB-Code
 **未被修订影响的事实**：flag 计数不变（`OPT_TIER_MISMATCH` 48、`LOG_INPUT_SOURCE_SPLIT` 44、
 `BASIS_MISMATCH` 12、`NO_PRODUCER_CONVERGENCE_TABLE` 4）；五项数值一列未改；
 三态、副产物标定失败结论、48 腿覆盖与 45/2/1 档位分布全部不变。
+
+### 8.6 作者与变更归属（供后人核对，避免两个作者改同一批文件起疑）
+
+| 提交 | 作者 | 做了什么 | 裁决 |
+|---|---|---|---|
+| `a752b50`、`2dc36ab` | **wp0-evidence** | t13 主体：A 段五项回填、B1 副产物标定、B2 生产者日志路线、C 段等级对账 | 保留 |
+| `a8fc2e5` | **wp0-evidence** | 口径修订：44→`PARTIAL`（`attributable=no`）、统一 `LEGACY_PILOT`、§8.5 记录 | 保留 |
+| `147ccdf` | **wp3-redox**（在 Lead 指令误投下完成） | **确定性收口**：CSV 写 `lineterminator="\n"`、summary `newline="\n"`、新增 `--check`、`generated_utc` 支持 `SOURCE_DATE_EPOCH`、`commit_scopes.json` 加 `wp3f_geometry_backfill` 组 | **经 Lead 裁决保留** |
+
+- **`147ccdf` 未改动任何科学内容**：`producer_opt_evidence.csv` 逐字节未变
+  （`git diff a8fc2e5 147ccdf -- …/producer_opt_evidence.csv` 为空）；tier / headline / §8 措辞
+  仍是 `a8fc2e5` 的版本。
+- **保留理由**：它修的是 t2 同款陷阱（工作树 CRLF / git blob LF ⇒ 下游 sha256 对不上），
+  且 `--check` 经 wp0-evidence **负向自测**证实是真门（篡改一个 token → `MISMATCH at line 2`、exit 1；
+  首轮用相对路径做负向测试时篡改没落盘、`--check` 仍 PASS，该次"通过"是假阳性，已作废重做）。
+- **本批产物 owner = wp0-evidence**；`147ccdf` 之后 wp3 不再代做 t13。
+- **当前 pin（`147ccdf` 后，替换 `a8fc2e5` 时的旧前缀）**：
+  `producer_opt_evidence.csv` `d49033f61bb15828`、
+  `strict_geometry_backfill_v1.csv` `1389717b6ad1b66b`、
+  `opt_evidence_recoverability.csv` `fc6346b592878c78`、
+  `wp3f_summary.json` `bdd697242686fd77`、
+  本报告 `5cfd61b23b892e28`。
+  `wp3f_summary.json` 含 `generated_utc`，**pin 时不要用整文件哈希**，改用 `--check` + 关键字段值比对。
