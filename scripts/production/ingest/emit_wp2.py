@@ -282,10 +282,11 @@ OUTPUTS_BLOCK = '''    local["outputs/physics_completion/free_states/production_
 '''
 
 CHECKS_BLOCK = '''        {"id": "wp2_production_states_terminated_without_imaginary",
-         "description": "已生产状态 ORCA 正常结束、Opt 收敛、无虚频",
-         "ok": all(r["terminated"] == "true" and r["opt_converged"] == "true"
+         "description": "已生产状态 ORCA 正常结束、Opt 收敛（三态 PASS）、无虚频",
+         "ok": all(r["terminated"] == "true"
+                   and str(r.get("opt_converged_status", "")) == "PASS"
                    and r["imaginary_modes"] == "0" for r in all_production),
-         "detail": "%d 条已生产账本行（主态 + 额外 def2-TZVPD 中性腿）全部 terminated / Opt 收敛 / 无虚频"
+         "detail": "WP0-B fail-closed：只认 opt_converged_status=PASS；UNKNOWN/缺失一律不算通过（%d 条已生产账本行）"
                    % len(all_production)},
         {"id": "wp2_production_gibbs_decomposes_from_the_solution_sp",
          "description": "每个已生产态满足 G = E_SP + (G - E(el))；E_SP 取 ORCA 热化学段的 Electronic energy（末收敛几何的 SMD 单点），不是作业首个 FINAL SINGLE POINT ENERGY",

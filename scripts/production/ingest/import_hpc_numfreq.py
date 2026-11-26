@@ -24,6 +24,7 @@ import sys
 import run_wp2_production as prod
 import orca_derivative_policy as derivative_policy
 from orca_derivative_policy import require_analytic_gradient
+import opt_converged_qc as opt_qc  # (WP0-B：三态 QC 的唯一实现)
 
 
 class FinalizeError(RuntimeError):
@@ -221,6 +222,10 @@ def validate(source, name, state, mol_id, root=prod.REPO):
         raise ValueError("G != electronic + thermal correction")
     imag = sum(x < -1.0 for x in freqs)
     positive = [x for x in freqs if x > 1.0]
+    # WP0-B：这一条是"本地 Opt 段 + HPC 续算段"的拼接日志，收敛证据只在**本地段**里，
+    # 所以分段判再合并。上面第 183 行已强制本地段含收敛声明，合法导入得到 PASS；
+    # 万一那条断言被放宽，这里会如实落成 UNKNOWN，而不是继续写常量 true。
+    opt_verdict = opt_qc.classify_segments([("local_opt", old), ("hpc_continuation", text)])
     row = dict(fields, record_id=f"{mol_id}|{state}", mol_id=mol_id, name=name, state=state,
                charge=str(charge), multiplicity=str(mult), method=method,
                solvent="SMD_acetonitrile",
@@ -229,7 +234,11 @@ def validate(source, name, state, mol_id, root=prod.REPO):
                geometry_start_level="HPC_continuation_from_converged_Opt",
                e_sp_eh=fields["electronic_eh"], std_state_corr_eh=f"{prod.STD_STATE_EH:.8f}",
                lowest_freq_cm1=f"{min(positive):.2f}" if positive else "",
-               n_freq=str(len(freqs)), imaginary_modes=str(imag), opt_converged="true",
+               n_freq=str(len(freqs)), imaginary_modes=str(imag),
+               opt_converged=opt_verdict["status"],
+               opt_converged_status=opt_verdict["status"],
+               opt_converged_reason=opt_verdict["reason"],
+               opt_converged_segment=opt_verdict.get("segment", ""),
                terminated="true", wall_sec="", cores="", job_kind="hpc_opt_numfreq_continuation",
                notes="Separate local Opt and HPC continuation; original logs retained and hashed. Canonical log is an explicitly labelled concatenation, not a single execution.",
                qc_flag="imaginary_modes" if imag else "", status="failed" if imag else "computed",

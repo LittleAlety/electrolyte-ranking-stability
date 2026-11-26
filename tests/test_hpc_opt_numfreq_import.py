@@ -232,7 +232,12 @@ def test_valid_self_contained_leg_is_computed(tmp_path):
     assert row["status"] == "computed" and row["imaginary_modes"] == "0"
     assert row["n_freq"] == "9" and row["cores"] == "4"
     assert row["geometry_start_level"] == "r2SCAN-3c"
-    assert row["opt_converged"] == "true" and row["terminated"] == "true"
+    # WP0-B: the convergence field is a tri-state derived from the log, not the
+    # constant "true" the importer used to assert.  This fixture's log carries
+    # "THE OPTIMIZATION HAS CONVERGED", so the derived verdict must be PASS.
+    assert row["opt_converged"] == "PASS" and row["terminated"] == "true"
+    assert row["opt_converged_status"] == "PASS"
+    assert row["opt_converged_reason"] == "OPT_CONVERGED_STATEMENT"
     assert row["job_kind"] == "hpc_opt_numfreq"
     assert row["g_single_eh"] == "-100.02000000"
     assert row["wall_sec"] == "3723.004" and row["hpc_wall_sec"] == "3723.004"

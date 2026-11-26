@@ -62,6 +62,7 @@ import import_hpc_numfreq as imp  # noqa: E402
 import run_wp2_extra as extra  # noqa: E402
 import run_wp2_production as prod  # noqa: E402
 import orca_derivative_policy as derivative_policy  # noqa: E402
+import opt_converged_qc as opt_qc  # noqa: E402  (WP0-B：三态 QC 的唯一实现)
 
 NAME_TO_MOL = {entry[1]: entry[0] for entry in prod.rb.MOL_LOOKUP.values()}
 #: 生产主态（prod）加上同基组中性腿 M_tzvpd（extra）：两者写同一个 work/wp2prod/<NAME>/<STATE>/。
@@ -625,6 +626,10 @@ def validate(run_dir: Path, start_level: str, root=prod.REPO):
 
     imag = sum(value < -1.0 for value in freqs)
     positive = [value for value in freqs if value > 1.0]
+    # WP0-B：收敛声明**从日志判**，不再是常量。上方第 541 行已强制要求
+    # "THE OPTIMIZATION HAS CONVERGED" 存在，所以合法导入会得到 PASS；但如果那条
+    # 断言哪天被放宽，这里会如实降级成 UNKNOWN，而不是继续写 true。
+    opt_verdict = opt_qc.classify(text)
     row = dict(fields, record_id="%s|%s" % (mol_id, state), mol_id=mol_id, name=name, state=state,
                charge=str(charge), multiplicity=str(mult), method=method,
                solvent="SMD_acetonitrile",
@@ -637,7 +642,10 @@ def validate(run_dir: Path, start_level: str, root=prod.REPO):
                lowest_freq_cm1=("%.2f" % min(positive)) if positive else "",
                n_freq=str(len(freqs)), imaginary_modes=str(imag),
                optimization_tier=geometry_convergence["tier"],
-               opt_converged="true", terminated="true",
+               opt_converged=opt_verdict["status"],
+               opt_converged_status=opt_verdict["status"],
+               opt_converged_reason=opt_verdict["reason"],
+               terminated="true",
                wall_sec="", cores=cores, job_kind="hpc_opt_numfreq",
                notes=("Self-contained HPC Opt+NumFreq run (no local partial leg); the canonical "
                       ".log is the HPC log itself, byte-identical and hashed."),

@@ -505,7 +505,11 @@ def acceptance(state_rows, label_rows, ladder_rows, summary, data):
         "detail": "produced=%d planned=%d total=%d" % (
             registered, len(state_rows) - registered, len(state_rows)),
     })
-    qc_ok = all(row["opt_converged"] == "true" and row["terminated"] == "true"
+    # WP0-B fail-closed：只认三态 PASS。旧写法 `row["opt_converged"] == "true"` 会把
+    # 硬编码的常量当成收敛证据（R3-C08）；这里改成读 opt_converged_status，
+    # 缺失或 UNKNOWN 一律不算通过。
+    qc_ok = all(row.get("opt_converged_status", "") == "PASS"
+                and row["terminated"] == "true"
                 and row["imaginary_modes"] in ("", "0")
                 for row in state_rows if row["register_status"] == "produced_single_conformer")
     rows.append({

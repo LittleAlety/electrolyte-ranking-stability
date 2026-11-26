@@ -70,6 +70,7 @@ REPO = _paths.REPO_ROOT
 sys.path.insert(0, str(HERE))
 
 import run_wp2_production as prod  # noqa: E402
+import opt_converged_qc  # noqa: E402  (WP0-B：三态 QC 的唯一实现)
 
 MANIFEST = REPO / "outputs" / "physics_completion" / "provenance" / "job_archive_manifest.csv"
 LEDGER = REPO / "outputs" / "physics_completion" / "free_states" / "production_ledger.csv"
@@ -233,7 +234,9 @@ def derive(row, files):
     version = RE_VERSION.search(text)
     derived["orca_version"] = version.group(1) if version else ""
     derived["terminated"] = "true" if RE_TERMINATED.search(text) else "false"
-    derived["opt_converged"] = "true" if RE_CONVERGED.search(text) else "false"
+    # WP0-B：收敛必须是三态。旧写法 `"true" if 匹配 else "false"` 会把"没有 Opt 段"
+    # 说成"验过且失败"，与把空值说成"真"是同一类错误的方向相反。
+    derived["opt_converged"] = opt_converged_qc.classify(text)["status"]
     if inp is not None:
         derived["orca_keyword"] = first_keyword(inp.decode("utf-8", errors="replace"))
     if cohort == "wp2_production":
@@ -259,7 +262,18 @@ def derive(row, files):
     return derived
 
 
-def same_value(left, right):
+def same_value(left, right, field=None):
+    """登记值 vs 重算值是否一致。
+
+    `opt_converged` 有额外一层迁移：登记列是 legacy 布尔，重算列是 WP0-B 的三态。
+    legacy ``true``（写入端当年当场搜到收敛声明才写的）与三态 ``PASS`` 指同一件事，
+    所以判为一致；``false`` 与 ``FAIL`` 同理。其余按字面/数值比较。
+    """
+    if field == "opt_converged":
+        legacy = str(left).strip().lower()
+        tri = str(right).strip().upper()
+        if (legacy, tri) in (("true", "PASS"), ("false", "FAIL")):
+            return True
     try:
         a, b = float(left), float(right)
     except (TypeError, ValueError):
@@ -318,7 +332,7 @@ def verify(source, limit=None, rows=None):
                 report["unparsable_fields"][key] = report["unparsable_fields"].get(key, 0) + 1
                 continue
             report["compared"] += 1
-            if not same_value(registered, derived[field]):
+            if not same_value(registered, derived[field], field):
                 report["mismatched"] += 1
                 report["problems"].append((job_id, field, "登记 %s" % registered,
                                            "重算 %s" % derived[field]))

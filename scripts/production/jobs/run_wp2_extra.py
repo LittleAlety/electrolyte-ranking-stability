@@ -42,6 +42,7 @@ sys.path.insert(0, str(HERE))
 from orca_derivative_policy import require_analytic_gradient  # noqa: E402
 import run_batch as rb  # noqa: E402
 import run_wp2_production as production  # noqa: E402
+import opt_converged_qc  # noqa: E402  (WP0-B：三态 QC 的唯一实现)
 
 ORCA = rb.ORCA
 CORES = rb.ORCA_CORES
@@ -143,6 +144,8 @@ def run_state(mol_id: str, name: str, state: str, method: str, charge: int, mult
     e_sp = group(RE_ELEC) or (sp_all[-1] if sp_all else "")
     gibbs = group(RE_GIBBS)
     qc_flag = ""
+    # WP0-B：三态 QC（旧写法把"没有 Opt 段"写成 "false"，等于断言失败）
+    opt_verdict = opt_converged_qc.classify(text)
     row = {
         "record_id": "%s|%s" % (mol_id, state),
         "mol_id": mol_id, "name": name, "state": state,
@@ -165,7 +168,9 @@ def run_state(mol_id: str, name: str, state: str, method: str, charge: int, mult
                             if [value for value in freqs if value > 1.0] else ""),
         "n_freq": str(len(freqs)),
         "imaginary_modes": str(len(imag)),
-        "opt_converged": "true" if "THE OPTIMIZATION HAS CONVERGED" in text else "false",
+        "opt_converged": opt_verdict["status"],
+        "opt_converged_status": opt_verdict["status"],
+        "opt_converged_reason": opt_verdict["reason"],
         "terminated": "true" if "ORCA TERMINATED NORMALLY" in text else "false",
         "wall_sec": "%.1f" % wall, "cores": str(CORES),
         "job_kind": "opt_numfreq",

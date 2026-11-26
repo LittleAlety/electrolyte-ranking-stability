@@ -1,0 +1,115 @@
+{
+  "schema": "qc_state_machine/v1",
+  "generated_utc": "2026-11-26",
+  "scope": "opt_converged / Opt 收敛 QC 与 Opt 等级协议层级（WP0-B）",
+  "authority": {
+    "owner_decision": "OD-1 (TightOpt = legacy/pilot), OD-2 (60 rows -> NOT_VERIFIED / OPT_SECTION_MISSING)",
+    "review_basis": "R3-C08 (opt_converged empty-value-to-true), R3-C09 (TightOpt never executed the frozen threshold)",
+    "implementation": "scripts/production/validation/opt_converged_qc.py",
+    "rules": [
+      "本文件是口径；实现必须与本文件一致，不一致以实现为准并回改本文件",
+      "任何验收门只接受 state=PASS",
+      "legacy 列 opt_converged 的值是【声称】，不是结论"
+    ]
+  },
+  "states": {
+    "PASS": {
+      "meaning": "日志里当场读到收敛声明",
+      "acceptance": "允许通过验收门",
+      "evidence_required": ["canonical log path", "log sha256", "matched marker"]
+    },
+    "FAIL": {
+      "meaning": "日志里读到显式的未收敛声明",
+      "acceptance": "不得通过；该腿按失败处理",
+      "evidence_required": ["canonical log path", "matched marker"]
+    },
+    "UNKNOWN": {
+      "meaning": "没有 Opt 段 / 日志为空或读不到 / 有 Opt 段但无结论 / 字段缺失",
+      "acceptance": "不得通过，也不得判为失败——只能登记为未验证",
+      "evidence_required": ["reason code"],
+      "is_not": "既不是 PASS 也不是 FAIL；不要用 false 表示它"
+    }
+  },
+  "precedence": [
+    "1. FAIL 标记优先于 PASS 标记（同时出现时判 FAIL）",
+    "2. PASS 标记优先于'有 Opt 段'的弱证据",
+    "3. 有 Opt 段但无任何结论 => UNKNOWN / OPT_SECTION_WITHOUT_VERDICT",
+    "4. 无 Opt 段 => UNKNOWN / OPT_SECTION_MISSING",
+    "5. 空日志或读不到 => UNKNOWN / EMPTY_LOG 或 LOG_UNREADABLE"
+  ],
+  "detection_markers": {
+    "pass": [
+      "THE OPTIMIZATION HAS CONVERGED",
+      "OPTIMIZATION CONVERGED AFTER",
+      "OPTIMIZATION CONVERGED"
+    ],
+    "fail": [
+      "THE OPTIMIZATION DID NOT CONVERGE",
+      "GEOMETRY OPTIMIZATION DID NOT CONVERGE",
+      "OPTIMIZATION DID NOT CONVERGE",
+      "optimization did not converge"
+    ],
+    "opt_section": [
+      "GEOMETRY OPTIMIZATION",
+      "OPTIMIZATION RUN"
+    ]
+  },
+  "reason_codes": [
+    "OPT_CONVERGED_STATEMENT",
+    "OPT_DID_NOT_CONVERGE",
+    "OPT_SECTION_WITHOUT_VERDICT",
+    "OPT_SECTION_MISSING",
+    "EMPTY_LOG",
+    "LOG_UNREADABLE"
+  ],
+  "consumer_rules": {
+    "acceptance_predicate": "opt_converged_qc.is_pass(value) -> value == 'PASS' only",
+    "forbidden": [
+      "row.get('opt_converged', 'true')  —— 缺键默认成真（fail-open），已在本轮修掉",
+      "把 opt_converged='true' 硬编码进导入器 —— 空值转真值的源头",
+      "把 UNKNOWN 写成 'false' —— 那会把'没验过'说成'验过且失败'"
+    ],
+    "required": [
+      "每个拒绝分支都要带 reason code",
+      "三态字段名 opt_converged_status；原因字段名 opt_converged_reason"
+    ]
+  },
+  "legacy_migration": {
+    "column": "opt_converged (legacy)",
+    "values": {
+      "true": "CLAIMED_TRUE_UNVERIFIED",
+      "false": "CLAIMED_FALSE",
+      "": "EMPTY",
+      "missing_key": "MISSING"
+    },
+    "rule": "legacy 'true' 不升级为 PASS；必须用 canonical log 重新判一次，判出 PASS 才升",
+    "current_state": "outputs/physics_completion/free_states/production_qc.csv 的 60 行仍是 legacy 'true'；已由 WP0-B 账本逐行重判为 UNKNOWN，但【未就地改写这张正式生产表】——改写需 Lead 授权"
+  },
+  "protocol_tier": {
+    "frozen_standard_token": "VeryTightOpt",
+    "tiers": {
+      "FROZEN_STANDARD": "含 VeryTightOpt：满足冻结要求",
+      "LEGACY_PILOT": "TightOpt / LooseOpt / 单独 Opt：只作 legacy/pilot，不追认合规",
+      "UNKNOWN": "Opt 等级缺失或无法识别：不得当作合规"
+    },
+    "measured_2026_11_26": {
+      "source": "work/evidence18_strict_closure_20261116_codex/GEOMETRY_PROVENANCE_V3_AUTHORITATIVE.csv",
+      "positions": 60,
+      "TightOpt": 58,
+      "VeryTightOpt": 2,
+      "consequence": "58 个位置的几何不是冻结要求的 VeryTightOpt ⇒ 一律 LEGACY_PILOT，不得写 PROTOCOL_CLEAN"
+    },
+    "open_conflict": "GEOMETRY_PROVENANCE_MAIN.csv 对同一批位置给出 32 TightOpt / 11 默认 Opt / 7 未弛豫 / 8 生产者输入缺失 / 2 VeryTightOpt；与 V3 的 58/2 不能同时成立。本文件采 V3（自称 authoritative），冲突本身登记为待裁决，不在 WP0-B 内消解"
+  },
+  "measured_evidence_2026_11_26": {
+    "archive_jobs_scanned": 2167,
+    "logs_with_convergence_marker": 3,
+    "logs_with_marker_breakdown": {
+      "wp1_geometry_prep:work/audit/EMC_Li/EMC_m1_G2Li_opt.log": 1,
+      "wp2_production:_saddle_attempt1 (GBL, SL)": 2
+    },
+    "canonical_wp2_production_logs_with_opt_section": 0,
+    "canonical_wp2_production_logs": 60,
+    "conclusion": "60 条规范生产日志没有一条含 Opt 段 ⇒ 全部 UNKNOWN；旧表的 true 没有任何日志支撑"
+  }
+}

@@ -1,0 +1,266 @@
+# -*- coding: utf-8 -*-
+"""Opt 收敛 QC 的三态实现（PASS / FAIL / UNKNOWN）—— fail-closed 的单一真源。
+
+## 为什么要有这个模块
+
+2026-11-24 的四方审查（R3-C08）指出：`opt_converged` 曾被**硬编码成 "true"**
+（`import_hpc_numfreq.py`、`import_hpc_opt_numfreq.py`），而 60 条规范日志
+**根本不含 Opt 段**。空值（或"没见过 Opt 段"）被系统性地转成"真"，
+验收门 `emit_wp2.py` 正是靠这个常量通过的。owner 裁决 OD-2 把这 60 行改成
+`NOT_VERIFIED / OPT_SECTION_MISSING`。
+
+本模块把那次裁决固化成代码：
+
+- **三态**：`PASS` / `FAIL` / `UNKNOWN`。没有第四种，也**没有布尔**。
+- **fail-closed**：只有当场在日志里读到收敛声明才是 `PASS`；
+  读过日志但只看到失败声明是 `FAIL`；**没读到 Opt 段、空日志、字段缺失一律 `UNKNOWN`**。
+  `UNKNOWN` 不是"通过"，任何验收门都必须把它当"不通过"处理。
+- **legacy 只是"声称"**：历史表里的 `opt_converged="true"` 是**旧代码的断言**，
+  不是 QC 结论。`legacy_claim()` 把它标成 `CLAIMED_TRUE_UNVERIFIED`，
+  `is_pass()` 对它返回 `False` —— 这正是"不追认合规"。
+
+## 判据（三个标记，全部来自实测日志，不猜）
+
+| 记号 | 含义 | 出现在 |
+|---|---|---|
+| `THE OPTIMIZATION HAS CONVERGED` | ORCA 的 Opt 收敛声明 | 真 Opt 日志 |
+| `OPTIMIZATION DID NOT CONVERGE` 等 | ORCA 的失败声明 | 未收敛的 Opt 日志 |
+| `GEOMETRY OPTIMIZATION` | **有** Opt 段 | ORCA Opt 任务；AnFreq-only 日志里为 0 |
+
+实测（2026-11-26，`work/evidence18…/job_archive_manifest.csv` 的 2167 个归档作业）：
+只有 **3** 条日志含收敛声明（1 条 wp1_geometry_prep + 2 条被淘汰的 `_saddle_attempt1`）；
+**60 条规范 wp2 生产日志 0 条含 Opt 段**。所以那 60 条只能是 `UNKNOWN`。
+
+## TightOpt 的定性（owner 裁决 OD-1）
+
+`protocol_tier()` 把 `VeryTightOpt` 判为 `FROZEN_STANDARD`，把 `TightOpt` 和
+"无 Opt 关键字"判为 `LEGACY_PILOT`/`UNKNOWN`。**TightOpt 不得被追认为合规**，
+只能当 legacy/pilot 记账；严格协议证据必须另外登记。
+"""
+from __future__ import annotations
+
+import re
+
+TRISTATE = ("PASS", "FAIL", "UNKNOWN")
+
+#: 收敛声明。ORCA 与 xTB 各一种说法，都来自实测日志。
+PASS_MARKERS = (
+    "THE OPTIMIZATION HAS CONVERGED",
+    "OPTIMIZATION CONVERGED AFTER",     # xTB: GEOMETRY OPTIMIZATION CONVERGED AFTER n CYCLES
+    "OPTIMIZATION CONVERGED",
+)
+
+#: 失败声明。注意大小写都查：ORCA 用大写，xTB 用小写。
+FAIL_MARKERS = (
+    "THE OPTIMIZATION DID NOT CONVERGE",
+    "GEOMETRY OPTIMIZATION DID NOT CONVERGE",
+    "OPTIMIZATION DID NOT CONVERGE",
+    "optimization did not converge",
+)
+
+#: "这条日志里到底有没有 Opt 段"的证据。AnFreq-only 日志里这些字符串出现 0 次。
+OPT_SECTION_MARKERS = (
+    "GEOMETRY OPTIMIZATION",
+    "OPTIMIZATION RUN",
+)
+
+#: legacy `opt_converged` 列的迁移映射。legacy 值是**声称**，不是结论。
+LEGACY_MAP = {
+    "true": "CLAIMED_TRUE_UNVERIFIED",
+    "false": "CLAIMED_FALSE",
+    "": "EMPTY",
+    "unknown": "EMPTY",
+    "pass": "CLAIMED_TRUE_UNVERIFIED",
+    "fail": "CLAIMED_FALSE",
+}
+
+#: Opt 等级 → 协议层级。冻结标准是 VeryTightOpt（owner OD-1）。
+FROZEN_STANDARD_TOKEN = "VeryTightOpt"
+LEGACY_TOKENS = ("TightOpt", "TightOpt TightSCF", "LooseOpt", "Opt")
+
+
+def _find(text, markers):
+    """返回第一个命中的标记（保持 markers 顺序），没有则 None。"""
+    if not text:
+        return None
+    for marker in markers:
+        if marker in text:
+            return marker
+    return None
+
+
+def classify(text):
+    """从日志正文判三态，返回 ``{status, reason, marker, opt_section_present}``。
+
+    顺序是**故意**的：先判失败（宁可判 FAIL，也不因为同时出现别的字样而放过），
+    再判收敛，最后才在"有 Opt 段但没结论"和"根本没有 Opt 段"之间分开。
+    """
+    if text is None or not str(text).strip():
+        return {"status": "UNKNOWN", "reason": "EMPTY_LOG", "marker": "",
+                "opt_section_present": False}
+    text = str(text)
+
+    failed = _find(text, FAIL_MARKERS)
+    if failed:
+        return {"status": "FAIL", "reason": "OPT_DID_NOT_CONVERGE", "marker": failed,
+                "opt_section_present": True}
+
+    converged = _find(text, PASS_MARKERS)
+    if converged:
+        return {"status": "PASS", "reason": "OPT_CONVERGED_STATEMENT", "marker": converged,
+                "opt_section_present": True}
+
+    section = _find(text, OPT_SECTION_MARKERS)
+    if section:
+        # 有 Opt 段却没读到结论：不猜，留 UNKNOWN（例如日志被截断）
+        return {"status": "UNKNOWN", "reason": "OPT_SECTION_WITHOUT_VERDICT",
+                "marker": section, "opt_section_present": True}
+
+    return {"status": "UNKNOWN", "reason": "OPT_SECTION_MISSING", "marker": "",
+            "opt_section_present": False}
+
+
+def classify_file(path):
+    """按文件判三态。读不到文件 = ``UNKNOWN / LOG_UNREADABLE``，**绝不**当作通过。"""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            return classify(handle.read())
+    except OSError as exc:
+        return {"status": "UNKNOWN", "reason": "LOG_UNREADABLE: %s" % exc,
+                "marker": "", "opt_section_present": False}
+
+
+def classify_segments(segments):
+    """多段日志的合并判定。``segments`` 是 ``[(段名, 正文)]``，按给定顺序传。
+
+    用途：HPC 续算导入的"规范日志"是**本地 Opt 段 + HPC 续算段**的拼接。
+    只看拼接后的整体会把"本地段收敛、HPC 段只做频率"误判成 UNKNOWN，
+    所以分段判、再合并：
+
+    - 任一段 FAIL（且没有别的段 PASS）⇒ FAIL；
+    - 任一段 PASS ⇒ PASS（并记录是哪一段给的证据）；
+    - 全都没有 Opt 段 ⇒ UNKNOWN / OPT_SECTION_MISSING。
+
+    返回 ``{status, reason, marker, segment, per_segment}``。
+    """
+    per_segment = []
+    for name, text in segments:
+        verdict = classify(text)
+        per_segment.append({
+            "segment": name,
+            "status": verdict["status"],
+            "reason": verdict["reason"],
+            "marker": verdict["marker"],
+        })
+    passed = [s for s in per_segment if s["status"] == "PASS"]
+    failed = [s for s in per_segment if s["status"] == "FAIL"]
+    if passed:
+        first = passed[0]
+        return {"status": "PASS", "reason": first["reason"], "marker": first["marker"],
+                "segment": first["segment"], "per_segment": per_segment}
+    if failed:
+        first = failed[0]
+        return {"status": "FAIL", "reason": first["reason"], "marker": first["marker"],
+                "segment": first["segment"], "per_segment": per_segment}
+    reasons = {s["reason"] for s in per_segment}
+    reason = ("OPT_SECTION_MISSING" if reasons <= {"OPT_SECTION_MISSING", "EMPTY_LOG"}
+              else (reasons.pop() if len(reasons) == 1 else "NO_SEGMENT_VERDICT"))
+    return {"status": "UNKNOWN", "reason": reason, "marker": "", "segment": "",
+            "per_segment": per_segment}
+
+
+def is_pass(value):
+    """验收门唯一的"通过"判定：**只有** ``"PASS"`` 才算。
+
+    ``"true"`` / ``True`` / ``""`` / ``None`` / ``"UNKNOWN"`` 一律 ``False``。
+    这是本模块最容易被"顺手放宽"的地方，别改。
+    """
+    return isinstance(value, str) and value == "PASS"
+
+
+def is_pass_compatible(value):
+    """**兼容谓词**：新三态 ``"PASS"`` 与历史 marker 派生值 ``"true"`` 都算通过。
+
+    为什么允许 ``"true"``：`work/wp2prod/*.json` 里的 ``"true"`` 是旧写入端
+    **当场搜到收敛声明**才写的（`run_wp2_production.py` 旧代码
+    `"true" if "THE OPTIMIZATION HAS CONVERGED" in text else "false"`），
+    有证据来源，不是常量。若一律不认，历史 45 条严格腿会全部翻成"未验证"，
+    那是改写冻结科学结论，不是修 bug。
+
+    **不要拿它当验收门**。验收门用 :func:`is_pass`（只认 ``"PASS"``）；
+    本谓词只用于"读历史账本做一致性比对"的读路径。
+    """
+    if not isinstance(value, str):
+        return False
+    text = value.strip()
+    return text == "PASS" or text.lower() == "true"
+
+
+def legacy_claim(value):
+    """legacy 列值 → 它到底在声称什么（迁移/审计用，**不是**判定）。"""
+    if value is None:
+        return "MISSING"
+    key = str(value).strip().lower()
+    return LEGACY_MAP.get(key, "UNRECOGNISED: %r" % value)
+
+
+def coerce_status(value):
+    """把任意来源（三态字符串 / legacy 布尔 / 缺省）折成三态，**不含通过性判断**。
+
+    legacy ``"true"`` 折成 ``UNKNOWN`` 而**不是** ``PASS``：那是一句声称，
+    没有日志支撑就不许升级。这一点与 ``is_pass`` 一致。
+    """
+    if isinstance(value, str):
+        upper = value.strip().upper()
+        if upper in TRISTATE:
+            return upper
+        if upper in ("TRUE",):
+            return "UNKNOWN"
+        if upper in ("FALSE",):
+            return "FAIL"
+    return "UNKNOWN"
+
+
+def protocol_tier(opt_level):
+    """Opt 等级字符串 → 协议层级。
+
+    - 含 ``VeryTightOpt``  ⇒ ``FROZEN_STANDARD``
+    - 含 ``TightOpt``/``LooseOpt``/单独 ``Opt`` ⇒ ``LEGACY_PILOT``（不得追认合规）
+    - 空 / 认不出 ⇒ ``UNKNOWN``（fail-closed）
+    """
+    if not opt_level:
+        return "UNKNOWN"
+    text = str(opt_level)
+    if FROZEN_STANDARD_TOKEN in text:
+        return "FROZEN_STANDARD"
+    # 注意顺序：VeryTightOpt 里也含 "TightOpt"，所以必须先判标准档。
+    if re.search(r"\bTightOpt\b", text):
+        return "LEGACY_PILOT"
+    if re.search(r"\b(LooseOpt|Opt)\b", text):
+        return "LEGACY_PILOT"
+    return "UNKNOWN"
+
+
+def tier_note(tier):
+    """给账本用的人话解释，避免读者把 LEGACY_PILOT 误读成"通过了"。"""
+    return {
+        "FROZEN_STANDARD": "满足冻结的 VeryTightOpt 要求",
+        "LEGACY_PILOT": "TightOpt/更松：只作 legacy/pilot 记账，不追认合规；严格协议证据须另行登记",
+        "UNKNOWN": "Opt 等级不可判（字段缺失或无法识别）→ 不得当作合规",
+    }.get(tier, "不可判")
+
+
+if __name__ == "__main__":          # 手测：三态与 fail-closed 的最小例子
+    cases = {
+        "THE OPTIMIZATION HAS CONVERGED": "PASS",
+        "GEOMETRY OPTIMIZATION DID NOT CONVERGE": "FAIL",
+        "AnFreq only, no Opt section": "UNKNOWN",
+        "": "UNKNOWN",
+    }
+    for text, expect in cases.items():
+        got = classify(text)
+        flag = "ok" if got["status"] == expect else "MISMATCH"
+        print("%-45s -> %-8s (%s) [%s]" % (repr(text)[:45], got["status"], got["reason"], flag))
+    print("is_pass('true') =", is_pass("true"), "| is_pass('PASS') =", is_pass("PASS"))
+    print("tier('! ... TightOpt TightSCF') =", protocol_tier("! wB97X-D4 def2-TZVPD Opt TightOpt"))
+    print("tier('! ... VeryTightOpt') =", protocol_tier("! wB97X-D4 def2-TZVPD Opt VeryTightOpt"))

@@ -18,6 +18,24 @@ import hashlib
 import json
 from pathlib import Path
 
+try:                       # 与 scripts/production/* 的 _paths 约定一致：可在包内直接 import
+    import opt_converged_qc
+except ImportError:        # pragma: no cover - 仅在模块搜索路径异常时触发
+    from . import opt_converged_qc  # type: ignore
+
+
+def _opt_pass(value):
+    """WP0-B：Opt 收敛的读路径判定（fail-closed）。
+
+    - 新三态 ``"PASS"`` / 历史 marker 派生值 ``"true"`` ⇒ 通过（见
+      ``opt_converged_qc.is_pass_compatible`` 的解释）；
+    - ``"UNKNOWN"`` / ``"FAIL"`` / ``"false"`` / **缺键** ⇒ 不通过。
+
+    旧代码在这里写的是 ``row.get("opt_converged", "true")`` —— **缺键默认成真**，
+    正是 R3-C08 讲的"空值转真值"在读端的同一形态。本函数把默认值改成"不通过"。
+    """
+    return opt_converged_qc.is_pass_compatible(value)
+
 
 STATES = ("M", "M_plus", "LiM_plus", "LiM_2plus", "M_tzvpd")
 MAIN_STATES = STATES[:4]
@@ -41,7 +59,7 @@ def main_molecules(repo: Path):
 def _strict(row):
     return (row.get("status") == "computed"
             and str(row.get("terminated", "")).lower() == "true"
-            and str(row.get("opt_converged", "")).lower() == "true"
+            and _opt_pass(row.get("opt_converged"))
             and str(row.get("imaginary_modes", "")) == "0")
 
 
@@ -53,8 +71,10 @@ def _frozen_accepted(row):
     """
     if row.get("status") != "computed" or str(row.get("imaginary_modes", "")) != "0":
         return False
+    # WP0-B：原来这里是（对同名字段）row.get("opt_converged", "true")，
+    # 缺键即"真"——fail-open。现在缺键 ⇒ 不通过；判定本身走 _opt_pass。
     return (row.get("terminated", "true").lower() == "true"
-            and row.get("opt_converged", "true").lower() == "true")
+            and _opt_pass(row.get("opt_converged")))
 
 
 def _aggregate_hash(items):
