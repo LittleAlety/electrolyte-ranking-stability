@@ -29,7 +29,7 @@
 | pilot_covers_all_twelve_main_molecules | PASS | molecules=12 |
 | pilot_coordination_shift_computed | PASS | 10 interpretable + 2 dissociated(not interpretable); d_ip 0.357-0.897 eV over interpretable |
 | pilot_flags_dissociated_dication_states | PASS | dissociated=[DME,AN] |
-| wp2_production_states_terminated_without_imaginary | FAIL | WP0-B fail-closed：只认 opt_converged_status=PASS（legacy 'true' 折算为 UNKNOWN，不升级）；UNKNOWN/缺失一律不算通过（60 条已生产账本行） |
+| wp2_production_states_terminated_without_imaginary | FAIL | WP0-B fail-closed：只认 opt_converged_status=PASS（legacy 'true' 折算为 UNKNOWN，不升级）；UNKNOWN/缺失一律不算通过（60 条已生产账本行）。这是 owner 裁决 OD-2 已定案的缺口（60 条规范日志无 Opt 段 ⇒ NOT_VERIFIED），不是回归；补到 Opt 证据后自动转为 true，见 docs/68 §4 |
 | wp2_production_gibbs_decomposes_from_the_solution_sp | PASS | max |G - (E_SP + G-E(el))| = 1.000e-08 Eh over 60 state(s) |
 | wp2_production_is_a_registered_subset | PASS | states 48/48 over 12/12 molecules; extra legs 12 |
 | wp2_production_fills_only_the_produced_template_rows | PASS | produced=48 planned=0; planned rows carry empty G |
