@@ -219,7 +219,12 @@ def test_produced_t2_summary_covers_the_whole_subset_without_failures():
     assert payload["subset"] == list(T2_SUBSET_NAMES)
     for row in payload["per_molecule"]:
         assert row["opt_status"] == "ok"
-        assert row["opt_converged"] is True
+        # WP0-B（t14 第 2 项）：写入端已改三态。历史 summary（本文件）里是布尔 True；
+        # 新产生的 summary 会是 legacy 声称字符串 "true" + opt_converged_status="PASS"。
+        # 两种编码都表示同一件事，这里都要接受，否则重跑 ORCA 后本测试会误报。
+        assert row["opt_converged"] is True or row["opt_converged"] == "true"
+        if "opt_converged_status" in row:
+            assert row["opt_converged_status"] == "PASS"
         assert row["d_ip_ev"] is not None and row["d_ea_ev"] is not None
         assert set(row) >= set(COLUMNS)
 
