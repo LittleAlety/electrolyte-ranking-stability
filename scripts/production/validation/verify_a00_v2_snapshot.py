@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """WP0-A 自检：72 源快照 + 冻结后被写文件账本，是否还站得住。
 
-这一个命令回答四个问题，任何一项不达标就非零退出：
+这一个命令回答五个问题，任何一项不达标就非零退出：
 1. **快照还在不在**：`SHA256SUMS_source.txt` 的 72 行逐条重算，必须 72 OK / 0 FAILED；
    `source_manifest.csv` 的 72 行 `sha_match` 必须全为 MATCH。
 2. **入库的字节对不对**：`git cat-file -p HEAD:<快照路径>` 的 sha256 必须等于记录的
@@ -11,6 +11,10 @@
    必须等于现场字节。不等 = **冻结后又被写了一次**（账本要更新，风险要上报）。
 4. **claim pin 记录对不对**：`CLAIM_PIN_STATUS.csv` 每行的 `current_sha256`
    必须等于现场字节；仓外/伪引用行跳过。
+5. **参考基线之后有没有再被写**（t12）：`historical_reconciliation/post_drift_reference/`
+   保存了 2026-11-26 那 20 个文件的现状字节（**不是冻结前字节**，见其 README 的
+   `NO_PRE_FREEZE_BYTES`）。`work/` 现状与它逐文件比对，差异列入
+   `drifted_since_reference`，与第 3 项的 `rewritten_again` 并列。
 
 设计要点：本命令**不修**任何东西，也不判"主张对不对"——它只证明
 "我们记下的字节，就是现在盘上的字节"。所以它可以反复跑，且答案会随工作树变化。
@@ -35,6 +39,11 @@ SUMS = os.path.join(SNAP, "SHA256SUMS_source.txt")
 MANIFEST = os.path.join(SNAP, "source_manifest.csv")
 LEDGER = os.path.join(HIST, "HISTORICAL_REWRITE_LEDGER.csv")
 PINS = os.path.join(HIST, "CLAIM_PIN_STATUS.csv")
+POST_DRIFT = os.path.join(HIST, "post_drift_reference")
+POST_DRIFT_FILES = os.path.join(POST_DRIFT, "files")
+POST_DRIFT_SUMS = os.path.join(POST_DRIFT, "SHA256SUMS")
+POST_DRIFT_README = os.path.join(POST_DRIFT, "README.md")
+POST_DRIFT_MARKER = "NO_PRE_FREEZE_BYTES"
 
 
 def sha256(path):
@@ -127,6 +136,97 @@ def check_pins():
             "changed": drift_rows, "pass": (len(rows) == 51 and drift == 0)}
 
 
+def check_post_drift_reference():
+    """t12：参考基线之后，`work/` 里那 20 个文件有没有**再被写**。
+
+    这条检查回答的是"之后有没有再被写"，**不是**"冻结前字节被找回来了"：
+    `post_drift_reference/files/` 存的是 2026-11-26 的现状字节（账本
+    `current_sha256` 那一版），其 `README.md` 顶部明写 `NO_PRE_FREEZE_BYTES`。
+
+    三种失败必须区分开，不能合并成一句：
+    * 参考目录/`SHA256SUMS` 缺失 —— **没有基线**（不等于没有漂移）；
+    * `SHA256SUMS` 与 `files/` 不符 —— 基线自身被改过；
+    * `work/` 现状与 `files/` 不符 —— **基线之后又被写了**，列入
+      `drifted_since_reference`，与 `check_ledger()` 的 `rewritten_again` 并列。
+    """
+    empty = {"reference_files": 0, "sums_ok": 0, "sums_bad": 0,
+             "reference_matches_ledger": 0,
+             "readme_has_no_pre_freeze_bytes": False,
+             "compared_against_work": 0,
+             "drifted_since_reference": [], "vanished_from_work": []}
+    if not os.path.isdir(POST_DRIFT):
+        out = dict(empty)
+        out["reason"] = "post_drift_reference missing: " + POST_DRIFT
+        out["pass"] = False
+        return out
+    if not os.path.exists(POST_DRIFT_SUMS):
+        out = dict(empty)
+        out["reason"] = "SHA256SUMS missing: " + POST_DRIFT_SUMS
+        out["pass"] = False
+        return out
+
+    ok = bad = 0
+    problems = []
+    declared = {}
+    with open(POST_DRIFT_SUMS, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            parts = line.split(None, 1)
+            if len(parts) != 2:
+                bad += 1
+                problems.append("MALFORMED: " + line)
+                continue
+            want, rel = parts[0].lower(), parts[1].strip()
+            path = os.path.join(POST_DRIFT, rel.replace("/", os.sep))
+            if not os.path.exists(path):
+                bad += 1
+                problems.append("MISSING: " + rel)
+                continue
+            got = sha256(path)
+            if got == want:
+                ok += 1
+                declared[os.path.basename(rel)] = want
+            else:
+                bad += 1
+                problems.append("SHA_MISMATCH: " + rel)
+
+    marker = False
+    if os.path.exists(POST_DRIFT_README):
+        with open(POST_DRIFT_README, encoding="utf-8", errors="replace") as f:
+            marker = POST_DRIFT_MARKER in f.read()
+
+    ledger_rows = (list(csv.DictReader(open(LEDGER, encoding="utf-8")))
+                   if os.path.exists(LEDGER) else [])
+    locked = sum(1 for r in ledger_rows
+                 if declared.get(r["basename"]) == r["current_sha256"])
+    drift, gone = [], []
+    for r in ledger_rows:
+        name = r["basename"]
+        ref = os.path.join(POST_DRIFT_FILES, name)
+        cur = os.path.join(REPO, r["rel_path"].replace("/", os.sep))
+        if not os.path.exists(cur):
+            gone.append(name)
+            continue
+        if not os.path.exists(ref):
+            drift.append(name + " (reference copy missing)")
+            continue
+        if sha256(cur) != sha256(ref):
+            drift.append(name)
+    return {
+        "reference_files": len(declared),
+        "sums_ok": ok, "sums_bad": bad, "sums_problems": problems[:6],
+        "reference_matches_ledger": locked,
+        "readme_has_no_pre_freeze_bytes": marker,
+        "compared_against_work": len(ledger_rows),
+        "drifted_since_reference": drift,
+        "vanished_from_work": gone,
+        "pass": (ok == 20 and bad == 0 and locked == 20 and marker
+                 and not drift and not gone and len(ledger_rows) == 20),
+    }
+
+
 def require_git():
     import subprocess
     try:
@@ -183,12 +283,15 @@ def main():
             "committed_snapshot_blobs_72": check_committed_blobs(),
             "historical_ledger_stability": check_ledger(),
             "claim_pin_record_stability": check_pins(),
+            "post_drift_reference_drift": check_post_drift_reference(),
         },
     }
     ok = all(v["pass"] for v in report["checks"].values())
     report["VERDICT"] = "PASS" if ok else "FAIL"
-    report["reading"] = ("PASS = 72 源快照逐字节仍在 + 账本记的字节未被再次改动；"
-                         "FAIL 表示有人又写了 work/evidence18…（须更新账本并上报）")
+    report["reading"] = ("PASS = 72 源快照逐字节仍在 + 账本记的字节未被再次改动 + "
+                         "work/ 与 post_drift_reference 基线一致；"
+                         "FAIL 表示有人又写了 work/evidence18…（须更新账本并上报）"
+                         "或 post_drift_reference 基线缺失/被改")
 
     print("=" * 66)
     for k, v in report["checks"].items():

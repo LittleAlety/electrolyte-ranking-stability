@@ -4,6 +4,7 @@
 **生成脚本：** [`build_a00_v2_historical_ledger.py`](../../../scripts/production/validation/build_a00_v2_historical_ledger.py)
 **自检脚本：** [`verify_a00_v2_snapshot.py`](../../../scripts/production/validation/verify_a00_v2_snapshot.py) → `SNAPSHOT_INTEGRITY_VERIFY.json` = **PASS**
 **冻结基准：** `outputs/physics_completion_v2/a00_v1_3/A00_validation.json` 的 `generated_at_utc = 2026-11-22T15:44:59Z`；同批 `A00_evidence_manifest.csv` 是各文件在冻结时刻的 sha256 / 字节数。
+**参考基线（t12）：** `historical_reconciliation/post_drift_reference/` —— 2026-11-26 那 20 个文件的**漂移后现状字节**（`NO_PRE_FREEZE_BYTES`，不是冻结前内容）。它只用于检测"之后有没有再被写"，规则见 §6。
 
 > 本文件与 `HISTORICAL_BYTES_STATUS.json` **并存**。后者保留原样（append-only，未改写），其结论在本账本里被细化并更正 4 处（见 §2）。
 
@@ -101,30 +102,65 @@
 | 是否用摘要重建 | 脚本内 `not_attempted` | **未重建**（重建出来的不会是原字节） |
 
 **修法建议（给 Lead 决策，不是本任务能自行做的事）：**
-1. 把 `work/evidence18_strict_closure_20261116_codex/` 由 `work/*` 豁免出来（或整体迁到 `evidence/`），纳入版本控制——72 源文件已经这么做了，这批权威引用的处置应当一致。
+1. ~~把 `work/evidence18_strict_closure_20261116_codex/` 由 `work/*` 豁免出来（或整体迁到 `evidence/`），纳入版本控制~~ —— **未获采纳**，已由 t12/Lead 裁决取代：`work/` 保持 scratch、不改 `.gitignore`、不移动目录；权威冻结只放 `evidence/`。见 §6。
 2. 若要重取冻结：**先静止工作树**（`run_all_checks.py` 不得在冻结窗口内被触发），再取清单；本次 B 波就是"冻结提交后又跑了一次全量重建"。
 3. 已漂移的 6 条主张：**加"引用已漂移"标记**，不得用新文件冒充旧锚点；`A00-12` 降级。
 
 ---
 
-## 6. 复现与自检
+## 6. 证据放置规则（t12 / Lead 裁决 2026-11-26）
+
+> 本节是新规则，**取代** §5「修法建议」第 1 条（"把 `work/` 豁免进版本控制，或整体迁到 `evidence/`"）。该建议**未获采纳**：`work/` 继续留在 `.gitignore` 的 `work/*` 下——**不改** `.gitignore`，**不移动** `work/` 目录本身（移动会断写入者路径）。
+
+| 目录 | 角色 | 规则 |
+|---|---|---|
+| `work/` | **scratch** | 可被 `run_all_checks.py` 全量重建、可重写、**不权威**。写它不是事故，但仍须可追溯。 |
+| `evidence/` | **权威证据** | 逐字节冻结、受版本控制。`.gitattributes` 的 `evidence/** -text` 保证提交进 git 的 blob 与工作树字节一致（CRLF 不被归一化）。 |
+
+**三条硬规则：**
+
+1. **`run_all_checks.py` 会重写 `work/`，这是预期行为。** 因此"冻结后 `work/` 又变了"不能靠"没人再跑脚本"来保证，只能靠**基线对比**发现。这正是 B 波（2026-11-24 21:51，在冻结提交之后又跑了一次全量重建）的教训。
+2. **权威冻结只在 `evidence/`。** 任何要长期引用、要被 claim pin 指向的字节，必须落到 `evidence/` 下；`work/` 里的字节**不得**被当作冻结基准。
+3. **`post_drift_reference/` 之后的任何重写必须上报并更新账本。** 检测手段：`verify_a00_v2_snapshot.py` 的 `post_drift_reference_drift.drifted_since_reference`（与本文件 §3 的 `rewritten_again` 并列显示）。一旦非空：
+   - 先在本账本（`.md` 与 `.csv`）登记新的 `current_sha256`、`mtime_local`、波次与写入者（能查到的范围内）；
+   - 再决定是否刷新基线；刷新必须同时更新 `post_drift_reference/SHA256SUMS` 与该目录 `README.md` 的日期，并在此留一条"参考基线更新"记录；
+   - **禁止**静默覆盖基线把差异洗掉。
+
+### 6.1 参考基线登记
+
+| 项 | 值 |
+|---|---|
+| 基线目录 | `historical_reconciliation/post_drift_reference/` |
+| 基线时刻 | 2026-11-26（t12 生成） |
+| 覆盖范围 | 只含本账本点名的 **20** 个文件（`work/evidence18_strict_closure_20261116_codex/` 现有 **248** 个文件，其余 228 个**不在**范围内） |
+| 字节性质 | **漂移后现状字节，不是冻结前字节**（`NO_PRE_FREEZE_BYTES`，见该目录 `README.md`） |
+| 自检（两条独立路径） | `sha256sum -c post_drift_reference/SHA256SUMS` → 20/20 OK；`verify_a00_v2_snapshot.py` 的 `post_drift_reference_drift` → PASS（`sums_ok=20`、`reference_matches_ledger=20`、`readme_has_no_pre_freeze_bytes=True`、`drifted_since_reference=[]`） |
+| 负向自测（证明会报错而不是恒 PASS） | 临时副本上改动 1 个 `work/` 文件 → `drifted_since_reference` 精确列出该文件；改动 1 个基线副本 → `sums_bad=1` 判 FAIL；删掉基线目录 → 判 FAIL 并给出 reason |
+
+**本条不改变任何结论状态**：`EVIDENCE_RECORD_AUDIT` 仍为 **HOLD**。基线只是"以后有没有再被写"的检测锚点，不是重新认证，也不是冻结前内容的还原。
+
+---
+
+## 7. 复现与自检
 
 ```bash
 cd 电解液溶剂HB-Code
 # 生成 / 刷新账本（默认写入 evidence/source_snapshots/snapshot_20261124/historical_reconciliation/）
 ./.venv/Scripts/python.exe -B scripts/production/validation/build_a00_v2_historical_ledger.py
-# 自检：72 源快照 + 账本稳定性
+# 自检：72 源快照 + 账本稳定性 + 参考基线漂移
 ./.venv/Scripts/python.exe -B scripts/production/validation/verify_a00_v2_snapshot.py
 # 期望：snapshot_sums_72 PASS(72) / snapshot_manifest_72 PASS(72)
+#       committed_snapshot_blobs_72 PASS(72)
 #       historical_ledger_stability PASS(20) / claim_pin_record_stability PASS(48+3 skipped)
+#       post_drift_reference_drift PASS(20/20)
 #       VERDICT: PASS
 ```
 
-自检若报 `historical_ledger_stability` 的 `rewritten_again` 非空 ⇒ **有人又写了 `work/evidence18…`**，账本必须更新并上报，不得当作 PASS 继续。
+自检若报 `historical_ledger_stability` 的 `rewritten_again` 非空，**或** `post_drift_reference_drift` 的 `drifted_since_reference` 非空 ⇒ **有人又写了 `work/evidence18…`**，账本必须更新并上报（规则见 §6），不得当作 PASS 继续，也不得覆盖基线了事。
 
 ---
 
-## 7. 状态声明（不得传播）
+## 8. 状态声明（不得传播）
 
 - `EVIDENCE_RECORD_AUDIT` 仍为 **HOLD**。本条只把不确定性写清，**不把它升级为 PASS**。
 - `CHEMICAL_IDENTITY_AUDIT = PASS` 是**另一个审计**，**不得**因为本条通过就传播成记录层 PASS。
