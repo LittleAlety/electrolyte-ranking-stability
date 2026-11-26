@@ -48,14 +48,15 @@
 - 一次性对账交付：`evidence18_reconciliation_20261114_codex/`（2026-11-14 的 72 位置证据矩阵
   `EVIDENCE72_RECONCILED_20261114.xlsx` + 检查转储 `.inspect.ndjson` + `evidence72_preview.png` /
   `sources_preview.png` 两张 preview；是当时的交付快照，不参与后续生产链）。
-- 新阶段批次：`physics_completion/`，其下 23 个子包：
+- 新阶段批次：`physics_completion/`，其下 24 个子包：
   `acl_change_ledger/`、`active_learning/`、`anchor/`、`candidates/`、`closure/`、`compliance/`、
-  `cost/`、`definition/`、`ensembles/`、`explicit_ligand/`、`free_states/`、`frontier/`、
-  `li_coordination/`、`li_motif_sampling/`、`li_states/`、`method_audit/`、`ml/`、`pair_evidence/`、
-  `production/`、`provenance/`、`recovery/`、`sampling/`、`state_identity/`。
+  `cost/`、`definition/`、`ensembles/`、`explicit_ligand/`、`explicit_solvation/`、`free_states/`、
+  `frontier/`、`li_coordination/`、`li_motif_sampling/`、`li_states/`、`method_audit/`、`ml/`、
+  `pair_evidence/`、`production/`、`provenance/`、`recovery/`、`sampling/`、`state_identity/`。
   其中 `production/` 是 **WP3（P1v/P1a/P2）** 的批次目录：`wp3_status_audit_v1.{json,md}`
   （零新增计算的状态链审计）与 `wp3_manifest_v1.{json,md}`（待授权的生产 manifest）。
   `candidates/` 是 **WP2（t7）** 的 cheap pool / core 集产物目录（含 README、manifest、P0 表）；
+  `explicit_solvation/` 是 **WP6（t11）** 的 C2 执行包（选择/设计/预注册判据/预算，REQUEST-ONLY）；
   `acl_change_ledger/` 是 Windows 文件权限变更台账（范围 / 备份 sha256 / 回滚命令）。
 - 历史试算暂存：`_tools/`、`_weekNN_scratch/`、`_wp2_scratch/`（被 `.gitignore` 的 `outputs/_*/`
   忽略；`_wp2_scratch/` 是 WP2 P0 层的逐分子 xTB 记录缓存）。
@@ -299,6 +300,7 @@ week36 与 week44 只存在于 part2 镜像。
 | `validation/build_legacy_replay_repro_disposition.py` | **遗留主动学习回放字节漂移的定性（t10 → Lead 合并进 t14 第 4 项）**：`candidate_rounds.csv`（mtime 2026-11-07）与 `_index.json` / `round_summary.csv` / `axis_endpoint.csv`（2026-10-29）不同批，本脚本判定哪一批权威、把非权威一侧**降级为历史**（不覆盖），并产出明确标注 "reproduction, not authoritative" 的副本 | `outputs/physics_completion/active_learning/blind_replay/**` → `blind_replay/REPRODUCTION_DISPOSITION.md` + `blind_replay/repro_20261126/{_index.json,**}` |
 | `validation/build_a03_cost_audit.py` | **A03 计算成本审计（只读 + 离线分析 + 本地工程）**：边界写死在代码里——不提交 HPC、不运行 ORCA/xTB、不改冻结阈值与正式生产表；未知成本一律留空**绝不填 0**，估算/规划情景靠 `cost_class` / `total_rollup` / `value_grade` 三列与 `actual` 汇总隔离 | `cost/cost_ledger.csv` + `cost/cost_scenario_index.json` + 原始作业日志 → `outputs/physics_completion_v2/a03_cost_audit/**` |
 | `validation/regen_batch_to_staging.py` | **受限进程下的批生成器重生成辅助（docs/68 §2.1）**：review venv 能算但不能写 `电解液溶剂HB-Code/` 子树，本工具只调用生成器的 `build_all()`，把**指定的**相对路径写到 `--out`（可写区，如工作区根 `_staging/gen_out/`），由调用方把变了的文件拷回仓库、再用 review venv `--check` 逐字节复核；**不**决定哪些文件该更新、**不**改写仓库 | 生成器 `build_all()` + 指定路径清单 → `--out` 下的镜像文件（仓库内不直接写入） |
+| `validation/build_wp6_microsolvation_package.py` | **WP6（t11）显式微溶剂化执行包（REQUEST-ONLY）**：按 WP5 A2 轴逐 pair 状态选出 12 分子三档（2 个 provisional 配位翻转参与者 / 11 个 UNRESOLVED 参与者 / 家族覆盖），把新量 `S_LiR = G_ens(LiMR_2plus) − G_ens(LiMR_plus)` 定义成与既有 `S_Li` **同构**，预注册「翻转在 C2 是否存活」判据与 QC 清单，列出两条预注册风险（DME 可能把 M 挤掉 → 先做 motif 筛），并按既有 LiM 腿的**实测** core-h 外推 24 腿预算；**不提交任何 DFT**（`submitted_jobs = 0`） | `ensembles/production_ensemble_labels.csv` + `active_learning/wp5_v3/independent_uncertainty_pairs.csv` + `cost/production_cost_ledger.csv` + 方法冻结 → `outputs/physics_completion/explicit_solvation/**` |
 | `ensembles/build_48_recovery_decisions.py` | 从**冻结隔离证据**派生 48 态恢复路径（零计算），只给路径与依据，不晋级 | 隔离证据 → 恢复路径表 |
 | `ensembles/finalize_bounded_recovery_findings.py` | 对固定的本地来源发现做分类，**不把任何候选晋级** | 本地来源发现 → 分类结论 |
 | `ensembles/finish_bounded_recovery_inventory.py` | 把固定清单里**未标注**的本地日志与归档成员一次性补全（只补登记，不改判定） | 固定清单 → 补全后的清单 |
@@ -475,4 +477,58 @@ $env:PYTHONPATH = '<workspace>/.deps-wp2'
 不符则 `SystemExit` 并打印 bootstrap 指引。`run_wp2_pool_p0.py` 的 guard 排在
 `import run_broad_pool_p0` **之前**，否则错误解释器会先死在 scipy 的裸 `ModuleNotFoundError` 上。
 没有自动降级、没有 fallback。
+
+## 9. 提交与验证约定（三条，2026-11-26 由实测事故提炼）
+
+三条都是「本地看着对、共享分支上不成立」这一类失败。每条都附本仓的实测反例——它们不是流程洁癖，
+而是三次真实事故的最小教训（`1f1a9c1`、`probe_root.txt`、`7f38175`/`f2cd883`）。
+
+### 9.1 验证必须在**提交后状态**上再做一次；脚本与产物是同一个提交单元
+
+- **规则**：`--check` 在工作树绿 **≠** HEAD 绿。改生成器时，**脚本与产物放进同一个提交**；
+  `git commit` 之后**对 HEAD 状态再跑一次 `--check`**，才算收尾。
+- **实测反例（t15，`1f1a9c1`）**：先在 `outputs/.../wp2_pool_manifest.json` 里加了字段、**漏了生成器**
+  `scripts/build_wp2_pool.py`。工作树上 `--check` 退出 0（生成器新、manifest 也新，两边自洽），
+  但在 HEAD 上重建只会得到**缺字段的 manifest**，与仓库那份比对失败 ⇒ **HEAD 是红的**。
+  补齐提交 `e2c5a77` 后 HEAD 才绿。
+- **为什么容易漏**：`--check` 比较的是「工作树 vs 内存重建」，工作树里两半都是新的——它**不可能**
+  发现「旧产物 + 新脚本」这种组合，只有换到 HEAD 状态才暴露。
+- **操作检查**：`git commit` 后立刻重跑 `--check`；或先 `git stash -u` / `git worktree add <tmp> HEAD`
+  在干净检出上跑。任一方式红都不算收口。
+
+### 9.2 探针/临时文件落 `_local/`（仓外），不要落仓库根
+
+- **规则**：一次性探针、临时输出、调试脚本写到 `<workspace>/_local/`。它在 **git 仓库之外**
+  （仓库内没有 `_local/`），所以不弄脏 `git status`、不触发布局契约测试、也不会被
+  path-scoped 提交或别人的整索引提交卷走。
+- **实测**：`E:\Claude Code\电解液溶剂-HB\_local` 存在，而 `电解液溶剂HB-Code\_local` **不存在**
+  ⇒ 它是 **workspace 级**目录，不是仓库目录。
+- **反例**：`probe_root.txt` 落在仓库根。代价是两层：①
+  `tests/test_repo_layout.py::test_layout_doc_covers_every_top_level_entry` 要求**每个未被 gitignore
+  的顶层条目**都登记进本骨架图（只有 `path.name.startswith(".")` 的豁免）⇒ 一个探针文件会直接把
+  布局测试顶红，或迫使你往骨架图里登记垃圾条目；② 删除前必须核对绝对路径，多一步人为操作就多一次手误机会。
+- **配套**：`_staging/` 也是仓外可写区，但它的用途是**中转**（review venv 写不进仓库子树时，
+  先算到 `_staging` 再由 shell 拷回，见 `docs/68_generator_environment_and_known_gaps.md §2.1`）；
+  **探针的默认落点仍是 `_local/`**。
+
+### 9.3 `index.lock` 失败不是「重跑」信号——先核对，再用显式 pathspec 重试
+
+- **规则**：遇到 `index.lock` / "may have crashed" 时，按顺序做三件事，**不要**立刻重跑：
+  ① 确认自己的暂存内容是否完好（`git diff --cached --name-only`，与自己打算提交的清单逐项对齐）；
+  ② 确认 HEAD 是否被别人推进、自己的改动是否已被别人的提交带走（`git log --oneline -3` +
+  `git show --name-only <HEAD>`）；
+  ③ 然后**带显式 pathspec** 重试：`git commit -F <msg> -- <paths>`，**不要**裸 `git commit`。
+- **实测（t15）**：第一次提交因瞬态 lock 失败，同一时刻 HEAD 被别人推到 `7f38175`；核对后发现
+  索引里还挂着**别人两条暂存路径**——若此时裸 `git commit`，那两条会被一起提交。
+- **同类事故（t4）**：`git add` 之后、`commit` 之前，别人的整索引提交 `f2cd883` 把 t4 的 12 个文件
+  一起带走（内容没错，但历史混在一起、提交信息里没有 t4 说明）。所以「add 与 commit 之间不留长窗口」，
+  且**始终带 pathspec**。
+- **通用推论**：提交**前后各跑一次** `git diff --cached --name-only`，与自己的文件清单不一致就停下核对，
+  不要靠「应该没问题」。带反引号/特殊字符的多行提交说明走 `git commit -F <file>`——shell 会把反引号
+  当命令替换，消息被吃出空洞（本仓 2026-11-26 有实例：内容无损，但说明残缺）。
+- **共享文件的特例（2026-11-26 实测，本条自身就是例证）**：当目标文件里**已经有别人未提交的改动**时，
+  `git commit -- <path>` 会把他的改动一起带走（path-scoped 只限定"哪些文件"，不限定"文件里的哪些行"）。
+  正确做法：`git diff -- <path> > all.patch`，只取**自己那一段 hunk** 组成 `mine.patch`，
+  `git apply --cached mine.patch` 把它单独塞进索引，确认 `git diff --cached` 只有自己那段后，
+  **不带 pathspec** 地 `git commit`（提交索引），别人的工作树改动原样留下。
 

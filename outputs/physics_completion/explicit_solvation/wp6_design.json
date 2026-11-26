@@ -1,0 +1,85 @@
+{
+  "schema": "wp6-microsolvation-design/v1",
+  "task": "t11",
+  "c2_definition": "prereg amendment: axis_B_environment_states.C2 = 'first-shell microsolvation (coordination number 2)'. Not a cluster ensemble, not an average over arbitrary structures (v2 section 17.2).",
+  "system": {
+    "solute": "the 12 cohort-P molecules (C01..C17 minus C16 duplication set; see selection)",
+    "explicit_solvent": "one DME (R = DME, fixed by the task)",
+    "states": [
+      "LiMR_plus (charge +1, singlet)",
+      "LiMR_2plus (charge +2, doublet)"
+    ],
+    "reused_states": {
+      "S_f": "G_ens(M_plus) - G_ens(M)  [already measured, no new compute]",
+      "S_Li": "G_ens(LiM_2plus) - G_ens(LiM_plus)  [already measured, WP4]"
+    },
+    "new_quantity": {
+      "S_LiR": "G_ens(LiMR_2plus) - G_ens(LiMR_plus)",
+      "why_same_construction": "S_Li was defined exactly as a difference of ensemble Gibbs energies of the two Li states; S_LiR must be built the same way or the pair differences are not comparable."
+    }
+  },
+  "protocol": {
+    "authority": "config/production_method_freeze_v1.json",
+    "geometry_and_frequency": "wB97X-D4 / state-specific target basis (def2-TZVPD for Li states) / SMD(acetonitrile), Opt VeryTightOpt AnFreq TightSCF SlowConv",
+    "thermochemistry": "qRRHO at 298.15 K, identical to the WP4 legs",
+    "geometry_source": "GFN2-xTB pre-optimised [Li-M-DME]^+/2+ start structures (Step 0, cheap layer), then DFT Opt from that start",
+    "why_cheap_start": "same two-step shape as the Stage-9 shells (build_microsolvation_shells.py -> DFT refinement); it does not touch the frozen DFT settings"
+  },
+  "comparison": {
+    "primary_pairs": [
+      {
+        "pair": "DEC|SL",
+        "D_S_f_ev": -0.4344,
+        "D_S_Li_ev": 0.1974,
+        "why": "provisional coordination-driven flip: sign differs between S_f and S_Li"
+      },
+      {
+        "pair": "DME|DOL",
+        "D_S_f_ev": -0.4103,
+        "D_S_Li_ev": 0.2138,
+        "why": "provisional coordination-driven flip: sign differs between S_f and S_Li"
+      }
+    ],
+    "pair_quantity": "D_S_LiR = S_LiR(i) - S_LiR(j)",
+    "microsolvation_effect": "d_micro = D_S_LiR - D_S_Li (eV)",
+    "secondary": [
+      "rank agreement between S_Li and S_LiR over all 66 A2 pairs (Kendall tau_b, Top-3 overlap)",
+      "whether the C2 layer changes the Top-3 selection"
+    ],
+    "n_unresolved_pairs_at_S_Li": 11
+  },
+  "pre_registered_criteria": {
+    "band": "h_S_LiR = numerical (AnFreq/NumFreq audit of the new legs) + conformational (ensemble lowering at C2); method axis is NOT available for S_LiR",
+    "FLIP_SURVIVES_MICROSOLVATION": "sign(D_S_LiR) == sign(D_S_Li) and |D_S_LiR| > h_S_LiR",
+    "FLIP_REVERSED_BY_MICROSOLVATION": "sign(D_S_LiR) == sign(D_S_f) and |D_S_LiR| > h_S_LiR",
+    "UNRESOLVED_AT_C2": "|D_S_LiR| <= h_S_LiR",
+    "certification_discipline": "Every C2 statement is PROVISIONAL. WP5's certification requires a method audit on BOTH models; no method audit of S_LiR exists, so a C2 result may never be called certified and may not enter the certified-inversion count.",
+    "no_cherry_picking": "all 12 molecules are reported, including those whose C2 pair ordering is unchanged"
+  },
+  "qc_requirements_per_leg": [
+    "SCF converged (TightSCF), no SCF-abort warnings block",
+    "geometry converged per the frozen VeryTightOpt thresholds",
+    "0 imaginary frequencies under AnFreq",
+    "state identity: molecule_centered_redox vs Li_centered_or_mixed_redox recorded, never inferred",
+    "connectivity intact; Li-O/N contacts and the chelate ring recorded",
+    "motif label: which donors actually bind Li (see motif risk below)"
+  ],
+  "pre_registered_risks": [
+    {
+      "risk": "DME 可能把 M 从 Li 上挤掉",
+      "why": "DME 是强双齿醚；C2 态可能变成 Li(DME)2 + 游离 M，而不是 Li-M-DME——那样这条腿就不是「溶质 + 一个溶剂」的探针",
+      "handling": "Step 0 的 xTB 筛逐腿报出实际配位 motif，然后再决定是否花 DFT；M 被挤掉的腿按 motif_switch 单独报，绝不静默平均"
+    },
+    {
+      "risk": "溶质等于溶剂（M = DME，C08）",
+      "why": "R = DME 且 C08 本身就是 DME，这条腿是均相 [Li(DME)2]",
+      "handling": "保留（C08 是翻转参与者）并标注为均相；同时可作为与既有 Stage-9 shell 结构的锚点"
+    },
+    {
+      "risk": "系综 vs 单构象",
+      "why": "S_Li 是系综标签；只做单个 C2 构象不可比",
+      "handling": "C2 腿沿用同一系综协议（每 motif ≥3 构象）"
+    }
+  ],
+  "scope_boundary": "No DFT is executed in this package. Step 0 (GFN2-xTB motif screen) is also not executed here; both are listed in the budget request for authorisation."
+}
