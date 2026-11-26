@@ -305,3 +305,34 @@ def test_list_groups_documents_the_directory_rule(scope, capsys) -> None:
     assert "directory rule" in out
     assert "dir/*" in out
     assert out.isascii()
+
+
+# ---------------------------------------------------------------------------
+# scope registry 自身的归属（config_shared）与「单组假 FOREIGN」的指路
+# ---------------------------------------------------------------------------
+
+
+def test_scope_registry_belongs_to_the_shared_config_group(scope, groups) -> None:
+    registry = "scripts/production/validation/commit_scopes.json"
+    assert scope.classify_path(registry, groups) == "config_shared"
+
+
+def test_registry_change_with_business_group_only_gets_a_hint(scope, capsys) -> None:
+    """只声明业务组时如实报 1 条 FOREIGN，但在 stderr 指路补 config_shared。"""
+
+    exit_code = scope.main(["--commit", "147ccdf", "--allow", "group=wp3f_geometry_backfill"])
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "FOREIGN=1" in captured.out
+    assert "HINT" in captured.err and "config_shared" in captured.err
+    assert captured.err.isascii()
+
+
+def test_registry_change_is_clean_with_both_groups(scope, capsys) -> None:
+    exit_code = scope.main([
+        "--commit", "147ccdf",
+        "--allow", "group=wp3f_geometry_backfill,config_shared",
+    ])
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert "CLEAN" in captured.out

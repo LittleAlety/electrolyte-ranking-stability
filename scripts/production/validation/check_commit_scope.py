@@ -63,6 +63,7 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import json
+import os
 import subprocess
 import sys
 from collections import OrderedDict
@@ -418,6 +419,7 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
             result = judge(paths, groups, allowed_groups, allowed_patterns)
             _print_report("staged", result, as_json=args.json)
+            _hint_scope_registry(args.scopes, result)
             return 0 if result["clean"] else 1
 
         paths, is_merge = commit_paths(args.commit)
@@ -428,10 +430,26 @@ def main(argv: list[str] | None = None) -> int:
         resolved = warn_if_head(args.commit)
         result = judge(paths, groups, allowed_groups, allowed_patterns)
         _print_report("commit %s" % (resolved or args.commit), result, as_json=args.json)
+        _hint_scope_registry(args.scopes, result)
         return 0 if result["clean"] else 1
     except ScopeError as exc:
         print("ERROR: %s" % exc, file=sys.stderr)
         return 2
+
+
+def _hint_scope_registry(scopes_path: str, result: dict) -> None:
+    """改动白名单注册表本身时给出可执行提示，避免「单组自证」看到假 FOREIGN。
+
+    `commit_scopes.json` 属 `config_shared` 组（共享配置语义）。一个只声明自己业务组的
+    提交若同时改了注册表，会被如实报 FOREIGN —— 那是对的（fail-closed），但容易误读。
+    这里在 stderr 明确说要补 `group=config_shared`，把「假 FOREIGN」变成可执行的下一步。
+    """
+
+    registry = os.path.relpath(scopes_path, REPO).replace("\\", "/")
+    if any(path == registry for path, _ in result["foreign"]):
+        print("HINT: this change touches the scope registry (%s); add "
+              "--allow group=config_shared to self-check it cleanly." % registry,
+              file=sys.stderr)
 
 
 if __name__ == "__main__":

@@ -568,6 +568,27 @@ def legs_hash(payload: dict) -> str:
     ).hexdigest()
 
 
+def render_bytes(payload: dict) -> bytes:
+    """按写盘格式渲染字节（LF）。用于逐字节复算，不经过任何换行翻译。"""
+
+    return (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
+def verify_bytes(expected: bytes, actual: bytes) -> list[str]:
+    """逐字节比对，并把「CRLF」与「内容不一致」分开报（回归测试也复用这个函数）。"""
+
+    problems: list[str] = []
+    if b"\r\n" in actual:
+        problems.append("actual contains CRLF (generated text must be LF)")
+    if actual != expected:
+        left = actual.decode("utf-8", "replace").splitlines()
+        right = expected.decode("utf-8", "replace").splitlines()
+        line = next((index for index, (a, b) in enumerate(zip(left, right), 1) if a != b),
+                    min(len(left), len(right)) + 1)
+        problems.append("bytes differ from a fresh build (first differing line %d)" % line)
+    return problems
+
+
 def verify() -> int:
     """``--verify``：重建后与磁盘文件比对，干净克隆可复算。
 
@@ -586,6 +607,10 @@ def verify() -> int:
     checks["canonical_hash"] = on_disk.get("manifest_hash") == canonical_hash(payload)
     checks["legs_hash"] = legs_hash(on_disk) == legs_hash(payload)
     checks["rebuilt_matches_declared"] = payload["manifest_hash"] == canonical_hash(payload)
+    byte_problems = verify_bytes(render_bytes(payload), raw)
+    checks["byte_identical"] = not byte_problems
+    for problem in byte_problems:
+        print("BYTE PROBLEM: %s" % problem)
     print("canonical_hash=%s" % canonical_hash(payload))
     print("legs_hash=%s" % legs_hash(payload))
     print("file_sha256=%s" % hashlib.sha256(raw).hexdigest())
