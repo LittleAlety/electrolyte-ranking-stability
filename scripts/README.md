@@ -30,7 +30,7 @@
 
 ## 入口脚本索引（由 `tests/test_scripts_index.py` 强制覆盖）
 
-共 **169** 个顶层入口（不含 `production/` 与 `wp_production/`），按批次分组：
+共 **173** 个顶层入口（不含 `production/` 与 `wp_production/`），按批次分组：
 
 **门禁 / 交付入口（被 tests 或 freeze_gates 直接调用，必须保留在顶层）**（13）
 
@@ -171,7 +171,7 @@
 - `make_w24_flowchart.py`
 - `make_w25_figure_f54_two_axis_hierarchy.py`
 
-**计算 / 实验驱动（run_*）**（25）
+**计算 / 实验驱动（run_*）**（26）
 
 - `run_broad_pool_p0.py`
 - `run_c1_freq_check.py`
@@ -197,6 +197,7 @@
 - `run_t2_opt_freq.py`
 - `run_t6_conformer_spread.py`
 - `run_thermal_correction_sample.py`
+- `run_wp2_pool_p0.py`
 - `run_xtb_job.py`
 
 **审计（audit_*）**（7）
@@ -215,7 +216,7 @@
 - `scan_stage15_anchor_literature.py`
 - `verify_w24_gate1_refs.py`
 
-**其他构建器（build_*）**（6）
+**其他构建器（build_*）**（8）
 
 - `build_compute_budget_ledger.py`
 - `build_conformers.py`
@@ -223,10 +224,13 @@
 - `build_li_motifs.py`
 - `build_microsolvation_shells.py`
 - `build_ml_features.py`
+- `build_wp0e_label_discrepancy.py`
+- `build_wp2_pool.py`
 
-**环境 / 工具 / 其他入口**（13）
+**环境 / 工具 / 其他入口**（14）
 
 - `activate_toolchain.ps1`
+- `bootstrap_wp2_env.ps1`
 - `check_sigma_boundary_resolution.py`
 - `classify_state_identity.py`
 - `compare_vertical_adiabatic.py`

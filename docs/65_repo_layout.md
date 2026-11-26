@@ -101,6 +101,7 @@ week36 与 week44 只存在于 part2 镜像。
 | `65-65` | 本骨架图 |
 | `66-66` | WP1 生产方法冻结（`66_wp1_production_method_freeze.md`，机器可读件 `config/production_method_freeze_v1.json`） |
 | `67-67` | WP1 还原态三项检查协议登记（`67_wp1_reduction_state_check_protocol.md`；判据与缺口先登记、本轮未计算） |
+| `68-68` | 生成器的规范运行环境 & 两个已知口径缺口（`68_generator_environment_and_known_gaps.md`，t14 收口；与 §8 的 WP2 cheap 层解释器 pin 相互独立） |
 
 不带数字前缀的文档（`claim_migration.md`、`gate1_negative_result.md`、
 `physics_completion_final_report.md`、`physics_completion_protocol.md`、
@@ -117,6 +118,7 @@ week36 与 week44 只存在于 part2 镜像。
 | `scripts/production/` | **当前生产流程**，按职责分七类 | `jobs/`（提交/队列/监守）、`ingest/`（回收与导入）、`validation/`（QC/身份/证据门）、`ensembles/`（候选/覆盖/去重/恢复/采样）、`analysis/`（排序/学习/成本/合规）、`release/`（产物/镜像/归档/收口）、`wp3/`（**WP3 redox 生产清单与状态链审计**：P1v/P1a/P2 的腿结构、构象数、核时与可交付矩阵） |
 | `scripts/wp_production/` | **历史入口兼容层**（HISTORICAL_ENTRY） | 每个 `*.py` 都是转发文件：在本模块命名空间内 exec 真实实现。删除即让一个已登记路径悬空 |
 | `scripts/v2/` | **v1.3 阶段的只读审计脚本（历史批次，2 个）** | `a00_audit.py`（A00-v1.3 本地证据冻结、跨代对账、72 态注册表）与 `a13_verify.py`（v1.3 精化核验：证据根、全源哈希、操作数可比性）。两者均只读、不启动量化计算、只写 `outputs/physics_completion_v2/a00_v1_3/` |
+| `scripts/wp4_li_coordination/` | **WP4 C1 条件配位工作目录（12 个脚本，按阶段自成目录）** | 方法带 `build_c1_method_band.py`（基于既有 128 点审计）、C1 redox 标签与配体交换结合项 `build_c1_redox_labels.py`、腿证据与 state identity `build_c1_state_evidence.py`、既有波函数上的给体位 ESP 极小 `build_esp_sites.py`、两个配位诱导反转的强制案例 `build_flip_cases.py`、motif 枚举与下批 DFT 预算申请 `build_motif_enumeration.py`、Wave 1 包组装/重建 `build_wave1_package.py` / `rebuild_wave1_package.py`、授权记录 `build_wp4_authorization_v1.py`、Slurm 头规范化 `normalise_slurm_headers.py`、ORCA C1 驱动 `orca_c1.py`、核验 `verify_wp4.py`。**不在 `scripts/production/` 的六分类内，故不进 `registry.json`** | WP4 C1 审计与证据 → `outputs/physics_completion/li_coordination/**` |
 
 - **命名族**：`build_*`（生成器，多数带 `--check`）、`run_*`（执行器 / 队列）、
   `audit_*` 与 `check_*`（审计与校验）、`make_*`（图与提交包）、`freeze_gates.py`（冻结门）。

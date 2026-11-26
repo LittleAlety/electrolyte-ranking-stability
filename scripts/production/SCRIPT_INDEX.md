@@ -68,31 +68,45 @@
 | --- | --- |
 | `emit_pair_recheck.py` | 把靶向复核的**原始单点结果**折成可提交的登记表（手工折步，仓库外 work/ -> 交付层）。 |
 | `emit_wp1.py` | 收口七：把本机独立方法审计折进主生成器（一次性补丁）。 |
-| `emit_wp2.py` | 把 WP2 生产首段（work/wp2prod 下已完成的分子 x 主态账本 JSON）折进生成器。 |
+| `emit_wp2.py` | — |
 | `fold_anfreq_into_ledger.py` | — |
 | `import_ensemble_structures.py` | — |
 | `import_hpc_numfreq.py` | Validate HPC frequency results before opt-in, non-overwriting ledger import. |
 | `import_hpc_opt_numfreq.py` | Validate and import a SELF-CONTAINED HPC Opt+NumFreq leg. |
 | `wp1_audit_src.txt` | — |
 
-## `validation/`（23 个文件）
+## `validation/`（38 个文件）
 
 | 文件 | 一句话职责 |
 | --- | --- |
 | `audit_strict_recovery.py` | — |
+| `build_a00_v2_historical_ledger.py` | — |
+| `build_a00_v2_registries.py` | — |
+| `build_a00_v2_snapshot.py` | — |
+| `build_a03_cost_audit.py` | — |
 | `build_frontier_identity_evidence.py` | Identity evidence-chain assembly (plan v3.1 item 2): pending -> verified. |
 | `build_frontier_legs.py` | Frontier-localization legs: fixed-geometry single points with Molden output. |
 | `build_frontier_localization.py` | Frontier-orbital composition analysis (the step AFTER the single points). |
+| `build_geometry_provenance_reconciliation.py` | — |
+| `build_geometry_source_attribution.py` | — |
+| `build_legacy_replay_repro_disposition.py` | — |
 | `build_probe_routes.py` | Derive the five limited states' probe_route inputs and emit the real routes. |
 | `build_state_identity_qc.py` | — |
 | `build_strict_evidence_matrix.py` | — |
 | `build_torsion_registry.py` | Torsion-freedom registry for the five limited states (v3.1 item 4 preflight). |
+| `build_wp0b_opt_qc_audit.py` | — |
+| `build_wp0c_thermo_definition_audit.py` | — |
+| `build_wp0d2_change_control.py` | — |
+| `build_wp0d_hold_adjudication.py` | — |
+| `build_wp3f_geometry_backfill.py` | — |
+| `check_commit_scope.py` | — |
 | `check_wp2_anchors.py` | — |
 | `evidence_gate.py` | — |
 | `frontier_fmopop.py` | Parse ORCA 6.1 ``! FMOPop`` output into per-atom frontier populations. |
 | `frontier_lowdin.py` | Löwdin orthogonalised atomic weights for the frontier analysis. |
 | `frontier_spin_qc.py` | Per-spin frontier populations + the three QC statuses (plan v3.1 items 1-2). |
 | `member_next_action.py` | Next-action dispositions for ensemble members: the frozen decision contract. |
+| `opt_converged_qc.py` | — |
 | `orca_derivative_policy.py` | Machine-enforced ORCA derivative policy for WP2 production inputs. |
 | `probe_route.py` | Per-state probe routing for the five limited states (plan v3.1 item 4). |
 | `provenance_hash.py` | Explicit provenance-hash contract: text artifacts are LF-normalised. |
@@ -100,6 +114,7 @@
 | `source_metadata_corrections.py` | Append-only source metadata corrections, bound to original evidence bytes. |
 | `strict_readiness.py` | Strict readiness: the final gate must inspect ALL evidence, not count labels. |
 | `strict_readiness_wiring.py` | Derive the strict_readiness evidence flags from real artifacts on disk. |
+| `verify_a00_v2_snapshot.py` | — |
 | `verify_recovery_candidate_sources.py` | Bind existing submission bytes to candidate result attestations, read-only. |
 | `wp2_progress.py` | — |
 
@@ -135,10 +150,11 @@
 | `screen_li_motifs.py` | — |
 | `write_recovery_closeout.py` | Write the concrete closeout and one bounded, unsubmitted evidence proposal. |
 
-## `analysis/`（18 个文件）
+## `analysis/`（21 个文件）
 
 | 文件 | 一句话职责 |
 | --- | --- |
+| `analyze_wp5_replay.py` | WP5 v3 -- post-analysis of the A/B active-learning replay (both acquisition versions). |
 | `batch_cost_settlement.py` | — |
 | `build_anchor_condition_audit.py` | — |
 | `build_compute_provenance.py` | — |
@@ -152,7 +168,9 @@
 | `build_recovery_budget_accounting.py` | Recovery-budget accounting and terminal-state report (plan: 资源安排条款). |
 | `build_wp2_closure.py` | — |
 | `build_wp2_cost_scenarios.py` | — |
+| `build_wp5_delta_learning.py` | WP5 v3 -- Delta-learning: direct S_Li prediction vs shift learning. |
 | `build_wp5_target_pool.py` | WP5 tasks A/B: the 12-molecule QC-labelled target pools (v2 input contract). |
+| `build_wp5_uncertainty.py` | WP5 v3 -- independent-source uncertainty, robust inversion, decision metrics. |
 | `run_wp5_AB_replay.py` | WP5 tasks A/B: the blind replay on the 12-molecule QC-labelled pools. |
 | `run_wp5_blind_replay.py` | WP5 candidate-level blind replay: the honest O_3 / R_3 data chain. |
 | `wp5_formal_models.py` | Frozen formal predictors for the WP5 A/B replay (plan v3.1 item 5). |

@@ -153,11 +153,21 @@ def test_layout_doc_covers_every_production_script():
 
 
 def test_production_layout_contract_holds():
-    """生成的索引与旧路径兼容入口必须与磁盘一致（生成器自带 --check）。"""
+    """生成的索引与旧路径兼容入口必须与磁盘一致（生成器自带 --check）。
+
+    子进程输出必须用**显式 UTF-8** 解码。用 ``text=True`` 时走的是 locale 编码
+    （本机 cp936），而脚本以 ``-X utf8`` 输出 UTF-8，解码失败发生在 reader 线程里，
+    ``communicate()`` 于是把 ``stdout`` 置为 ``None``，断言消息
+    ``result.stdout + result.stderr`` 就变成
+    ``TypeError: unsupported operand type(s) for +: 'NoneType' and 'str'``
+    ——真正的失败原因（生成的索引落后于磁盘）被这个 TypeError 完全盖掉。
+    显式 ``encoding`` + ``errors="replace"`` 让消息可读，``or ""`` 再兜一层，
+    任何情况下都不会退化成 TypeError。
+    """
     result = subprocess.run(
         [sys.executable, "-X", "utf8", str(PRODUCTION / "build_script_index.py"), "--check"],
-        capture_output=True, text=True, cwd=str(REPO_ROOT))
-    assert result.returncode == 0, (result.stdout + result.stderr)
+        capture_output=True, encoding="utf-8", errors="replace", cwd=str(REPO_ROOT))
+    assert result.returncode == 0, ((result.stdout or "") + (result.stderr or ""))
 
 
 def test_the_reading_path_is_written_down_and_resolves():
