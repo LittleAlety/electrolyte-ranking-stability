@@ -408,6 +408,19 @@ def test_the_known_not_verified_acceptance_row_is_the_wp0b_one() -> None:
             assert "UNKNOWN" in by_id[check_id]["detail"]
 
 
+def test_generator_declares_its_scipy_environment_requirement() -> None:
+    """生成器必须自述"需 scipy、别污染 .venv"（Lead 2026-11-26 t14 收口第 1 条）。
+
+    这条要求由 `emit_wp2.py` 的补丁块注入成常量（不是注释），所以从基线重打补丁
+    也不会丢；这里断言它存在且含关键约束，防止被当注释删掉、也防止文档与代码脱节。
+    """
+    requirement = getattr(batch, "GENERATOR_ENV_REQUIREMENT", "")
+    assert requirement, "GENERATOR_ENV_REQUIREMENT 缺失（重打补丁是否漏了补丁块？）"
+    for needle in ("scipy", "review venv", ".venv", "pip install -e .[science]"):
+        assert needle in requirement, needle
+    assert "docs/68" in requirement, "要求必须指向 docs/68，避免文档与代码各说各话"
+
+
 def test_sample_set_accounts_for_every_core_molecule() -> None:
     rows = _read_csv(REPO_ROOT / "data/metadata/physics_completion_set.csv")
     core = _read_csv(REPO_ROOT / "data/metadata/core_set.csv")

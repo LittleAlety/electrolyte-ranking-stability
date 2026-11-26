@@ -18,6 +18,19 @@
 造成了**"装了又没了 / 循环导入"的不稳定状态**（装到一半被卸载、元数据残留），
 这种状态会让 `--check` 的结论随解释器而变——所以本页把口径固定下来。
 
+### 1.1 关于 `.deps-wp2`（它在，但是**仓外**）
+
+`E:\Claude Code\电解液溶剂-HB\.deps-wp2` **是存在的**，只是**不在 git 仓库里**——
+wp2 的 manifest 用 `dependency_root_outside_repo = true` 表达的正是这个意思。
+它是一个**依赖根**（没有解释器；`bin/` 里只有 `f2py.exe`/`numpy-config.exe` 这类脚本），
+里面是 cp310 的 **numpy 2.2.6 + scipy 1.15.3**（与 review venv 同一对 pin），
+由 `scripts/bootstrap_wp2_env.ps1` / `build_wp2_pool.py` 通过 `sys.path` 挂载使用。
+
+**它不能替 `.venv`（3.12）装 scipy**：里面的二进制是 **cp310**，3.12 加载不了。
+正确的用法只有两种：用 **review venv（3.10）**，或用 **3.10 解释器 + `PYTHONPATH` 指向 `.deps-wp2`**。
+（`bootstrap_wp2_env.ps1` 是 wp2 自己的环境引导；为批生成器做仓内可重建 bootstrap 是**另一件事**，
+本轮不做，见 §7。）
+
 ---
 
 ## 2. 规范环境（照这个跑）
@@ -44,6 +57,14 @@ cd 电解液溶剂HB-Code
 > `emit_wp2.py`（重打补丁）本身**不需要** scipy，项目 venv 可跑；它写完生成器后，
 > **运行**生成器仍须用 review venv。
 
+**这条要求已写进生成器本身**：`scripts/build_physics_completion_batch.py` 里有一个
+`GENERATOR_ENV_REQUIREMENT` 常量（由 `emit_wp2.py` 的补丁块注入，所以**重打补丁也不会丢**），
+`tests/test_physics_completion_batch.py` 有一条测试断言它存在且含关键约束。
+原文：
+
+> 本生成器需 scipy：用 review venv（3.10.11 / numpy 2.2.6 / scipy 1.15.3）或 `[science]` extra
+> 的独立环境运行；**不要 `pip install -e .[science]` 到项目 `.venv`**，也不要往 `.venv` 临时装 scipy。
+
 ### 2.1 重生成产物时的一个坑（本机实测）
 
 review venv 能**算**，但在本机受限进程下**不能写** `电解液溶剂HB-Code/` 子树
@@ -67,13 +88,13 @@ cp _staging/gen_out/outputs/week39/wp2_acceptance.csv 电解液溶剂HB-Code/out
 
 ## 3. 硬规则（三条）
 
-1. **不要再往 `.venv` 里临时装 scipy**（或任何 `science` extra 成员）。
-   那样会让 `.venv` 的 pin 与 `pyproject.toml` 的设计相矛盾，并使 `--check`
-   "一会儿 OK 一会儿 ModuleNotFoundError"；本仓已因一次这样的临时安装出现过循环导入。
-2. 若确实需要在 3.12 下用 scipy，**另建专用环境并成对 pin**，例如
-   `.deps-science/`（`python -m venv .deps-science && pip install -e ".[science]"`），
-   并在提给 Lead 的记录里写清 **scipy 版本 + numpy 版本**（二者必须成对，不要只装一个）。
-   该环境**不是** `.venv` 的替代，只是分析阶段的一次性运行环境。
+1. **不要往 `.venv` 里装 scipy**——包括 `pip install -e .[science]`。
+   `.venv` 是工具链/测试环境，`science` extra 的成员不进去；本仓已因一次临时安装
+   出现过"装了又没了 / 循环导入"，并使 `--check` 的结论随解释器漂移。
+2. 需要 scipy 时，只有两条路：**review venv**（3.10.11 + numpy 2.2.6 + scipy 1.15.3），
+   或**另建专用环境/依赖根并成对 pin**（cp310 可直接复用 `.deps-wp2`，见 §1.1；
+   `.deps-wp2` 是 wp2 的仓外依赖根，不是 `.venv` 的一部分）。
+   二者都**不是** `.venv` 的替代品，只是分析阶段的一次性运行环境。
 3. 任何 `--check` 的结论**必须注明解释器**（3.10.11 review venv 还是 3.12.14 项目 venv）。
    浮点 repr 与依赖版本会变，不注明解释器的 `--check` 结论不可复核。
 
@@ -126,3 +147,13 @@ cp _staging/gen_out/outputs/week39/wp2_acceptance.csv 电解液溶剂HB-Code/out
 | 验收表与 docs/60 的验收行 | `outputs/week39/wp2_acceptance.csv`、`docs/60_week39_wp2_free_energy_labels.md` |
 | 白名单与测试 | `tests/test_physics_completion_batch.py` |
 | 生成器环境的 `--check` | `scripts/build_physics_completion_batch.py --check`（用 review venv） |
+
+---
+
+## 7. 本轮**不做**的事（留给后续）
+
+1. **为批生成器做仓内可重建的 bootstrap**（像 `scripts/bootstrap_wp2_env.ps1` 那样：
+   固定 cp310 解释器 + 成对 pin 的 numpy/scipy 依赖根，落到**仓外**并由清单声明
+   `dependency_root_outside_repo=true`）。本轮只把口径写清，不做引导脚本。
+2. **不**把 `.deps-wp2` 挪进仓库、也**不**让它成为 `.venv` 的一部分（它是 wp2 的依赖根）。
+3. **不**为了"消除 `test_emit_wp2_is_idempotent` 的红"而改动该测试（见 §5）。

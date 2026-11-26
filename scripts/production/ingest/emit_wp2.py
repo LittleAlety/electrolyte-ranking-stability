@@ -116,6 +116,17 @@ from opt_converged_qc import (  # noqa: E402,F401
 QC_COLUMN_DEFAULTS = {"opt_converged_status": "UNKNOWN",
                       "opt_converged_reason": "FIELD_MISSING"}
 
+#: 本生成器对运行环境的要求（Lead 2026-11-26 t14 收口）。写成常量而不是注释，
+#: 因为测试要断言它存在——避免"文档说了、代码没约束"的脱节。
+#: 由 emit_wp2 的补丁块注入，所以从基线重打补丁也不会丢。
+GENERATOR_ENV_REQUIREMENT = (
+    "本生成器需 scipy（src/electrolyte_ranking 的 ranking/wp3/wp5 import scipy）。"
+    "规范环境：review venv（Python 3.10.11 / numpy 2.2.6 / scipy 1.15.3），"
+    "或 [science] extra 的独立环境 / 仓外依赖根（如 .deps-wp2，cp310）通过 PYTHONPATH 挂载；"
+    "不要 pip install -e .[science] 到项目 .venv，也不要往 .venv 临时装 scipy。"
+    "详见 docs/68_generator_environment_and_known_gaps.md。"
+)
+
 
 def csv_text(fieldnames, rows, defaults=None):
     """写 CSV；``defaults`` 给出缺键时的显式默认值（缺省仍是空串）。
