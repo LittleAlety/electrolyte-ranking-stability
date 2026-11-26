@@ -211,3 +211,4 @@ Li 配位两态（SMD，def2-TZVPD，Li 按给体类型沿外侧 1.9 A 起点后
 - 标准态项把理想气体 1 atm 自由能换到溶液 1 mol/L（RT ln V_m）；同一化学计量的 redox 差值中该项相消。
 - 既有 P1v/P1a/C1 数值是 r2SCAN-3c 气相电子能差，不能直接当作固定背景 SMD 自由能标签。
 - 采样窗口 6 kcal/mol 与上限 3 结构是**资源规则**，不是已经证明收敛的采样尺度。
+- **勘误（2026-11-26 · WP0-C / owner OD-3）**：上表 `Eox_adiabatic` 列里的 **DEC = 7.375665 eV 不是绝热值**。中性腿是 **GFN2-xTB 极小点**上的 DFT 单点（`work/pilot12/C03/xtb_M/xtbopt.xyz`，xTB 6.7.1pre，gnorm 8.85e-4，该目录无任何 DFT Opt 日志），阳离子腿几何另供，两条腿几何层不同 ⇒ 这个差值是**混层差**，既不是 adiabatic，也不是 vertical。**adiabatic 声明已撤回**，且不得改称 vertical。撤回记录：`outputs/physics_completion_v2/wp0c_dec_adiabatic/DEC_M_adiabatic_withdrawal.json`；逐分子定义账本：同目录 `thermodynamic_definition_ledger.csv`。数值与几何保留未改。

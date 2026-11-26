@@ -2369,6 +2369,16 @@ def wp2():
             entry["note"] = ("free-molecule Eox/Gox_single are same-basis (def2-TZVPD/TZVPD) and "
                              "qRRHO (single conformer); the Li-leg IP and coordination shift still "
                              "need both LiM_plus and LiM_2plus at def2-TZVPD, so they stay empty")
+        elif mol_id == "C03":
+            # WP0-C / OD-3：DEC 的 "adiabatic" 声明已撤回。中性腿是 GFN2-xTB 极小点上的
+            # DFT 单点（work/pilot12/C03/xtb_M/xtbopt.xyz，gnorm 8.85e-4，无 DFT Opt 日志），
+            # 阳离子腿几何另供，故 E(M+)-E(M) 混了几何层：既不是绝热，也不是垂直。
+            # 不得悄悄改称 vertical。
+            entry["note"] = ("NOT adiabatic (declaration withdrawn per OD-3): neutral leg = DFT single "
+                             "point at a GFN2-xTB minimum (work/pilot12/C03/xtb_M/xtbopt.xyz sha256 "
+                             "5414119147648579); cation leg = separately supplied geometry; the "
+                             "difference mixes geometry layers so it is neither adiabatic nor "
+                             "vertical; see outputs/physics_completion_v2/wp0c_dec_adiabatic/")
         else:
             entry["note"] = ("same-basis (def2-TZVPD/TZVPD) adiabatic E and qRRHO G; "
                              "single conformer per state")
@@ -2903,6 +2913,7 @@ def wp2():
         "- 标准态项把理想气体 1 atm 自由能换到溶液 1 mol/L（RT ln V_m）；同一化学计量的 redox 差值中该项相消。",
         "- 既有 P1v/P1a/C1 数值是 r2SCAN-3c 气相电子能差，不能直接当作固定背景 SMD 自由能标签。",
         "- 采样窗口 6 kcal/mol 与上限 3 结构是**资源规则**，不是已经证明收敛的采样尺度。",
+        "- **勘误（2026-11-26 · WP0-C / owner OD-3）**：上表 `Eox_adiabatic` 列里的 **DEC = 7.375665 eV 不是绝热值**。中性腿是 **GFN2-xTB 极小点**上的 DFT 单点（`work/pilot12/C03/xtb_M/xtbopt.xyz`，xTB 6.7.1pre，gnorm 8.85e-4，该目录无任何 DFT Opt 日志），阳离子腿几何另供，两条腿几何层不同 ⇒ 这个差值是**混层差**，既不是 adiabatic，也不是 vertical。**adiabatic 声明已撤回**，且不得改称 vertical。撤回记录：`outputs/physics_completion_v2/wp0c_dec_adiabatic/DEC_M_adiabatic_withdrawal.json`；逐分子定义账本：同目录 `thermodynamic_definition_ledger.csv`。数值与几何保留未改。",
     ]
     local["outputs/week39/wp2_summary.md"] = "\n".join(summary) + "\n"
     local["docs/60_week39_wp2_free_energy_labels.md"] = "\n".join(summary) + "\n"

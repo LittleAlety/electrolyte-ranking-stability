@@ -285,3 +285,48 @@ def test_authorization_records_quota_and_pilot_gate() -> None:
     assert "0/12 eligible at this method/protocol" in joined
     assert "不能还原" in joined  # 明确列为禁止表述
 
+
+
+# ---------------------------------------------------------------------------
+# pilot 包与提交记录（授权分段）
+# ---------------------------------------------------------------------------
+
+PILOT_EXPORT = REPO / "outputs" / "physics_completion" / "production" / "wp3_pilot_v1"
+
+
+def test_pilot_package_inputs_are_self_contained() -> None:
+    if not PILOT_EXPORT.exists():
+        pytest.skip("pilot package not exported in this checkout")
+    import hashlib
+
+    legs = [d for d in (PILOT_EXPORT / "jobs").iterdir() if (d / "inputs.sha256").is_file()]
+    assert len(legs) == 4, "wave A 应有 4 条腿的输入包"
+    for leg in legs:
+        lines = (leg / "inputs.sha256").read_text(encoding="utf-8").splitlines()
+        assert lines, "%s 应有 inputs.sha256" % leg.name
+        for line in lines:
+            digest, name = line.split()
+            actual = hashlib.sha256((leg / name).read_bytes()).hexdigest()
+            assert actual == digest, "%s/%s 哈希不符" % (leg.name, name)
+
+
+def test_pilot_submission_record_matches_the_export_and_the_gate() -> None:
+    if not PILOT_EXPORT.exists():
+        pytest.skip("pilot submission not recorded in this checkout")
+    import hashlib
+
+    record = json.loads((PILOT_EXPORT / "wp3_pilot_submission_v1.json").read_text(encoding="utf-8"))
+    assert record["schema"] == "wp3.pilot_submission/v1"
+    submission = record["submission"]
+    assert submission["job_id"] and submission["array_tasks"] == "1-4"
+    # 必须排在 b742 两个数组之后（不抢占、不共享 slot）
+    assert "4592244" in submission["dependency"] and "4592091" in submission["dependency"]
+    assert submission["submit_state"].startswith("PENDING")
+    assert submission["ntasks_per_leg"] == 4
+    assert len(record["wave_a_legs"]) == 4
+    assert len(record["wave_b_pending"]) == 4
+    assert record["gate"]["tolerance_fraction"] == 0.25
+    for item in record["exported_files"]:
+        path = PILOT_EXPORT / item["path"]
+        assert path.is_file(), item["path"]
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == item["sha256"]

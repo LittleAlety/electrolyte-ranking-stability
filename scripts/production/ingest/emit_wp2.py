@@ -259,6 +259,16 @@ PRODUCTION_BLOCK = '''    # 方案 6.1/6.2 —— 生产首段：已完成的分
             entry["note"] = ("free-molecule Eox/Gox_single are same-basis (def2-TZVPD/TZVPD) and "
                              "qRRHO (single conformer); the Li-leg IP and coordination shift still "
                              "need both LiM_plus and LiM_2plus at def2-TZVPD, so they stay empty")
+        elif entry["mol_id"] == "C03":
+            # WP0-C / OD-3：DEC 的 "adiabatic" 声明已撤回。中性腿是 GFN2-xTB 极小点上的
+            # DFT 单点（work/pilot12/C03/xtb_M/xtbopt.xyz，gnorm 8.85e-4，无 DFT Opt 日志），
+            # 阳离子腿几何另供，故 E(M+)-E(M) 混了几何层：既不是绝热，也不是垂直。
+            # 不得悄悄改称 vertical。
+            entry["note"] = ("NOT adiabatic (declaration withdrawn per OD-3): neutral leg = DFT single "
+                             "point at a GFN2-xTB minimum (work/pilot12/C03/xtb_M/xtbopt.xyz sha256 "
+                             "5414119147648579); cation leg = separately supplied geometry; the "
+                             "difference mixes geometry layers so it is neither adiabatic nor "
+                             "vertical; see outputs/physics_completion_v2/wp0c_dec_adiabatic/")
         else:
             entry["note"] = ("same-basis (def2-TZVPD/TZVPD) adiabatic E and qRRHO G; "
                              "single conformer per state")

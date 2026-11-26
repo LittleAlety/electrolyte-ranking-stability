@@ -1,0 +1,209 @@
+{
+  "schema": "wp3.pilot_package/v1",
+  "created_at_utc": "2026-11-26T11:10:35.396305+00:00",
+  "batch_id": "wp3_redox_production_v1",
+  "purpose": "授权分段 pilot：2 分子 × {气相 M opt_freq, SMD M− opt_freq, 气相 M+ 单点, 气相 M− 单点}",
+  "gate": {
+    "rule": "pilot 实测单腿核时在模型 +25% 内才继续其余 Tier 1",
+    "tolerance_fraction": 0.25,
+    "model_total_core_hours": 34.73,
+    "lead_estimate_core_hours": 35.0
+  },
+  "protocol": {
+    "functional": "wB97X-D4",
+    "basis": "def2-TZVPD",
+    "opt": "VeryTightOpt",
+    "freq": "AnFreq",
+    "scf": "TightSCF SlowConv",
+    "solvent_p2": "SMD(acetonitrile)",
+    "solvent_p1": "gas"
+  },
+  "waves": {
+    "A": [
+      "DMC_gas_M_opt_freq",
+      "DMC_smd_M_minus_opt_freq",
+      "DME_gas_M_opt_freq",
+      "DME_smd_M_minus_opt_freq"
+    ],
+    "B": [
+      "DMC_gas_M_plus_sp_at_gasM",
+      "DMC_gas_M_minus_sp_at_gasM",
+      "DME_gas_M_plus_sp_at_gasM",
+      "DME_gas_M_minus_sp_at_gasM"
+    ]
+  },
+  "legs": [
+    {
+      "leg_id": "DMC_gas_M_opt_freq",
+      "mol_id": "C01",
+      "name": "DMC",
+      "wave": "A",
+      "state": "M",
+      "charge": 0,
+      "multiplicity": 1,
+      "job": "gas_m_opt_freq",
+      "medium": "P1",
+      "n_atoms": 12,
+      "start": "work/sampling/DMC/M/r2_c08/xtbopt.xyz",
+      "start_pin": {
+        "path": "work/sampling/DMC/M/r2_c08/xtbopt.xyz",
+        "sha256": "6361bd413f5e192ddf5899d8ada6bfa95f338d28b13c650f0b3a83c726a1c9a1",
+        "n_atoms": 12
+      },
+      "orca_keywords": "! wB97X-D4 def2-TZVPD Opt VeryTightOpt AnFreq TightSCF SlowConv",
+      "expected_core_hours": 5.784,
+      "expected_evidence": "measured_median(M_tzvpd,n=12) * gas_factor"
+    },
+    {
+      "leg_id": "DMC_smd_M_minus_opt_freq",
+      "mol_id": "C01",
+      "name": "DMC",
+      "wave": "A",
+      "state": "M_minus",
+      "charge": -1,
+      "multiplicity": 2,
+      "job": "smd_anion_opt_freq",
+      "medium": "P2",
+      "n_atoms": 12,
+      "start": "work/wp3_production_20261126/xtb_anion/DMC/xtbopt.xyz",
+      "start_pin": {
+        "path": "work/wp3_production_20261126/xtb_anion/DMC/xtbopt.xyz",
+        "sha256": "bcc9239d58e38f0e6bcc5bb9c5d81e010e451bc9bd7d5c2c23cf2189c6e13876",
+        "n_atoms": 12
+      },
+      "orca_keywords": "! wB97X-D4 def2-TZVPD Opt VeryTightOpt AnFreq SMD(acetonitrile) TightSCF SlowConv",
+      "expected_core_hours": 10.58,
+      "expected_evidence": "fallback_global_mean(no measurement for M_minus)"
+    },
+    {
+      "leg_id": "DMC_gas_M_plus_sp_at_gasM",
+      "mol_id": "C01",
+      "name": "DMC",
+      "wave": "B",
+      "state": "M_plus",
+      "charge": 1,
+      "multiplicity": 2,
+      "job": "gas_sp",
+      "medium": "P1",
+      "n_atoms": 12,
+      "start": "wave_A:DMC_gas_M_opt_freq/geom_final.xyz",
+      "start_pin": {
+        "path": "wave_A:DMC_gas_M_opt_freq/geom_final.xyz",
+        "note": "wave B 起点由 wave A 末几何生成"
+      },
+      "orca_keywords": "! wB97X-D4 def2-TZVPD TightSCF SlowConv",
+      "expected_core_hours": 0.5,
+      "expected_evidence": "model.sp_core_hours (assumption)"
+    },
+    {
+      "leg_id": "DMC_gas_M_minus_sp_at_gasM",
+      "mol_id": "C01",
+      "name": "DMC",
+      "wave": "B",
+      "state": "M_minus",
+      "charge": -1,
+      "multiplicity": 2,
+      "job": "gas_sp",
+      "medium": "P1",
+      "n_atoms": 12,
+      "start": "wave_A:DMC_gas_M_opt_freq/geom_final.xyz",
+      "start_pin": {
+        "path": "wave_A:DMC_gas_M_opt_freq/geom_final.xyz",
+        "note": "wave B 起点由 wave A 末几何生成"
+      },
+      "orca_keywords": "! wB97X-D4 def2-TZVPD TightSCF SlowConv",
+      "expected_core_hours": 0.5,
+      "expected_evidence": "model.sp_core_hours (assumption)"
+    },
+    {
+      "leg_id": "DME_gas_M_opt_freq",
+      "mol_id": "C08",
+      "name": "DME",
+      "wave": "A",
+      "state": "M",
+      "charge": 0,
+      "multiplicity": 1,
+      "job": "gas_m_opt_freq",
+      "medium": "P1",
+      "n_atoms": 16,
+      "start": "work/sampling/DME/M/r2_c14/xtbopt.xyz",
+      "start_pin": {
+        "path": "work/sampling/DME/M/r2_c14/xtbopt.xyz",
+        "sha256": "8caa1a2d108b4cc2ef2c674859980a427aa5a5404059a311ba5024733281dc42",
+        "n_atoms": 16
+      },
+      "orca_keywords": "! wB97X-D4 def2-TZVPD Opt VeryTightOpt AnFreq TightSCF SlowConv",
+      "expected_core_hours": 5.784,
+      "expected_evidence": "measured_median(M_tzvpd,n=12) * gas_factor"
+    },
+    {
+      "leg_id": "DME_smd_M_minus_opt_freq",
+      "mol_id": "C08",
+      "name": "DME",
+      "wave": "A",
+      "state": "M_minus",
+      "charge": -1,
+      "multiplicity": 2,
+      "job": "smd_anion_opt_freq",
+      "medium": "P2",
+      "n_atoms": 16,
+      "start": "work/wp3_production_20261126/xtb_anion/DME/xtbopt.xyz",
+      "start_pin": {
+        "path": "work/wp3_production_20261126/xtb_anion/DME/xtbopt.xyz",
+        "sha256": "eb5777e57ef87d016493574fb1707bceff6d0c28e2196830b0d9e4648a21559c",
+        "n_atoms": 16
+      },
+      "orca_keywords": "! wB97X-D4 def2-TZVPD Opt VeryTightOpt AnFreq SMD(acetonitrile) TightSCF SlowConv",
+      "expected_core_hours": 10.58,
+      "expected_evidence": "fallback_global_mean(no measurement for M_minus)"
+    },
+    {
+      "leg_id": "DME_gas_M_plus_sp_at_gasM",
+      "mol_id": "C08",
+      "name": "DME",
+      "wave": "B",
+      "state": "M_plus",
+      "charge": 1,
+      "multiplicity": 2,
+      "job": "gas_sp",
+      "medium": "P1",
+      "n_atoms": 16,
+      "start": "wave_A:DME_gas_M_opt_freq/geom_final.xyz",
+      "start_pin": {
+        "path": "wave_A:DME_gas_M_opt_freq/geom_final.xyz",
+        "note": "wave B 起点由 wave A 末几何生成"
+      },
+      "orca_keywords": "! wB97X-D4 def2-TZVPD TightSCF SlowConv",
+      "expected_core_hours": 0.5,
+      "expected_evidence": "model.sp_core_hours (assumption)"
+    },
+    {
+      "leg_id": "DME_gas_M_minus_sp_at_gasM",
+      "mol_id": "C08",
+      "name": "DME",
+      "wave": "B",
+      "state": "M_minus",
+      "charge": -1,
+      "multiplicity": 2,
+      "job": "gas_sp",
+      "medium": "P1",
+      "n_atoms": 16,
+      "start": "wave_A:DME_gas_M_opt_freq/geom_final.xyz",
+      "start_pin": {
+        "path": "wave_A:DME_gas_M_opt_freq/geom_final.xyz",
+        "note": "wave B 起点由 wave A 末几何生成"
+      },
+      "orca_keywords": "! wB97X-D4 def2-TZVPD TightSCF SlowConv",
+      "expected_core_hours": 0.5,
+      "expected_evidence": "model.sp_core_hours (assumption)"
+    }
+  ],
+  "qc_fields_to_record": [
+    "sacct Elapsed + AllocCPUS（核时 = Elapsed_h × 4）",
+    "ORCA 正常终止 + SCF 收敛",
+    "五项几何阈值最终数值（TolE/MaxG/RMSG/MaxD/RMSD）",
+    "频率：3N 模式、0 虚频、AnFreq 解析 Hessian",
+    "电荷/多重度、<S**2>、最终电子能",
+    "阴离子：E(M−)−E(M) 符号与数值（垂直）、几何是否保持完整"
+  ]
+}
