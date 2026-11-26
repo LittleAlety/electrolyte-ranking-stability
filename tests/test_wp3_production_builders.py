@@ -330,3 +330,36 @@ def test_pilot_submission_record_matches_the_export_and_the_gate() -> None:
         path = PILOT_EXPORT / item["path"]
         assert path.is_file(), item["path"]
         assert hashlib.sha256(path.read_bytes()).hexdigest() == item["sha256"]
+
+
+def test_pilot_package_bytes_survive_git_normalisation() -> None:
+    """已提交作业的输入包必须逐字节入库：index blob == 工作树字节。
+
+    这是 t2 那类陷阱的在制品版本：`.gitattributes` 的 `* text=auto eol=lf` 会把 CRLF
+    文本归一化，干净克隆后 `inputs.sha256` 就对不上。pilot 包已登记 `-text` 规则，
+    本测试确保没人把它删掉。
+    """
+
+    if not PILOT_EXPORT.exists():
+        pytest.skip("pilot package not exported in this checkout")
+    import hashlib
+    import subprocess
+
+    repo = REPO
+    tracked = subprocess.run(
+        ["git", "ls-files", "outputs/physics_completion/production/wp3_pilot_v1"],
+        cwd=repo, capture_output=True, text=True,
+    )
+    if tracked.returncode != 0 or not tracked.stdout.strip():
+        pytest.skip("git metadata unavailable")
+    paths = tracked.stdout.split()
+    assert paths, "pilot 包应当已入库"
+    mismatched = []
+    for relative in paths:
+        worktree = hashlib.sha256((repo / relative).read_bytes()).hexdigest()
+        blob = subprocess.run(["git", "cat-file", "-p", ":" + relative],
+                              cwd=repo, capture_output=True)
+        blob_sha = hashlib.sha256(blob.stdout).hexdigest()
+        if worktree != blob_sha:
+            mismatched.append(relative)
+    assert not mismatched, "以下文件在 git 归一化后字节改变（会让 inputs.sha256 失效）：%s" % mismatched
