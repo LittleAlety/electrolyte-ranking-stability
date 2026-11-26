@@ -73,6 +73,36 @@ CLUSTER = OrderedDict([
     ("sbatch_pattern", "--ntasks=4 --cpus-per-task=1 --time=12:00:00 (ORCA spawns its own mpirun)"),
 ])
 
+#: 采样协议：Lead 2026-11-26 裁决批准 (b)，不装 CREST。
+SAMPLING_PROTOCOL = OrderedDict([
+    ("crest_available", False),
+    ("crest_status", "absent on cluster ($HOME/project/soft has orca + xtb only) and on the local machine"),
+    ("approved_route", "registered GFN2-xTB multi-seed protocol (route b)"),
+    ("steps", [
+        "RDKit ETKDG 多种子生成起点（MMFF 预优化）",
+        "每个电荷态独立跑 GFN2-xTB Opt（气相筛选层）",
+        "6 kcal/mol 能量窗内保留候选",
+        "重原子 RMSD < 0.35 Å 与可旋转键二面角 < 10° 去重",
+        "每态首轮最多 3 个独立低能极小；池不足记 pool_limited，不复制结构凑数",
+    ]),
+    ("limitation", "本条是**采样协议限制**：没有 CREST/GFN2 的 metadynamics 级搜索，"
+                   "不能声称全局构象极小已穷尽；该限制随标签一起登记，不得在论文里表述为完备采样。"),
+    ("crest_recheck_policy", "CREST 复算审计不属本批；将来若做，必须作为版本化协议变更、"
+                             "且只在小分子子集上执行，不得与本次数据混池。"),
+])
+
+#: 哈希政策：规范内容哈希 vs 提交字节哈希（t2 的 CRLF/LF 陷阱）。
+HASH_POLICY = OrderedDict([
+    ("canonical_content_hash", "sha256 over json.dumps(payload_without_manifest_hash, "
+                               "ensure_ascii=False, sort_keys=True) —— 与换行风格无关，可跨机器复算"),
+    ("byte_hash", "文件字节 sha256；工作树换行与 git blob 换行可能不同（.gitattributes:* text=auto eol=lf）"),
+    ("byte_hash_location", "本文件内不能记录自身字节哈希（自指），因此字节哈希登记在 "
+                           "outputs/physics_completion/production/wp3_authorization_v1.json"),
+    ("write_newline_policy", "builder 以 LF 写盘，令工作树字节 = git blob 字节，byte hash 可逐位核对"),
+    ("verify", "python scripts/production/wp3/build_wp3_manifest_v1.py --verify "
+               "重建后比对规范哈希，干净克隆可复算"),
+])
+
 #: 成本折算假设（没有实测的项必须显式标 assumption）
 COST_MODEL = OrderedDict([
     ("measurement_source", "outputs/physics_completion/cost/production_cost_ledger.csv"),
@@ -308,10 +338,23 @@ def build_manifest() -> dict:
         ("task", "t8"),
         ("requested_by", "wp3-redox-production"),
         ("authorization", OrderedDict([
-            ("status", "pending_lead_approval"),
+            ("status", "approved_with_conditions"),
             ("rule", "任务硬约束 2：先提交 manifest（分子/态/结构数/预估核时），批准后才执行"),
-            ("approve_scope_suggestion", "先批 Tier 1 + 20% 救援预留；Tier 2/3 视 Tier 1 结果再批"),
+            ("approved_on", "2026-11-26"),
+            ("approved_scope", "Tier 1 + 20% 救援预留 = 1177.8 core-h 为上限；Tier 2/Tier 3 本轮不批"),
+            ("approved_manifest_hash", "ebe881094173af51d92f6f6148c035aade9ea6ae8ea7a5fc8e87be690f6980d2"),
+            ("authorization_record", "outputs/physics_completion/production/wp3_authorization_v1.json"),
+            ("amendment_note", "授权后仅做元数据补写（crest_available=false + 采样协议限制 + 哈希政策 + "
+                               "授权状态），腿清单与结构数/核时未变；见 authorization_record 的 amendment 段"),
+            ("staging_order", [
+                "先跑 pilot 8 腿：2 分子 × {气相 M opt_freq, SMD M_minus opt_freq, 气相 M+ 单点, 气相 M− 单点}",
+                "pilot 实测单腿核时在模型 +25% 内才继续其余 Tier 1；超出则回报重估，不得自行续投",
+                "配额：排在 b742 之后，≤4 并发腿（16 CPU 顶格），分批提交",
+            ]),
         ])),
+        ("crest_available", False),
+        ("sampling_protocol", SAMPLING_PROTOCOL),
+        ("hash_policy", HASH_POLICY),
         ("scope", OrderedDict([
             ("cohort", "analysis_cohorts.main"),
             ("molecules", cohort),
@@ -429,6 +472,11 @@ def render_markdown(payload: dict) -> str:
         payload["protocol"]["solvent_p2"], payload["protocol"]["solvent_p1"],
         payload["protocol"]["opt"], payload["protocol"]["freq"],
         payload["protocol"]["scf"], payload["protocol"]["thermochemistry"]))
+    crest = payload["sampling_protocol"]
+    add("- 采样：`crest_available=%s`（%s）；采用%s" % (
+        str(crest["crest_available"]).lower(), crest["crest_status"], crest["approved_route"]))
+    add("  - 限制：%s" % crest["limitation"])
+    add("  - 复算政策：%s" % crest["crest_recheck_policy"])
     add("")
     add("## 2. 结构数与核时")
     add("")
@@ -490,13 +538,72 @@ def render_markdown(payload: dict) -> str:
     for key, value in payload["evidence"]["sources_sha256"].items():
         add("- `%s`：`%s`" % (key, value))
     add("")
+    add("## 8. 哈希与复算")
+    add("")
+    policy = payload["hash_policy"]
+    add("- 规范内容哈希（本文件里声明的 `manifest_hash`）：`%s`" % payload["manifest_hash"])
+    add("- 规范哈希口径：%s" % policy["canonical_content_hash"])
+    add("- 字节哈希：%s" % policy["byte_hash"])
+    add("- 字节哈希登记处：%s" % policy["byte_hash_location"])
+    add("- 写盘换行：%s" % policy["write_newline_policy"])
+    add("- 复算：`%s`" % policy["verify"])
+    add("")
     return "\n".join(lines) + "\n"
+
+
+def canonical_hash(payload: dict) -> str:
+    """规范内容哈希：排除自指的 ``manifest_hash``，与换行风格无关。"""
+
+    body = {key: value for key, value in payload.items() if key != "manifest_hash"}
+    return hashlib.sha256(
+        json.dumps(body, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+
+
+def legs_hash(payload: dict) -> str:
+    """腿清单的规范哈希（用于证明「补元数据没有改范围」）。"""
+
+    return hashlib.sha256(
+        json.dumps(payload["legs"], ensure_ascii=False, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+
+
+def verify() -> int:
+    """``--verify``：重建后与磁盘文件比对，干净克隆可复算。
+
+    比对三项：规范内容哈希、腿清单哈希、文件字节 sha256（打印供与授权记录核对）。
+    不一致返回 1（fail-closed），缺失返回 2。
+    """
+
+    payload = build_manifest()
+    json_path = OUT_DIR / "wp3_manifest_v1.json"
+    if not json_path.is_file():
+        print("MISSING %s" % json_path.relative_to(REPO))
+        return 2
+    raw = json_path.read_bytes()
+    on_disk = json.loads(raw.decode("utf-8"))
+    checks = OrderedDict()
+    checks["canonical_hash"] = on_disk.get("manifest_hash") == canonical_hash(payload)
+    checks["legs_hash"] = legs_hash(on_disk) == legs_hash(payload)
+    checks["rebuilt_matches_declared"] = payload["manifest_hash"] == canonical_hash(payload)
+    print("canonical_hash=%s" % canonical_hash(payload))
+    print("legs_hash=%s" % legs_hash(payload))
+    print("file_sha256=%s" % hashlib.sha256(raw).hexdigest())
+    print("file_lines_crlf=%d" % raw.count(b"\r\n"))
+    for name, ok in checks.items():
+        print("%-24s %s" % (name, "PASS" if ok else "FAIL"))
+    return 0 if all(checks.values()) else 1
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="只构建并打印摘要，不写文件")
+    parser.add_argument("--verify", action="store_true",
+                        help="重建并与磁盘文件比对规范哈希/腿哈希/字节哈希")
     args = parser.parse_args(argv)
+
+    if args.verify:
+        return verify()
 
     payload = build_manifest()
     if args.check:
@@ -505,10 +612,14 @@ def main(argv: list[str] | None = None) -> int:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     json_path = OUT_DIR / "wp3_manifest_v1.json"
     md_path = OUT_DIR / "wp3_manifest_v1.md"
-    json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    md_path.write_text(render_markdown(payload), encoding="utf-8")
+    # newline="\n"：工作树字节 = git blob 字节，字节 sha256 才能跨 checkout 逐位核对
+    json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+                         encoding="utf-8", newline="\n")
+    md_path.write_text(render_markdown(payload), encoding="utf-8", newline="\n")
     print("wrote %s" % json_path.relative_to(REPO))
     print("wrote %s" % md_path.relative_to(REPO))
+    print("canonical_hash=%s" % payload["manifest_hash"])
+    print("file_sha256=%s" % hashlib.sha256(json_path.read_bytes()).hexdigest())
     print(json.dumps(payload["counts"]["tier_totals"], ensure_ascii=False))
     return 0
 

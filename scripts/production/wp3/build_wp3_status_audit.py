@@ -402,6 +402,12 @@ def build() -> dict:
             ("note", "本审计零新增电子结构计算；只读现有账本与日志。"),
         ])),
         ("sources", sources),
+        ("crest_available", False),
+        ("sampling_protocol_limitation",
+         "采样协议限制：集群与本地都没有 CREST，本批采用已登记的 GFN2-xTB 多种子协议"
+         "（RDKit ETKDG + GFN2 Opt + 6 kcal/mol 窗 + RMSD 0.35 Å/10° 去重）。"
+         "没有 metadynamics 级搜索，不能声称全局构象极小已穷尽；该限制随标签登记，"
+         "CREST 复算不属本批，将来须作为版本化协议变更且不与本批混池。"),
         ("quantity_rollup", quantity_rollup(matrix)),
         ("quantity_matrix", matrix),
         ("leg_ledger_summary", summarise_legs(legs)),
@@ -514,8 +520,9 @@ def main(argv: list[str] | None = None) -> int:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     json_path = OUT_DIR / "wp3_status_audit_v1.json"
     md_path = OUT_DIR / "wp3_status_audit_v1.md"
-    json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    md_path.write_text(markdown, encoding="utf-8")
+    json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+                         encoding="utf-8", newline="\n")
+    md_path.write_text(markdown, encoding="utf-8", newline="\n")
     print("wrote %s" % json_path.relative_to(REPO))
     print("wrote %s" % md_path.relative_to(REPO))
     print(json.dumps(payload["quantity_rollup"], ensure_ascii=False))

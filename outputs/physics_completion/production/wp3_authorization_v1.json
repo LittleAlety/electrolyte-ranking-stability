@@ -1,0 +1,178 @@
+{
+  "schema": "wp3.authorization/v1",
+  "issued_at_utc": "2026-11-26T11:07:57.208272+00:00",
+  "decision": {
+    "status": "approved_with_conditions",
+    "approver": "lead",
+    "approved_on": "2026-11-26",
+    "task": "t8",
+    "batch_id": "wp3_redox_production_v1",
+    "quota_core_hours": 1177.8,
+    "quota_breakdown": {
+      "tier1_core_hours": 981.5,
+      "rescue_reserve_core_hours": 196.3,
+      "note": "上限 = Tier 1 + 20% 救援预留；Tier 2（327.2）与 Tier 3（431.7）本轮不批"
+    },
+    "tiers_approved": [
+      "Tier 1",
+      "rescue_reserve"
+    ],
+    "tiers_not_approved": [
+      "Tier 2",
+      "Tier 3"
+    ],
+    "staging": {
+      "pilot_molecules": [
+        "C01",
+        "C08"
+      ],
+      "pilot_molecule_names": [
+        "DMC",
+        "DME"
+      ],
+      "pilot_legs": [
+        "气相 M opt_freq",
+        "SMD M_minus opt_freq",
+        "气相 M+ 单点（在气相 M 几何上）",
+        "气相 M− 单点（在气相 M 几何上）"
+      ],
+      "pilot_n_legs": 8,
+      "pilot_estimated_core_hours": 35.0,
+      "continue_gate": "pilot 实测单腿核时在模型 +25% 内才继续其余 Tier 1",
+      "overrun_rule": "超出 +25% 则回报重估，不得自行续投",
+      "rationale": "气相 ×0.85 与单点 0.5 core-h 都是假设；144 条阴离子腿用的是 fallback 全局均值，必须先用 pilot 校准"
+    },
+    "quota_rules": {
+      "ordering": "排在 b742 之后；不抢占、不取消、不共享它的 slot",
+      "pre_submit_check": "提交前用 squeue / sacctmgr 核对实际占用",
+      "max_concurrent_legs": 4,
+      "cpu_top": "4 腿 × 4 核 = 16 CPU 正好顶格",
+      "submission_shape": "分批提交，不把 180 腿一次推进队列"
+    },
+    "t8_status": "in_progress（验收标准尚未满足，不得提前 complete）"
+  },
+  "answers_to_requests": [
+    {
+      "request_id": "1",
+      "topic": "CREST 缺失",
+      "ruling": "批准 (b)：沿用已登记协议（RDKit ETKDG 多种子 + GFN2-xTB + 6 kcal/mol 窗 + RMSD 0.35 Å / 10° 去重），不装 CREST",
+      "requirements": [
+        "manifest 与 status audit 显式写 crest_available=false，并记为采样协议限制",
+        "CREST 复算审计不属本批；将来若做须作为版本化协议变更，且只在小分子集上执行",
+        "CREST 复算结果不得与本次数据混池"
+      ]
+    },
+    {
+      "request_id": "2",
+      "topic": "配额",
+      "ruling": "排在 b742 之后，不抢占/不取消/不共享其 slot",
+      "requirements": [
+        "提交前用 squeue / sacctmgr 核对实际占用",
+        "≤4 并发腿（4×4 核 = 16 CPU 顶格）",
+        "分批投，不一次把 180 腿全推入队列"
+      ]
+    },
+    {
+      "request_id": "3",
+      "topic": "气相阴离子",
+      "ruling": "接受 P1a_red=None 作为**有界**结论：「在 wB97X-D4/def2-TZVPD、垂直/尝试绝热定义下未得到束缚阴离子」",
+      "requirements": [
+        "必须留证据：E(M−)−E(M) 的符号与数值、<S**2>、阴离子轨道/几何来源",
+        "按 unbound_anion 逐分子登记，汇总为「0/12 eligible at this method/protocol」",
+        "禁止表述为「这些分子不能还原」或「没有还原化学」",
+        "Tier 3 门控保持：任一分子复算显示束缚就跑"
+      ]
+    },
+    {
+      "request_id": "4",
+      "topic": "既有 SMD 腿五项数值回填",
+      "ruling": "批准，但另立 t13（只读、不改 acceptance 标签）",
+      "requirements": [
+        "输出 strict_geometry_backfill_v1.csv（t13 交付物）",
+        "与 t3 协调：t3 负责三态 QC 逻辑，t13 只供数值",
+        "WP3 不重复实现解析器"
+      ]
+    }
+  ],
+  "pin_requirements": {
+    "requirement": "manifest 同时记录规范内容哈希与提交 blob 的字节 sha256；builder 加 --verify；授权落成 wp3_authorization_v1.{json,md}",
+    "why": "工作树 CRLF 与 git blob LF 的差异会让下游对文件 sha256 与声明对不上（同 t2 陷阱）",
+    "implementation": [
+      "manifest 自报 manifest_hash = 规范内容哈希（排除自指字段，sort_keys，与换行无关）",
+      "builder 以 newline='\\n' 写盘 -> 工作树字节 = git blob 字节",
+      "字节 sha256 登记在本授权记录的 pins.manifest.file_sha256（自指无法写在 manifest 内）",
+      "builder --verify 重建后比对规范哈希/腿哈希并打印字节 sha256 与 CRLF 计数"
+    ]
+  },
+  "pins": {
+    "manifest": {
+      "path": "outputs/physics_completion/production/wp3_manifest_v1.json",
+      "bytes": 268480,
+      "file_sha256": "15a4cf0f4d9774dde28a81fef795543ca07085efac019d3e1ad6c0eb4fd0fc7c",
+      "lines_crlf": 0,
+      "schema": "wp3.production_manifest/v1",
+      "canonical_content_hash": "4634b9e67338823ca0e596612b28295408159556204935267ec56ba046ecfb54",
+      "legs_canonical_hash": "5ebdc9e60e17b6b95c57755aa6f05413406d14ec10c96896ee45ab5aa5c52cee",
+      "crest_available": false,
+      "note": "canonical hash 是授权/复算的主键；file_sha256 是提交字节（LF）指纹"
+    },
+    "manifest_approved_version": {
+      "canonical_content_hash": "ebe881094173af51d92f6f6148c035aade9ea6ae8ea7a5fc8e87be690f6980d2",
+      "legs_canonical_hash": "5ebdc9e60e17b6b95c57755aa6f05413406d14ec10c96896ee45ab5aa5c52cee",
+      "verified_by": "lead 独立重算，逐位一致",
+      "amendment": {
+        "kind": "metadata_only",
+        "added": [
+          "crest_available=false",
+          "sampling_protocol 限制块",
+          "hash_policy 块",
+          "authorization 状态/分段条件"
+        ],
+        "scope_unchanged": true,
+        "proof": "腿清单规范哈希 5ebdc9e60e17b6b95c57755aa6f05413406d14ec10c96896ee45ab5aa5c52cee == 授权版本 5ebdc9e60e17b6b95c57755aa6f05413406d14ec10c96896ee45ab5aa5c52cee",
+        "quantities_unchanged": "Tier1 180 腿/981.5 core-h、Tier2 60/327.2、Tier3 48/431.7、救援 196.3、合计 1177.8 与授权时一致"
+      }
+    },
+    "status_audit": {
+      "path": "outputs/physics_completion/production/wp3_status_audit_v1.json",
+      "bytes": 35729,
+      "file_sha256": "e0f5291fef7434d0915991ee9efa745f4447a9f4b49255e144812d8f46a95f32",
+      "lines_crlf": 0,
+      "schema": "wp3.status_audit/v1",
+      "crest_available": false,
+      "n_legs": 246
+    },
+    "contract_module": {
+      "path": "src/electrolyte_ranking/wp3_production.py",
+      "bytes": 27448,
+      "file_sha256": "79612b128c37bdf86fd1e948baee4dcda45933f01fab2be0930491306185d462",
+      "lines_crlf": 0
+    },
+    "tests": [
+      {
+        "path": "tests/test_wp3_production.py",
+        "bytes": 13224,
+        "file_sha256": "362b01c2f73dbf273371370661b3d6ad52f6dc16d56cdb4a1c8de992fcb700ad",
+        "lines_crlf": 0
+      },
+      {
+        "path": "tests/test_wp3_production_builders.py",
+        "bytes": 9111,
+        "file_sha256": "9af1491822479836bfd587c6691774d87be6fa5da68951326bdd6b0bd563de5e",
+        "lines_crlf": 0
+      }
+    ]
+  },
+  "reproduction": {
+    "verify_command": "python scripts/production/wp3/build_wp3_manifest_v1.py --verify",
+    "expected_canonical_hash": "4634b9e67338823ca0e596612b28295408159556204935267ec56ba046ecfb54",
+    "expected_legs_hash": "5ebdc9e60e17b6b95c57755aa6f05413406d14ec10c96896ee45ab5aa5c52cee",
+    "expected_file_sha256": "15a4cf0f4d9774dde28a81fef795543ca07085efac019d3e1ad6c0eb4fd0fc7c",
+    "pytest": "python -m pytest tests/test_wp3_production.py tests/test_wp3_production_builders.py -q"
+  },
+  "constraints_echo": [
+    "同一 redox 差两腿必须同方法/同基组/同溶剂/同热化学（wp3_production.pair_contract 强制）",
+    "未束缚阴离子标 unbound_anion，不强行给 adiabatic EA（quantity_gate 强制）",
+    "Slurm COMPLETED / ORCA 正常终止 != accepted（状态链分段统计）"
+  ]
+}

@@ -1,8 +1,8 @@
 # WP3 生产 manifest v1（待 Lead 授权）
 
 - batch: `wp3_redox_production_v1`（task t8，申请者 wp3-redox-production）
-- 授权状态：**pending_lead_approval**
-- manifest hash：`ebe881094173af51d92f6f6148c035aade9ea6ae8ea7a5fc8e87be690f6980d2`
+- 授权状态：**approved_with_conditions**
+- manifest hash：`4634b9e67338823ca0e596612b28295408159556204935267ec56ba046ecfb54`
 
 ## 1. 范围
 
@@ -10,6 +10,9 @@
 - 电荷态：M / M_plus / M_minus（中性/阳离子/阴离子，各自独立采样与优化）
 - 目标量：`P1v_ox`, `P1v_red`, `P1a_ox`, `P1a_red`, `P2_ox`, `P2_red`
 - 协议：wB97X-D4/def2-TZVPD，P2 = SMD(acetonitrile)，P1 = gas，VeryTightOpt + AnFreq + TightSCF SlowConv，qRRHO(v1.3)
+- 采样：`crest_available=false`（absent on cluster ($HOME/project/soft has orca + xtb only) and on the local machine）；采用registered GFN2-xTB multi-seed protocol (route b)
+  - 限制：本条是**采样协议限制**：没有 CREST/GFN2 的 metadynamics 级搜索，不能声称全局构象极小已穷尽；该限制随标签一起登记，不得在论文里表述为完备采样。
+  - 复算政策：CREST 复算审计不属本批；将来若做，必须作为版本化协议变更、且只在小分子子集上执行，不得与本次数据混池。
 
 ## 2. 结构数与核时
 
@@ -79,4 +82,13 @@
 - `config/physics_completion_v1.yaml`：`778a18f378bc9574c21bb385c6800264fce538778dc55a0b08d015529ef77142`
 - `data/metadata/core_set.csv`：`630b0ee8c09dc4141124e335181572bf27a63f297a8df95f9c774683a10cf91b`
 - `outputs/physics_completion/cost/production_cost_ledger.csv`：`94cf07a19b1b411f0692509a72157296f2bd15e25f747126bdc4f04ce394c03f`
+
+## 8. 哈希与复算
+
+- 规范内容哈希（本文件里声明的 `manifest_hash`）：`4634b9e67338823ca0e596612b28295408159556204935267ec56ba046ecfb54`
+- 规范哈希口径：sha256 over json.dumps(payload_without_manifest_hash, ensure_ascii=False, sort_keys=True) —— 与换行风格无关，可跨机器复算
+- 字节哈希：文件字节 sha256；工作树换行与 git blob 换行可能不同（.gitattributes:* text=auto eol=lf）
+- 字节哈希登记处：本文件内不能记录自身字节哈希（自指），因此字节哈希登记在 outputs/physics_completion/production/wp3_authorization_v1.json
+- 写盘换行：builder 以 LF 写盘，令工作树字节 = git blob 字节，byte hash 可逐位核对
+- 复算：`python scripts/production/wp3/build_wp3_manifest_v1.py --verify 重建后比对规范哈希，干净克隆可复算`
 

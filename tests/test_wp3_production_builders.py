@@ -197,3 +197,91 @@ def test_manifest_reuses_existing_smd_legs_instead_of_resubmitting(manifest) -> 
         for leg in payload["legs"] if leg["job"] == "opt_freq"
     }
     assert not (reuse_ids & submit_ids), "同一条 SMD 腿不能既复用又重算"
+
+
+# ---------------------------------------------------------------------------
+# 授权前的 pin 要求：crest 状态、LF 写盘、--verify、字节哈希登记
+# ---------------------------------------------------------------------------
+
+
+def test_manifest_declares_crest_unavailable_with_the_registered_route(manifest) -> None:
+    payload = manifest.build_manifest()
+    assert payload["crest_available"] is False
+    protocol = payload["sampling_protocol"]
+    assert protocol["crest_available"] is False
+    assert "GFN2-xTB" in protocol["approved_route"]
+    assert "限制" in protocol["limitation"]
+    # 限制必须写进人读版
+    text = manifest.render_markdown(payload)
+    assert "crest_available=false" in text
+    assert "采样" in text
+
+
+def test_status_audit_records_the_same_crest_limitation(audit) -> None:
+    payload = audit.build()
+    assert payload["crest_available"] is False
+    assert "CREST" in payload["sampling_protocol_limitation"]
+    assert "GFN2" in payload["sampling_protocol_limitation"]
+
+
+def test_manifest_is_written_with_lf_so_byte_hash_is_checkout_stable(manifest) -> None:
+    if not MANIFEST_JSON.exists():
+        pytest.skip("manifest artefact not generated in this checkout")
+    raw = MANIFEST_JSON.read_bytes()
+    assert raw.count(b"\r\n") == 0, (
+        "manifest 必须以 LF 写盘，否则工作树字节与 git blob 不同、字节 sha256 对不上"
+    )
+    assert manifest.build_manifest()["manifest_hash"] == manifest.canonical_hash(
+        json.loads(raw.decode("utf-8"))
+    )
+
+
+def test_manifest_verify_passes_for_the_artefact_on_disk(manifest) -> None:
+    if not MANIFEST_JSON.exists():
+        pytest.skip("manifest artefact not generated in this checkout")
+    assert manifest.verify() == 0
+
+
+def test_authorization_pins_are_consistent_with_the_artefacts() -> None:
+    authorization_path = REPO / "outputs" / "physics_completion" / "production" / "wp3_authorization_v1.json"
+    if not authorization_path.exists():
+        pytest.skip("authorization record not generated in this checkout")
+    import hashlib
+
+    record = json.loads(authorization_path.read_text(encoding="utf-8"))
+    manifest_raw = MANIFEST_JSON.read_bytes()
+    manifest = json.loads(manifest_raw.decode("utf-8"))
+    pins = record["pins"]
+    assert pins["manifest"]["canonical_content_hash"] == manifest["manifest_hash"]
+    assert pins["manifest"]["file_sha256"] == hashlib.sha256(manifest_raw).hexdigest()
+    assert pins["manifest"]["lines_crlf"] == 0
+    audit_path = REPO / "outputs" / "physics_completion" / "production" / "wp3_status_audit_v1.json"
+    assert pins["status_audit"]["file_sha256"] == hashlib.sha256(audit_path.read_bytes()).hexdigest()
+    # 授权后 meta 补写不得改范围：腿清单哈希必须与授权版本一致
+    approved = pins["manifest_approved_version"]
+    assert pins["manifest"]["legs_canonical_hash"] == approved["legs_canonical_hash"]
+    assert approved["amendment"]["scope_unchanged"] is True
+
+
+def test_authorization_records_quota_and_pilot_gate() -> None:
+    authorization_path = REPO / "outputs" / "physics_completion" / "production" / "wp3_authorization_v1.json"
+    if not authorization_path.exists():
+        pytest.skip("authorization record not generated in this checkout")
+    record = json.loads(authorization_path.read_text(encoding="utf-8"))
+    decision = record["decision"]
+    assert decision["status"] == "approved_with_conditions"
+    assert decision["quota_core_hours"] == pytest.approx(1177.8)
+    assert decision["tiers_not_approved"] == ["Tier 2", "Tier 3"]
+    staging = decision["staging"]
+    assert staging["pilot_n_legs"] == 8
+    assert staging["pilot_molecules"] == ["C01", "C08"]
+    assert "25%" in staging["continue_gate"]
+    assert decision["quota_rules"]["max_concurrent_legs"] == 4
+    topics = {item["topic"] for item in record["answers_to_requests"]}
+    assert len(topics) == 4
+    # 阴离子结论必须是有界表述，禁止写成化学结论
+    anion = next(item for item in record["answers_to_requests"] if "阴离子" in item["topic"])
+    joined = " ".join(anion["requirements"])
+    assert "0/12 eligible at this method/protocol" in joined
+    assert "不能还原" in joined  # 明确列为禁止表述
+
