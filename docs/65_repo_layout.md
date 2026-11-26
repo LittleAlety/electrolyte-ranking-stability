@@ -531,4 +531,13 @@ $env:PYTHONPATH = '<workspace>/.deps-wp2'
   正确做法：`git diff -- <path> > all.patch`，只取**自己那一段 hunk** 组成 `mine.patch`，
   `git apply --cached mine.patch` 把它单独塞进索引，确认 `git diff --cached` 只有自己那段后，
   **不带 pathspec** 地 `git commit`（提交索引），别人的工作树改动原样留下。
+- **窗口不止在「add 与 commit 之间」——未暂存的工作树改动同样会被卷走（2026-11-26 实测）**：
+  我在 `docs/65` 追加本节（**只在工作树、尚未 stage**）后，别人对同一文件执行
+  `git commit -F <msg> -- <paths>`（paths 含 `docs/65`），**整份工作树文件**被提交 ⇒
+  本节的 60 行进了他的提交 `feb9198`（内容无损，但提交信息里没有 t21 说明）。与 t4 的 `f2cd883`
+  同族，区别是**被卷走的是未暂存改动**，不是索引内容。
+  - **预防**：改共享文件前先 `git status --porcelain <file>`——**它不干净就是信号**（说明另有在飞的改动），
+    此时要么等、要么按上一条只提交自己的 hunk；改完**立刻** stage+commit，不留空窗。
+  - **事后核查**：`git log -1 -- <file>`、`git show HEAD:<file> | grep <自己的标记>`；确认内容在就直接登记，
+    **不做 rebase/amend**（共享分支重排历史的风险大于收益，见 t4 裁决）。
 
