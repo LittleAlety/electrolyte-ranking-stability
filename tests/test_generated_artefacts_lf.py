@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import importlib.util
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -118,3 +119,23 @@ def test_wp3f_check_is_green_read_only() -> None:
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert "CHECK OK" in completed.stdout
+
+
+def test_manifest_verify_is_green_under_both_interpreters() -> None:
+    """规则 4（不得写裸 float repr）的回归：产物必须跨解释器逐字节复算一致。
+
+    2026-11-26 的实例是 `opt_evidence_calibration.csv` 在 3.12/3.10 上差 1 ULP；这里用
+    WP3 manifest 做正向断言——它已用固定精度/整型字段，所以两个解释器都应 byte_identical。
+    """
+
+    if not MANIFEST_BUILDER.is_file():
+        pytest.skip("manifest builder missing")
+    interpreters = ([str(VENV_PY)] if VENV_PY.is_file() else []) + [sys.executable]
+    for interpreter in dict.fromkeys(interpreters):
+        completed = subprocess.run(
+            [interpreter, "-B", str(MANIFEST_BUILDER), "--verify"],
+            cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+        assert completed.returncode == 0, (
+            "%s failed:\n%s%s" % (interpreter, completed.stdout, completed.stderr))
+        assert "byte_identical           PASS" in completed.stdout

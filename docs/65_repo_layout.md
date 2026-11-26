@@ -300,13 +300,11 @@ week36 与 week44 只存在于 part2 镜像。
 
 **收口链只覆盖上表的一部分**：`finalize_wp2.ps1` 的步骤是 `emit_wp2.py` / `build_compute_provenance.py` / `build_state_identity_qc.py` / `build_anchor_condition_audit.py` / `build_wp2_sampling.py` / `build_li_motif_sampling_plan.py` / `build_wp2_ensemble_free_energies.py` / `build_wp2_closure.py` / `build_plan_compliance.py` / `build_wp2_cost_scenarios.py` / `build_pair_recheck_plan.py` / `make_physics_completion_figures.py` / `build_physics_completion_deliverables.py` / `verify_archive.py`。其余（`run_wp2_queue.py`、`run_wp2_production.py`、`run_wp2_extra.py`、`run_batch.py`、`run_method_audit.py`、`run_pair_recheck.py`、`emit_pair_recheck.py`、`archive_raw_outputs.py`、`screen_li_motifs.py`）**不是** `finalize_wp2.ps1` 的步骤，由无人值守链（`supervise_pending.ps1` → `run_to_closure.py`）或人工触发。
 
-### 3.2 生成物文本规则（LF / 逐字节 / 易变字段）
+### 3.2 生成物文本规则（LF / 逐字节 / 易变字段 / 浮点）
 
-由 `tests/test_generated_artefacts_lf.py` 钉住，四条都是踩过坑之后立的：
+由 `tests/test_generated_artefacts_lf.py` 钉住，五条都是踩过坑之后立的：
 
-1. **生成的文本产物一律 LF**：builder 用 `newline="
-"`，CSV 用 `csv.DictWriter(..., lineterminator="
-")`
+1. **生成的文本产物一律 LF**：builder 用 `newline="\n"`，CSV 用 `csv.DictWriter(..., lineterminator="\n")`
    （csv 默认是 CRLF）。`.gitattributes` 的 `* text=auto eol=lf` 会把工作树 CRLF 归一化成 LF 进 blob，
    于是「工作树 sha256 ≠ 克隆后 sha256」，而 `git status` 又看不到差异——t2 的 72 个源文件、
    WP3 pilot 的 `start.xyz`、wp3f 的 CSV/JSON 都是这个形态。确实需要二进制保留的目录用 `-text` 规则。
@@ -315,8 +313,14 @@ week36 与 week44 只存在于 part2 镜像。
 3. **易变字段用代码排除**：时间戳用 `SOURCE_DATE_EPOCH` 固定，或在比对时替换成占位符（wp3f 的
    `generated_utc` 就是这么做的）；排除逻辑必须写在代码里，不能靠人眼。pin 用产物 sha256，
    或去掉易变字段后的内容哈希。
-4. **复算用生成时的解释器**（仓库 `.venv`，3.12）：Python 3.10 与 3.12 的 float repr 不同，
-   跨解释器逐字节比对会假红（2026-11-26 实测 wp3f `--check`：3.12 PASS、3.10 `MISMATCH at line 7`）。
+4. **生成物里不得写裸 float repr，必须固定精度格式化**：写 CSV/JSON/MD 的浮点一律走显式格式
+   （如 `%.9e` / `%.6f` / `round(x, n)` 后再格式化），**禁止**直接 `str(x)` / `f"{x}"` / `csv` 默认写出。
+   原因：同一输入在不同解释器（或不同 C 运行库）上可能得到**差 1 ULP 的 double**，裸 repr 把这个
+   差异写进产物，`--check` 就会跨环境假红——2026-11-26 的实例：`opt_evidence_calibration.csv` 的
+   per-atom 复算在 3.12 与 3.10 上差最后一位（`…826` vs `…827`）。固定精度（9 位有效数字远粗于 ULP）
+   让产物自己稳定；比较仍用原始 float，不影响判定。
+5. **兜底才是「复算用生成时的解释器」**：第 4 条做不到时（第三方格式、无法改写的产物），才用
+   「复算必须用仓库 `.venv`」作为环境约束；这是兜底，不是首选——把环境当契约远不如让产物自身稳定。
 
 ## 4. 收口链
 
