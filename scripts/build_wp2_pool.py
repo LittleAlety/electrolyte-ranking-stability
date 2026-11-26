@@ -1928,6 +1928,17 @@ def build_all(rd):
         "duplicates": diagnostics["duplicates"],
         "rejected": diagnostics["rejected"],
         "tag_agreement_with_frozen": agreement,
+        "tag_agreement_disposition": {
+            "ledger": "outputs/physics_completion_v2/wp0e_label_discrepancy/"
+                      "LABEL_DISCREPANCY_LEDGER.md",
+            "task": "t15 (WP0-E)",
+            "ruling": (
+                "B16/B30/B32: rotatable_bonds >= 4 but 'flexible' omitted -> assignment "
+                "error -> revised in a versioned file (frozen CSVs untouched). "
+                "B28: graph distance would imply 'chelating' but conformer geometry "
+                "(O...N min 3.88 A -> ~152 deg bite) refutes it -> label retained, no flip."
+            ),
+        },
         "tools": _tool_versions(),
         "environment_pin": environment_pin(),
         "runtime_environment": runtime_environment(),
