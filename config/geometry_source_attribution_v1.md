@@ -2,7 +2,7 @@
 
 **版本：** v1 · **日期：** 2026-11-26 · **schema：** `geometry_source_attribution/v1`
 **生成脚本：** [`scripts/production/validation/build_geometry_source_attribution.py`](../../scripts/production/validation/build_geometry_source_attribution.py)
-**输入哈希：** `outputs\physics_completion\production\producer_opt_evidence.csv` `d49033f61bb15828…`
+**输入哈希：** `outputs\physics_completion\production\producer_opt_evidence.csv` `8da21969a00ae3b3…`
 
 ## 0. 一句话
 
@@ -125,54 +125,54 @@ superseded 末几何 == 标签几何 60/60 腿；其起始 == 腿起点 60/60；
 
 | record_id | t13 tier | t13 attributable | 实测标签生产者 | rmsd | 建议 |
 |---|---|---|---|---|---|
-| `C16|M` | PARTIAL | no | superseded_opt_log_verified | 3.6e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C03|M` | UNRECOVERABLE | no | superseded_opt_log_verified | 4.6e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C01|M` | PARTIAL | no | superseded_opt_log_verified | 4.9e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C08|M` | PARTIAL | no | superseded_opt_log_verified | 4.5e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C15|M` | PARTIAL | no | superseded_opt_log_verified | 4.9e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C09|M` | PARTIAL | no | superseded_opt_log_verified | 4.0e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C04|M` | PARTIAL | no | superseded_opt_log_verified | 5.0e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C02|M` | PARTIAL | no | superseded_opt_log_verified | 5.0e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C13|M` | PARTIAL | no | superseded_opt_log_verified | 4.2e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C05|M` | PARTIAL | no | superseded_opt_log_verified | 5.0e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C14|M` | PARTIAL | no | superseded_opt_log_verified | 4.9e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C17|M` | PARTIAL | no | superseded_opt_log_verified | 5.0e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C16|M_plus` | PARTIAL | no | superseded_opt_log_verified | 4.8e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C03|M_plus` | UNRECOVERABLE | no | superseded_opt_log_verified | 4.6e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C01|M_plus` | PARTIAL | no | superseded_opt_log_verified | 4.2e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C08|M_plus` | PARTIAL | no | superseded_opt_log_verified | 4.1e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C15|M_plus` | PARTIAL | no | superseded_opt_log_verified | 4.3e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C09|M_plus` | PARTIAL | no | superseded_opt_log_verified | 4.8e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C04|M_plus` | PARTIAL | no | superseded_opt_log_verified | 3.8e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C02|M_plus` | PARTIAL | no | superseded_opt_log_verified | 5.2e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C13|M_plus` | PARTIAL | no | superseded_opt_log_verified | 4.5e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C05|M_plus` | PARTIAL | no | superseded_opt_log_verified | 5.3e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C14|M_plus` | PARTIAL | no | superseded_opt_log_verified | 4.2e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C17|M_plus` | PARTIAL | no | superseded_opt_log_verified | 4.8e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C16|LiM_plus` | PARTIAL | no | superseded_opt_log_verified | 3.9e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C03|LiM_plus` | UNRECOVERABLE | no | superseded_opt_log_verified | 4.3e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C01|LiM_plus` | PARTIAL | no | superseded_opt_log_verified | 4.7e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C08|LiM_plus` | PARTIAL | no | superseded_opt_log_verified | 4.2e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C15|LiM_plus` | PARTIAL | no | superseded_opt_log_verified | 4.0e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C09|LiM_plus` | PARTIAL | no | superseded_opt_log_verified | 4.3e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C04|LiM_plus` | PARTIAL | no | superseded_opt_log_verified | 4.2e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C02|LiM_plus` | PARTIAL | no | superseded_opt_log_verified | 4.2e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C13|LiM_plus` | PARTIAL | no | superseded_opt_log_verified | 4.2e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C05|LiM_plus` | PARTIAL | no | superseded_opt_log_verified | 4.5e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C14|LiM_plus` | PARTIAL | no | superseded_opt_log_verified | 4.6e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C17|LiM_plus` | PARTIAL | no | superseded_opt_log_verified | 4.5e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C16|LiM_2plus` | PARTIAL | no | superseded_opt_log_verified | 5.4e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C03|LiM_2plus` | UNRECOVERABLE | no | superseded_opt_log_verified | 4.3e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C01|LiM_2plus` | PARTIAL | no | superseded_opt_log_verified | 4.6e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C08|LiM_2plus` | PARTIAL | no | superseded_opt_log_verified | 5.2e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C15|LiM_2plus` | PARTIAL | no | superseded_opt_log_verified | 4.4e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C09|LiM_2plus` | PARTIAL | no | superseded_opt_log_verified | 4.3e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C04|LiM_2plus` | PARTIAL | no | superseded_opt_log_verified | 4.5e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C02|LiM_2plus` | PARTIAL | no | superseded_opt_log_verified | 4.7e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C13|LiM_2plus` | PARTIAL | no | superseded_opt_log_verified | 5.4e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C05|LiM_2plus` | PARTIAL | no | superseded_opt_log_verified | 5.2e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C14|LiM_2plus` | PARTIAL | no | superseded_opt_log_verified | 4.7e-07 | UPGRADE_TO_ATTRIBUTABLE |
-| `C17|LiM_2plus` | PARTIAL | no | superseded_opt_log_verified | 4.7e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C16|M` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 3.6e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C03|M` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.6e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C01|M` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.9e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C08|M` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.5e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C15|M` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.9e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C09|M` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.0e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C04|M` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 5.0e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C02|M` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 5.0e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C13|M` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.2e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C05|M` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 5.0e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C14|M` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.9e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C17|M` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 5.0e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C16|M_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.8e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C03|M_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.6e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C01|M_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.2e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C08|M_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.1e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C15|M_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.3e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C09|M_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.8e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C04|M_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 3.8e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C02|M_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 5.2e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C13|M_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.5e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C05|M_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 5.3e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C14|M_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.2e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C17|M_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.8e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C16|LiM_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 3.9e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C03|LiM_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.3e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C01|LiM_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.7e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C08|LiM_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.2e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C15|LiM_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.0e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C09|LiM_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.3e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C04|LiM_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.2e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C02|LiM_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.2e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C13|LiM_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.2e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C05|LiM_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.5e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C14|LiM_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.6e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C17|LiM_plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.5e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C16|LiM_2plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 5.4e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C03|LiM_2plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.3e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C01|LiM_2plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.6e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C08|LiM_2plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 5.2e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C15|LiM_2plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.4e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C09|LiM_2plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.3e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C04|LiM_2plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.5e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C02|LiM_2plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.7e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C13|LiM_2plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 5.4e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C05|LiM_2plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 5.2e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C14|LiM_2plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.7e-07 | UPGRADE_TO_ATTRIBUTABLE |
+| `C17|LiM_2plus` | RECOVERABLE_FROM_PRODUCER_LOG | yes | superseded_opt_log_verified | 4.7e-07 | UPGRADE_TO_ATTRIBUTABLE |
 
 ## 5. 边界（不得省略）
 

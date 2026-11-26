@@ -162,6 +162,24 @@ def rmsd_kabsch(a, b):
     return float(np.sqrt((diff ** 2).sum() / len(A)))
 
 
+def _quantise(value):
+    """把浮点量化到 **6 位有效数字**（跨解释器/跨 numpy 版本的逐字节稳定性）。
+
+    为什么要量化：`rmsd_kabsch` 走 numpy 的 SVD，不同 numpy 版本（2.2.6 vs 2.5.5）
+    在近简并方向上会选到略不同的最优旋转，实测同一对坐标可差到 **~1e-10 相对**
+    （12 位有效数字仍会露馅，见 t22 的跨解释器实测）。6 位有效数字远粗于该差异、
+    又远细于任何判据（IDENTICAL 阈值 1e-3 Å、SAME_STRUCTURE 0.05 Å），
+    所以量化不改变任何 verdict，只让产物可逐字节复现。
+    """
+    if value is None:
+        return None
+    if abs(value) < 1e-12:
+        # 机器精度噪声：同一几何的重叠 rmsd 只到 1e-16，跨 numpy 版本会差几十个百分点
+        # （绝对值仍是 1e-16）。把它们钉成 0.0，避免"数值噪声"伪装成"产物漂移"。
+        return 0.0
+    return float("%.6e" % value)
+
+
 def compare(a, b) -> dict:
     """两组同序原子坐标的差异：RMSD（direct/叠合）**以及** 两种 max|d|。
 
@@ -195,10 +213,10 @@ def compare(a, b) -> dict:
         verdict = "DIFFERENT"
     return {"atoms_a": None if a is None else len(a),
             "atoms_b": None if b is None else len(b),
-            "rmsd_direct": direct, "rmsd_kabsch": kabsch,
-            "rmsd_best": best,
-            "max_abs_delta": max_atom,          # 逐原子欧氏 |d|
-            "max_abs_component": max_comp,      # 逐笛卡尔分量 |d|
+            "rmsd_direct": _quantise(direct), "rmsd_kabsch": _quantise(kabsch),
+            "rmsd_best": _quantise(best),
+            "max_abs_delta": _quantise(max_atom),          # 逐原子欧氏 |d|
+            "max_abs_component": _quantise(max_comp),      # 逐笛卡尔分量 |d|
             "verdict": verdict}
 
 

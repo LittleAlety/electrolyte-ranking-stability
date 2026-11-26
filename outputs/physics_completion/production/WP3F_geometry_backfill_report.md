@@ -10,8 +10,8 @@
 ## 0. 三句话
 
 1. **五项数值**：48 条 SMD 腿逐条登记；**20 条能复算**（来自 `.engrad` + `_trj.xyz`），**28 条不能**（目录里没有 Opt 副产物）⇒ 已填的按位记录，缺的一律空并标 `UNKNOWN`，不猜。
-2. **可恢复性三档的答案是「不可恢复」**：唯一同时具备"带收敛表 Opt 日志 + 副产物"的两条标定腿上，复算值与日志印值**全部超容差**（MAX gradient 8.69e-05 vs 3.82e-05），而两者**能量逐位相同**（同一作业）⇒ **`RECOVERABLE_FROM_ARTIFACTS` = 0 条**。
-3. 所以 `opt_converged = UNKNOWN` 目前**不能**靠现有产物救回来：归档里也只有 `.log/.xyz/.inp`（无 `.opt/.engrad`）。要拿到 ORCA 口径的五项，只能找到原始 Opt 日志（当前不存在）或重跑 Opt（新计算）。
+2. **五项数值的主证据不是副产物，而是生产者日志**（t22 后）：`work/wp2prod/<NAME>/<STATE>/superseded_numfreq/` 下的 Opt 日志末几何与标签几何逐坐标一致 ⇒ **60/60 腿的标签几何可归属**，48 行验收表中 **48 条**记 `RECOVERABLE_FROM_PRODUCER_LOG`（t13 的 44 PARTIAL + 4 UNRECOVERABLE 全部升级，见 §8）。
+3. 但**等级没变**：48/48 仍是 `TightOpt`（`OPT_TIER_MISMATCH`），统一 `LEGACY_PILOT`——**标签几何可归属 ≠ 协议合规**，冻结的 `VeryTightOpt` 从未在这 48 个生产位置执行。
 
 ---
 
@@ -84,12 +84,9 @@
 
 ## 5. 对上层的直接影响
 
-1. **t3 的 `opt_converged = UNKNOWN` 是正确的、且短期无法自动升级**：不是"没去找"，而是找到了也不合口径。
-2. 若 Lead 要闭合 60 条主腿的严格几何验收，只有两条路：
-   - (a) **找到原始 Opt 日志**（当前不存在：`work/` 无、`_compute_archive` 无）；
-   - (b) **重跑 Opt**（新计算，需授权）。
-3. 折中口径（不改冻结标签、不加算）：接受"复算但未认证"的五个数值，作为 **PARTIAL 证据**写进报告的 limitation，
-   **不得**当作"通过 ORCA 收敛判据"。这需要 Lead 明确口径，我不自行采用。
+1. **t3 的 `opt_converged = UNKNOWN` 仍成立**（腿日志是 AnFreq、无 Opt 段），但**收敛声明可由生产者日志转述**：见 §8——`superseded_numfreq/` 下的 Opt 日志同时提供了收敛声明与五项数值，且几何逐坐标可归属。
+2. 严格几何验收的路线已经改变：不是"找不到 Opt 日志"，而是"**t13 一开始找错了阶段**"（找的是 week4 的起点日志）。原始 Opt 日志就在腿目录里，见 §8。
+3. 折中口径（不改冻结标签、不加算）：接受"复算但未认证"的五个数值作为 PARTIAL 证据写进 limitation——**这条已不再需要**：主证据是生产者日志自己的收敛表（§8），副产物路线（§3–§4）只保留为"为什么不能替代"的反例。
 
 ---
 
@@ -99,8 +96,10 @@
 cd 电解液溶剂HB-Code
 ./.venv/Scripts/python.exe -B scripts/production/validation/build_wp3f_geometry_backfill.py
 ```
-期望：`legs: 48` / `calibration: FAILED`（这是结论）/ `recoverability: {'UNRECOVERABLE': 28, 'PARTIAL': 20}` /
+期望：`legs: 48` / `calibration: FAILED`（这是副产物路线的结论）/ `recoverability: {'UNRECOVERABLE': 28, 'PARTIAL': 20}` /
+`producer evidence: {'RECOVERABLE_FROM_PRODUCER_LOG': 48} | attributable: 48 / 48 + 12 outside table` /
 `canonical log tri-state: {'UNKNOWN': 48}` / `invariants: (none)`。
+`--check` 在 **Python 3.12（`.venv`）与 3.10（review venv）都必须 CHECK OK**（见 §8.7）。
 
 ---
 
@@ -110,6 +109,147 @@ cd 电解液溶剂HB-Code
 - 零新增电子结构计算；未改任何 acceptance/label 表；Gate 1 仍 NOT CLOSABLE、C26 仍 CLOSED。
 
 ---
+
+## 8. t22：按 superseded 生产者证据重新归属（**取代旧 §8 的 0 attributable 结论**）
+
+**触发：** t14 的几何归属对账（`config/geometry_source_attribution_v1.{json,md}`）与 Lead 的独立复算。
+**边界：** 只改 t13 产物；**未改** acceptance/label 表、**未改**冻结 pin、**零**新增电子结构计算。
+
+### 8.1 结论（headline 已改写）
+
+> **60/60 腿的标签几何可归属**；48 行 SMD 验收表中 **48 条** `RECOVERABLE_FROM_PRODUCER_LOG`；
+> **1 条 AnFreq 输入例外**（`TMP|LiM_plus`）。等级**不变**：48/48 `TightOpt`（`OPT_TIER_MISMATCH`），
+> 统一 `LEGACY_PILOT`。
+
+| 档（`producer_opt_evidence.csv`） | 升级前（t13） | 升级后（t22） |
+|---|---:|---:|
+| `RECOVERABLE_FROM_PRODUCER_LOG` | 0 | **48** |
+| `PARTIAL`（readable-but-unattributed） | 44 | 0 |
+| `UNRECOVERABLE` | 4 | 0 |
+| `attributable = yes` | 0 | **48**（+ 表外 `M_tzvpd` 12 条同法验过 ⇒ 60/60） |
+
+t13 的原档位不删，逐行保留在 `t13_previous_tier` 列里（实测分布仍是 **44 PARTIAL / 4 UNRECOVERABLE**，
+builder 有断言），升级因此可逐行审计。
+
+### 8.2 证据源换到 `superseded_numfreq/`（逐腿登记 + 双向闭合）
+
+**标签几何的生产者**是腿目录下的 `work/wp2prod/<NAME>/<STATE>/superseded_numfreq/<...>.log`
+（wB97X-D4 TightOpt Opt NumFreq），不是 week4。`producer_opt_evidence.csv` 逐腿登记：
+
+| 列 | 内容 |
+|---|---|
+| `producer_log` / `producer_log_sha256` / `producer_log_stage` | superseded 日志路径、哈希、阶段标签（`LABEL_GEOMETRY_SUPERSEDED_OPT`） |
+| `producer_input` / `producer_input_sha256` | 对应的 `.inp` 与其哈希 |
+| `producer_converged_marker` | 日志是否含 `THE OPTIMIZATION HAS CONVERGED`（实测 48/48 = yes） |
+| `log_input_keyword_matches` | 日志回显 `!` 行 == `.inp` 的 `!` 行（48/48 = yes） |
+| `energy_change_eh`、`max_gradient_eh_bohr`、`rms_gradient_eh_bohr`、`max_step_bohr`、`rms_step_bohr` | 生产者日志**最后一张** `Geometry convergence` 表的五项 |
+| `sup_final_vs_label_rmsd` / `sup_final_vs_label_verdict` | 日志**末几何** vs 标签几何（`_opt.xyz`）——终点闭合 |
+| `sup_first_vs_start_rmsd` / `sup_first_vs_start_verdict` | 日志**首几何** vs 腿的 `geom.xyz`——起点闭合 |
+| `start_stage_log` / `start_stage_log_sha256` / `week4_final_vs_start_rmsd` | 起点阶段日志（week4）与其闭合情况 |
+| `canonical_anfreq_input_vs_label_rmsd` | 规范 AnFreq 日志首几何 vs 标签几何（用于例外判定） |
+| `source_split_classification` | `STAGE_MISMATCH_START_VS_LABEL`（44）/ `SINGLE_STAGE_OR_UNKNOWN`（4，DEC 无 week4 日志） |
+| `exception` | 例外说明（只应有 1 行） |
+
+**归属判定四条件**（全满足才记 `RECOVERABLE_FROM_PRODUCER_LOG`）：
+① 日志含收敛声明；② 日志回显 `!` 行 == `.inp`；③ 末几何 == 标签几何；④ 首几何 == 腿起点。
+实测：**48/48 四项全中**（末几何 rmsd ~1e-7、首几何 0.0）；表外 12 条同法验过 ⇒ 60/60。
+
+### 8.3 `LOG_INPUT_SOURCE_SPLIT` 的定性改为「阶段错配」
+
+| 项 | 内容 |
+|---|---|
+| 旧 token | `LOG_INPUT_SOURCE_SPLIT`（t13：日志目录 ≠ V3 的 `geometry_opt_input` 目录） |
+| 新定性 | **阶段错配**：week4 日志是**起点几何**的生产者，superseded 日志才是**标签几何**的生产者 |
+| 根因 | t13 的映射按**分子**而非**状态**——week4 每分子只有一份中性 G2 日志，被套到该分子 4 个态上（**44 = 11 份日志 × 4 态**）；且搜索范围没有覆盖 `superseded_numfreq/` |
+| 后果 | 两阶段是**同一链的两级**：`G1 --week4(r2SCAN-3c)--> geom.xyz --superseded(wB97X-D4/TightOpt)--> 标签几何`。因此该 flag 不再出现，改由 `source_split_classification` 记录阶段关系 |
+
+与 t14 项1 的关系：这正是 MAIN 表那 8 条 `PRODUCER_INPUT_NOT_FOUND` 的同类根因（搜索范围产物），
+两处结论一致、互相独立复算。
+
+### 8.4 例外：`TMP|LiM_plus`（规范 AnFreq 输入与标签几何差 1.481 Å）
+
+| 项 | 值 |
+|---|---|
+| `record_id` | **`C17|LiM_plus`** |
+| 现象 | `canonical_anfreq_input_vs_label_rmsd` = **1.481286e+00 Å**（其余 59/60 腿 ≤ 0.05 Å） |
+| 标签阶段本身 | **仍然闭合**（末几何 == 标签几何、首几何 == 起点），所以该腿的标签几何归属成立 |
+| 可能原因 | ① 规范 AnFreq 作业跑的是另一个结构（Opt 前起点或某帧轨迹）；② 该腿的规范 AnFreq 日志属于同目录下另一个作业；③ 标签几何文件在 AnFreq 之后被替换/重导出 |
+| 后续动作 | ① 比对 `C17|LiM_plus` 的 AnFreq `.inp` 几何引用、日志首块、superseded Opt 轨迹各帧，定位 AnFreq 实际吃的是哪一帧；② 若起点 ≠ 标签几何，则该腿热化学不是在标签几何上算的 ⇒ 是否重跑属**新计算**，需 Lead 授权；③ 授权前**不得**把这条腿当作与其余 59 条一致 |
+
+**不静默归类为一致**：`exception` 列、`summary.producer_opt_evidence.exceptions[]` 与本表三处同时登记。
+
+### 8.5 DEC 四腿：**SMD 生产腿** 升级，与 t4 撤回的 free-state 腿不是同一个产物
+
+| 项 | 内容 |
+|---|---|
+| 升级对象 | `C03|M`、`C03|M_plus`、`C03|LiM_plus`、`C03|LiM_2plus`（+ 表外 `C03|M_tzvpd`） |
+| 依据 | `work/wp2prod/DEC/...` 的 **SMD 生产腿**，其 `superseded_numfreq` Opt 日志存在，末几何 == 标签几何（rmsd ~4.5e-7）、含收敛声明、`!` 行一致 ⇒ 由 `UNRECOVERABLE` 升级 |
+| **不是**同一个产物 | t4 撤回的 adiabatic 声明针对的是 **`free_states`/pilot12** 那条腿（xTB 几何 + DFT 单点）。它与 `work/wp2prod` 下的 SMD 生产腿**来源不同、产物不同** |
+| 规则 | 本条只把 SMD 生产腿升级；对 pilot12 free-state 链**不作任何断言**，两者不得混为一句 |
+
+### 8.6 等级口径不变（`OPT_TIER_MISMATCH` 仍是 48/48）
+
+| 判定 | 条数 |
+|---|---:|
+| 完全符合冻结等级（VeryTightOpt） | **0 / 48** |
+| `OPT_TIER_MISMATCH`（TightOpt ≠ 冻结 VeryTightOpt） | **48 / 48** |
+| `BASIS_MISMATCH`（中性 M 腿用 def2-TZVP，冻结要 TZVPD） | 12 |
+| `LABEL_PRODUCER_LOG_VERIFIED`（本轮新增的正向 flag） | 48 |
+| `LOG_INPUT_SOURCE_SPLIT` | **0**（已定性为阶段错配，见 §8.3） |
+
+**可归属 ≠ 合规**：`protocol_tier` 仍统一 `LEGACY_PILOT`，冻结的 `VeryTightOpt` 从未在这 48 个生产位置执行。
+
+### 8.7 跨解释器确定性（`.venv` 3.12 与 3.10 都必须过）
+
+t22 新加的 rmsd 列一开始在 3.10 上 `--check` 失败，共 **17 行**差异、全部是 1e-7 量级的末位：
+
+| 根因 | 修法 |
+|---|---|
+| `rmsd_kabsch` 走 numpy 的 SVD：不同 numpy 版本（2.2.6 vs 2.5.5）在近简并方向选到略不同的最优旋转，实测可差 **~1e-10 相对**；`rmsd_direct` 的 `sum` 归约顺序也会差 1 ULP | ① CSV 里 rmsd 用 **`%.6e`** 字符化；② 归属 JSON 里的浮点量化为 **6 位有效数字**，且 `|x| < 1e-12` 直接钉成 `0.0`（同一几何的重叠 rmsd 只有 1e-16，跨版本会差几十个百分点，绝对值仍是噪声） |
+
+**为什么量化不改变结论**：判据是 `IDENTICAL ≤ 1e-3 Å`、`SAME_STRUCTURE ≤ 0.05 Å`，6 位有效数字比判据细 4 个数量级以上；
+所有 `verdict` 与 tier 在量化前后完全一致。验证：`build_wp3f_geometry_backfill.py --check`、
+`build_geometry_source_attribution.py --check`、`build_geometry_provenance_reconciliation.py --check`
+三者在 **3.12.14 与 3.10.11 上全部 CHECK OK**。
+
+### 8.8 变更归属与 pin
+
+| 提交 | 作者 | 做了什么 |
+|---|---|---|
+| `a752b50`、`2dc36ab` | wp0-evidence | t13 主体：A 段五项回填、B1 副产物标定、B2 生产者日志路线、C 段等级对账 |
+| `a8fc2e5` | wp0-evidence | 口径修订：44→`PARTIAL`（`attributable=no`）、统一 `LEGACY_PILOT` |
+| `147ccdf` | wp3-redox | 确定性收口：LF 写盘、`--check`、`SOURCE_DATE_EPOCH` |
+| `e93e521` | **wp5-stats-ml**（t14） | 几何归属对账：提供 60/60 逐腿证据（superseded 日志 vs week4 阶段） |
+| t22（本条，2026-11-26） | **wp5-stats-ml** | 按该证据升级 t13 归属：48→`RECOVERABLE_FROM_PRODUCER_LOG`、阶段错配定性、例外单列、DEC 来源区分、跨解释器确定性 |
+
+**当前 pin（t22 后）**：`producer_opt_evidence.csv` `8da21969a00ae3b3`、
+`strict_geometry_backfill_v1.csv` `1389717b6ad1b66b`、
+`opt_evidence_recoverability.csv` `fc6346b592878c78`、
+`opt_evidence_calibration.csv` `8c02537f36a15f9a`。
+`wp3f_summary.json` 含 `generated_utc` ⇒ **不要**用整文件哈希，改用 `--check` + 关键字段。
+本报告**不列自身哈希**（改一次就变），需要时现算 `sha256sum`。
+
+### 8.9 复现
+
+```bash
+cd 电解液溶剂HB-Code
+# 生成（含 t22 的升级）
+./.venv/Scripts/python.exe -B scripts/production/validation/build_wp3f_geometry_backfill.py
+# 只读复核：两个解释器都必须 OK
+./.venv/Scripts/python.exe -B scripts/production/validation/build_wp3f_geometry_backfill.py --check
+../.venv-review-20261103/Scripts/python.exe -B scripts/production/validation/build_wp3f_geometry_backfill.py --check
+# 归属证据（本条的上游）
+./.venv/Scripts/python.exe -B scripts/production/validation/build_geometry_source_attribution.py --check
+```
+
+---
+
+## 9. 附录：t13 时期（t22 之前）的 B/C 段记录 —— **已被 §8 取代，保留作历史**
+
+> 下面保留 t13 在 `a8fc2e5` 时的原文（"0 attributable"口径），**只为留下修订轨迹**：
+> 它描述的正是"按 week4 指针 + split 未解 ⇒ PARTIAL"的旧结论，已被 §8 的双向几何闭合推翻。
+> 读结论请看 §8；读历史看这里。**下文的小节编号 `8.x` 是当时的，未改**（与 §8 的编号不冲突，
+> 因为本节整体是附录）。
 
 ## 8. 追加：按 Lead 11-13 版改写后的 B/C 段（生产者日志）
 

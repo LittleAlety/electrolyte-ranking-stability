@@ -1,6 +1,6 @@
 {
   "schema": "wp3f_geometry_backfill/v1",
-  "generated_utc": "2026-11-26T11:38:04Z",
+  "generated_utc": "2026-11-26T12:01:50Z",
   "legs": 48,
   "calibration": {
     "legs": [
@@ -14,6 +14,10 @@
   "recoverability": {
     "UNRECOVERABLE": 28,
     "PARTIAL": 20
+  },
+  "primary_recovery_route": {
+    "route": "PRODUCER_LOG_SUPERSEDED",
+    "note": "五项数值的主证据是 work/wp2prod/<NAME>/<STATE>/superseded_numfreq/ 下 Opt 日志的 Geometry convergence 表；上面 `recoverability`（RECOVERABLE_FROM_ARTIFACTS=0）只描述 .engrad/_trj.xyz 副产物路线，**不是**最终结论。见 producer_opt_evidence。"
   },
   "recoverable_examples": [],
   "unrecoverable_examples": [
@@ -43,14 +47,45 @@
   "verdict": "PASS",
   "producer_opt_evidence": {
     "rows": 48,
-    "headline": "0 attributable / 44 readable-but-unattributed / 4 unrecoverable",
-    "attributable_count": 0,
+    "headline": "60/60 腿标签几何可归属；48 行 SMD 验收表中 48 条可恢复（RECOVERABLE_FROM_PRODUCER_LOG）；1 条 AnFreq 输入例外（TMP|LiM_plus）",
+    "attributable_count": 48,
+    "attributable_all_legs": 60,
+    "legs_outside_table": {
+      "states": [
+        "M_tzvpd"
+      ],
+      "checked": 12,
+      "verified": [
+        "AN|M_tzvpd",
+        "DEC|M_tzvpd",
+        "DMC|M_tzvpd",
+        "DME|M_tzvpd",
+        "DMSO|M_tzvpd",
+        "DOL|M_tzvpd",
+        "EC|M_tzvpd",
+        "EMC|M_tzvpd",
+        "GBL|M_tzvpd",
+        "PC|M_tzvpd",
+        "SL|M_tzvpd",
+        "TMP|M_tzvpd"
+      ],
+      "failed": [],
+      "why": "production_ensemble_labels.csv 的 M_tzvpd 是基组参考腿、不在 48 行验收表内，但仍属生产位置；要能说 60/60 就必须逐条验过"
+    },
     "tiers": {
+      "RECOVERABLE_FROM_PRODUCER_LOG": 48
+    },
+    "t13_previous_tiers": {
       "PARTIAL": 44,
       "UNRECOVERABLE": 4
     },
     "protocol_tier_counts": {
       "LEGACY_PILOT": 48
+    },
+    "flag_counts": {
+      "BASIS_MISMATCH": 12,
+      "OPT_TIER_MISMATCH": 48,
+      "LABEL_PRODUCER_LOG_VERIFIED": 48
     },
     "level_mismatch_positions": [
       "C16|M",
@@ -102,13 +137,46 @@
       "C14|LiM_2plus",
       "C17|LiM_2plus"
     ],
-    "level_match_positions": [],
-    "flag_counts": {
-      "BASIS_MISMATCH": 12,
-      "OPT_TIER_MISMATCH": 48,
-      "LOG_INPUT_SOURCE_SPLIT": 44,
-      "NO_PRODUCER_CONVERGENCE_TABLE": 4
+    "stage_chain": {
+      "label_stage": "work/wp2prod/<NAME>/<STATE>/superseded_numfreq/<...>.log —— wB97X-D4 TightOpt Opt NumFreq 的生产者；末几何 == 标签几何（rmsd ~1e-7）",
+      "start_stage": "outputs/week4/t2_opt_freq/<MOL>/<MOL>_optfreq.out —— r2SCAN-3c Opt，只产 geom.xyz（起点）",
+      "chain": "G1 --week4(r2SCAN-3c)--> geom.xyz --superseded(wB97X-D4/TightOpt)--> 标签几何",
+      "stage_split_counts": {
+        "STAGE_MISMATCH_START_VS_LABEL": 44,
+        "SINGLE_STAGE_OR_UNKNOWN": 4
+      },
+      "note": "DEC 四腿无 week4 日志（DEC 不在 week4 的 12 分子审计子集里）⇒ 记 SINGLE_STAGE_OR_UNKNOWN；它们的标签阶段仍由 superseded 日志闭合"
     },
-    "reading": "Lead 2026-11-26 口径：可恢复必须**可归属**。收敛表在 44/48 条腿的日志里读得到，但日志与 V3 的 producer_input 不同目录（LOG_INPUT_SOURCE_SPLIT 44），「这数属于该腿几何」未被证明 ⇒ 一律 PARTIAL（readable-but-unattributed），**不得**称 RECOVERABLE。0/48 腿的生产者等级等于冻结等级 ⇒ 统一记 LEGACY_PILOT，producer_level 仅作逐腿细节。C03 四腿不新算 DFT Opt（t4 已登记为需授权的新计算）。"
+    "source_split_reclassification": {
+      "old_token": "LOG_INPUT_SOURCE_SPLIT（t13：日志目录 != V3 的 geometry_opt_input 目录）",
+      "new_classification": "STAGE_MISMATCH_START_VS_LABEL（阶段错配，不是来源矛盾）",
+      "root_cause": "t13 的映射按**分子**而非**状态**：week4 每分子只有一份中性 G2 日志，被套到该分子 4 个态上（44 = 11 份日志 × 4 态）；且搜索范围没有覆盖 work/wp2prod/<NAME>/<STATE>/superseded_numfreq/。",
+      "consequence": "week4 日志是**起点几何**的生产者，superseded Opt 日志才是**标签几何**的生产者；两者是同一链的两级，因此 LOG_INPUT_SOURCE_SPLIT 不再作为 flag 出现。"
+    },
+    "exceptions": [
+      {
+        "record_id": "C17|LiM_plus",
+        "what": "CANONICAL_ANFREQ_INPUT_ANOMALY: 规范 AnFreq 输入与标签几何 DIFFERENT, rmsd=1.481286e+00 Å（其余腿 <=0.05）",
+        "canonical_anfreq_input_vs_label_rmsd": "1.481286e+00",
+        "label_stage_verified": "yes",
+        "possible_causes": [
+          "规范 AnFreq 作业跑的可能是另一个结构（例如 Opt 前的起点几何或某帧轨迹），而标签几何来自 superseded Opt 的末几何",
+          "该腿的规范 AnFreq 日志可能属于同目录下另一个作业（stem 相同但作业不同），需比对 .inp 的几何引用与日志首块",
+          "标签几何文件在 AnFreq 之后被替换/重导出（须比对文件 mtime 与内容哈希链）"
+        ],
+        "next_actions": [
+          "比对 C17|LiM_plus 的 AnFreq .inp 几何引用、日志首块、superseded Opt 轨迹各帧，定位 AnFreq 实际吃的是哪一帧；",
+          "若 AnFreq 起点 != 标签几何，则该腿的热化学不是在标签几何上算的 ⇒ 是否重跑属新计算，需 Lead 授权；",
+          "在授权前**不得**把这条腿当作与其余 59 条一致。"
+        ]
+      }
+    ],
+    "dec_source_distinction": {
+      "t22_rows": "C03|M、C03|M_plus、C03|LiM_plus、C03|LiM_2plus（+ 表外 C03|M_tzvpd）",
+      "what_is_recovered": "**SMD 生产腿**（work/wp2prod/DEC/…）的标签几何生产者日志存在且已验：superseded_numfreq Opt 末几何 == 标签几何（rmsd ~4.5e-7）",
+      "what_is_NOT_this": "t4 撤回的 adiabatic 声明针对的是 **free_states/pilot12** 那条腿（xTB 几何 + DFT 单点），与 work/wp2prod 下的 SMD 生产腿**不是同一个产物**",
+      "rule": "两个来源必须分开写：本条只把 SMD 生产腿从 UNRECOVERABLE 升级，不对 pilot12 free-state 链作任何断言"
+    },
+    "reading": "t22（Lead 2026-11-26）：t14 的几何归属证据推翻了此前 0 attributable 的裁决。证据链按**双向闭合**判定——superseded 日志末几何 == 标签几何（48/48，rmsd ~1e-7）、首几何 == geom.xyz（48/48）、日志含收敛声明（48/48）、日志回显 `!` 行 == `.inp`（48/48），四项齐备才记 RECOVERABLE_FROM_PRODUCER_LOG；表外 12 条同法验过 ⇒ 60/60。等级口径不变：48/48 仍是 TightOpt（OPT_TIER_MISMATCH），统一 LEGACY_PILOT；12 条中性 M 腿因用 def2-TZVP 仍带 BASIS_MISMATCH。t13 的 44 PARTIAL + 4 UNRECOVERABLE 只作为 t13_previous_tier 保留，便于逐行审计升级。"
   }
 }
