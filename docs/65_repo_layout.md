@@ -278,6 +278,20 @@ week36 与 week44 只存在于 part2 镜像。
 | `validation/rebuild_strict_isolated.py` | **零计算、fail-closed** 的 strict 重放，写入全新隔离目录；不写任何生产输出；48 态与每条结构账本行都建索引，资格判定在生产去重之前完成 | 冻结账本 → 隔离重建目录 |
 | `validation/source_metadata_corrections.py` | **追加式**来源元数据更正，逐条绑定原始证据字节（不改历史条目） | 证据字节 → 更正记录 |
 | `validation/verify_recovery_candidate_sources.py` | 只读地把既有提交字节绑到候选结果证明上（不提交、不重算） | 提交字节 + 候选证明 → 绑定核验结论 |
+| `validation/build_a00_v2_snapshot.py` | **A00-v2 第 8/9 项**：72 个源文件的不可变快照 + 历史版本对账；源取证据矩阵的 `source_path` 列（不是注册表里那张派生矩阵自身）、pin 取 per-position `source_sha256`（72 个不同值），不把现文件复制进去就宣布历史恢复 | 72 源文件 + 证据矩阵 → `evidence/source_snapshots/snapshot_20261124/raw/**` + `source_manifest.csv` / `SHA256SUMS_source.txt` |
+| `validation/build_a00_v2_registries.py` | **A00-v2 其余交付物（第 1–7、10 项）**：把 owner 2026-11-24 裁决落成可执行约束——两个独立状态不得合并（CHEMICAL_IDENTITY_AUDIT=PASS / EVIDENCE_RECORD_AUDIT=HOLD）、60 条 `opt_converged` 改 NOT_VERIFIED/OPT_SECTION_MISSING（既不判收敛也不判失败）、频率指针 EA\|LiM_2plus 归位 ⇒ 24/24 | owner 裁决 + 源矩阵/注册表 → `outputs/physics_completion_v2/a00_v2/**` + 快照目录登记 |
+| `validation/build_a00_v2_historical_ledger.py` | **冻结后被写文件的逐文件历史恢复账本**：把 owner 要求的四问「何时 / 被谁 / 内容差异 / 能否回滚」落成机读账本，并复核失效 pin 下面的主张是否还在；口径全部现场重算，不抄任何 `.md` 里的旧数字 | `work/evidence18_strict_closure_20261116_codex/**` + 快照目录 → `evidence/source_snapshots/snapshot_20261124/historical_reconciliation/{HISTORICAL_REWRITE_LEDGER.csv,.md,CLAIM_PIN_STATUS.csv,HISTORICAL_REWRITE_SUMMARY.json}` |
+| `validation/verify_a00_v2_snapshot.py` | **A00-v2 快照核验器（只读）**：一条命令回答五问，任何一项不达标即非零退出——72 源快照逐条重算必须 72 OK、入库 blob 字节（`git cat-file -p`）必须等于记录的 `snapshot_sha256`（防换行归一化改证据）、`work/` 与 `post_drift_reference` 基线一致等；FAIL 表示有人又写了 `work/evidence18…` 或基线缺失 | 快照目录 + `work/evidence18…` → `SNAPSHOT_INTEGRITY_VERIFY.json` |
+| `validation/opt_converged_qc.py` | **库模块（无独立产物）**：Opt 收敛 QC 三态（PASS / FAIL / UNKNOWN）的 fail-closed **单一真源**；背景是 `opt_converged` 曾被硬编码成 `true` 而 60 条规范日志根本不含 Opt 段，本模块提供 `classify_file()` 供 `build_wp0b_opt_qc_audit.py` 等重读日志判定 | Opt 日志文本 → 三态判定（进程内，不写文件） |
+| `validation/build_wp0b_opt_qc_audit.py` | **WP0-B：把 `opt_converged` 从「声称」重判成三态**：对 60 条主生产腿逐位置找规范日志（`job_archive_manifest.csv` 中 `cohort == wp2_production` 且 `job_id` 不含 `_saddle_attempt1`），用 `opt_converged_qc.classify_file()` 重读日志判 PASS/FAIL/UNKNOWN，并给每个位置定协议层级 | `free_states/production_qc.csv` + `provenance/job_archive_manifest.csv` + 原始日志 → `outputs/physics_completion_v2/wp0b_opt_qc/**` |
+| `validation/build_wp0c_thermo_definition_audit.py` | **WP0-C：DEC\|M 的 adiabatic 声明撤回 + 每分子「这个数到底是什么」账本**：实证 `C03\|M` 的几何是 GFN2-xTB 极小点（`work/pilot12/C03/xtb_M/xtbopt.xyz`，`gnorm 8.85e-4`，该子树下没有任何 DFT Opt 日志），据此按实际计算定义修正列语义 | `free_states/{production_redox.csv,production_ledger.csv}` + `job_archive_manifest.csv` + 日志 → `outputs/physics_completion_v2/wp0c_dec_adiabatic/**` |
+| `validation/build_wp0d_hold_adjudication.py` | **WP0-D：C17 版本化元数据修正 + C04 零计算对账 + 扩展集 24 位置标签矩阵**：全量只读 / 版本化，**不改任何冻结表或标签**；C17 的 HOLD 结论用同表 `li_o_ang` 等数值逐条给出依据 | 冻结表 + `a00_v1_3/A13_evidence_roots.csv` + `A5_EVIDENCE.csv` → `outputs/physics_completion_v2/wp0d_hold_adjudication/**` |
+| `validation/build_wp0d2_change_control.py` | **t18 B/C 段：SN 四位置裁决落地 + C04 正式口径入档**（纯追加，**不碰任何冻结表**）；t18 的 A 段（改生产表 + 改生成器）单独执行，须 `--check` 与 pytest 同时全绿才允许提交 | 冻结表 + t18 裁决 → `outputs/physics_completion_v2/wp0d_hold_adjudication/**`（v2 派生） |
+| `validation/build_wp3f_geometry_backfill.py` | **t13：既有 SMD 腿五项几何数值回填 + Opt 收敛证据可恢复性探针（只读）**：当规范腿日志无 Opt 段时，尝试用 `.engrad` / `_trj.xyz`（注释带能量）/ `_opt.xyz` 复算 ORCA 收敛表五个数——把「UNKNOWN 是索引没接上」与「证据真的不存在」区分开 | `ensembles/production_ensemble_labels.csv` + `free_states/production_ledger.csv` + `job_archive_manifest.csv` + `GEOMETRY_PROVENANCE_V3_AUTHORITATIVE.csv` → `outputs/physics_completion/production/strict_geometry_backfill_v1.csv` + `WP3F_geometry_backfill_report.md` |
+| `validation/build_geometry_provenance_reconciliation.py` | **几何来源表冲突消解（t14 第 1 项）**：`work/evidence18_strict_closure_20261116_codex/` 里两张表对同一批 60 条主生产腿给出互不相同的「几何优化等级」统计，本脚本逐 `position_id` 对账、判定权威并写版本化结论 | `work/evidence18_strict_closure_20261116_codex/**` → `config/geometry_provenance_reconciliation_v1.{json,md}` |
+| `validation/build_geometry_source_attribution.py` | **几何来源归属对账（t14 第 1 项续篇，并入 t13 的 producer_opt_evidence）**：逐原子比对腿日志起始坐标与生产者日志末几何（不只看文件名）判定该腿实际用的几何是 `geometry_opt_input` 还是别的，并数出 t13 的 PARTIAL 有多少能升级为「可归属」；不改 acceptance/label 表、不改 t13 的 CSV、不写 `work/` | `outputs/week4/t2_opt_freq/**` + `GEOMETRY_PROVENANCE_V3_AUTHORITATIVE.csv` → `config/geometry_source_attribution_v1.{json,md}` |
+| `validation/build_legacy_replay_repro_disposition.py` | **遗留主动学习回放字节漂移的定性（t10 → Lead 合并进 t14 第 4 项）**：`candidate_rounds.csv`（mtime 2026-11-07）与 `_index.json` / `round_summary.csv` / `axis_endpoint.csv`（2026-10-29）不同批，本脚本判定哪一批权威、把非权威一侧**降级为历史**（不覆盖），并产出明确标注 "reproduction, not authoritative" 的副本 | `outputs/physics_completion/active_learning/blind_replay/**` → `blind_replay/REPRODUCTION_DISPOSITION.md` + `blind_replay/repro_20261126/{_index.json,**}` |
+| `validation/build_a03_cost_audit.py` | **A03 计算成本审计（只读 + 离线分析 + 本地工程）**：边界写死在代码里——不提交 HPC、不运行 ORCA/xTB、不改冻结阈值与正式生产表；未知成本一律留空**绝不填 0**，估算/规划情景靠 `cost_class` / `total_rollup` / `value_grade` 三列与 `actual` 汇总隔离 | `cost/cost_ledger.csv` + `cost/cost_scenario_index.json` + 原始作业日志 → `outputs/physics_completion_v2/a03_cost_audit/**` |
 | `ensembles/build_48_recovery_decisions.py` | 从**冻结隔离证据**派生 48 态恢复路径（零计算），只给路径与依据，不晋级 | 隔离证据 → 恢复路径表 |
 | `ensembles/finalize_bounded_recovery_findings.py` | 对固定的本地来源发现做分类，**不把任何候选晋级** | 本地来源发现 → 分类结论 |
 | `ensembles/finish_bounded_recovery_inventory.py` | 把固定清单里**未标注**的本地日志与归档成员一次性补全（只补登记，不改判定） | 固定清单 → 补全后的清单 |
@@ -285,6 +299,9 @@ week36 与 week44 只存在于 part2 镜像。
 | `ensembles/scan_unindexed_recovery_logs.py` | 只读扫描**不在 strict 索引里**的生产系综原始作业日志，按冻结容差阶梯分类 | 原始日志 → 扫描结果 JSON |
 | `ensembles/write_recovery_closeout.py` | 写出具体收口结论与**一份有界、未提交**的证据提案（提案 ≠ 授权） | 收口事实 → 收口报告 + 提案 |
 | `analysis/build_cost_release.py` | 最终候选入口：调用唯一消费者后建拆分 rollup 与附录索引；**拒绝覆盖内容不同**的既有产物 | 结算批次 + 账本 → rollup + 附录索引 |
+| `analysis/analyze_wp5_replay.py` | **WP5 v3 主动学习回放的事后分析**：回放本身由 `run_wp5_AB_replay.py` 产生，本脚本只读两套运行目录（`blind_replay`=历史 `knn_v1` 对照、`blind_replay_model_v2`=acquisition 接上执行模型），产出 `n_T → {tau_b, O_k, R_k}` 曲线（含 Jaccard）与获取策略检查，不重跑回放 | 两套回放目录 + 目标池 → `active_learning/wp5_v3/{replay_curves.csv,replay_budgets.csv,acquisition_check.csv,replay_index.json}` |
+| `analysis/build_wp5_delta_learning.py` | **WP5 v3 Δ-learning：直接预测 vs 位移学习，在同一条件下比较**——direct 以 `S_Li` 为标签；shift 学配位位移 `S_Li − S_f` 再加回 `S_f`（注意位移不是裸的双态差，那个差本身就是 `S_Li`） | 冻结标签 + 特征 → `active_learning/wp5_v3/{delta_learning.csv,delta_learning_index.json}` |
+| `analysis/build_wp5_uncertainty.py` | **WP5 v3 独立来源不确定性 + robust inversion + 决策指标**：取代冻结的三态表（后者用 `displacement.population_std_ev` 伸缩容差），把不确定性按独立来源分开估计并给出排序指标 | `blind_replay/target_pool_AB.csv` + 回放/标签 → `active_learning/wp5_v3/{independent_uncertainty_pairs.csv,independent_uncertainty_sources.csv,ranking_metrics.csv,uncertainty_index.json}` |
 
 非 Python 的跟踪文件（第一列同样是 `<分类>/<文件名>`）：
 `release/finalize_wp2.ps1`（一键收口链）、`jobs/supervise_pending.ps1`（无人值守监守）、
@@ -308,6 +325,12 @@ week36 与 week44 只存在于 part2 镜像。
    （csv 默认是 CRLF）。`.gitattributes` 的 `* text=auto eol=lf` 会把工作树 CRLF 归一化成 LF 进 blob，
    于是「工作树 sha256 ≠ 克隆后 sha256」，而 `git status` 又看不到差异——t2 的 72 个源文件、
    WP3 pilot 的 `start.xyz`、wp3f 的 CSV/JSON 都是这个形态。确实需要二进制保留的目录用 `-text` 规则。
+   **优先级**：生成文本默认 LF；**字节 pin 的证据目录例外**——用 `.gitattributes` 的 `-text`
+   加上 `tests/test_generated_artefacts_lf.py` 的 `LF_EXEMPT_DIRS` 白名单（两侧必须**双向一致**，
+   任一侧单独变化即 FAIL）；理由：把这类目录转 LF 等于重算并重核全部 pin，为风格规则重建证据链。
+   `outputs/` 现存 **291 个**「工作树 CRLF、blob 已 LF」的历史产物（干净克隆不受影响），登记在
+   `scripts/production/validation/lf_legacy_debt.txt`，测试按「只许缩小」盯住：新生成物不得再新增，
+   清掉旧债时从清单删除即可。
 2. **`--check`/`--verify` 必须逐字节**：重建到内存、与磁盘字节比较，不一致给出行号并以非 0 退出；
    不允许"人工忽略"某个字段，也不允许用 `git status` 代替。
 3. **易变字段用代码排除**：时间戳用 `SOURCE_DATE_EPOCH` 固定，或在比对时替换成占位符（wp3f 的
