@@ -168,6 +168,15 @@ cd 电解液溶剂HB-Code
 **修订后 headline**：`0 attributable / 44 readable-but-unattributed / 4 unrecoverable`
 （`wp3f_summary.json → producer_opt_evidence.headline`，每次重跑都会重算，不是手写）。
 
+**确定性（同一次修订的机械部分）**：四个 CSV 改用 `lineterminator="\n"`、summary 以 `newline="\n"` 写盘，
+使工作树字节 = git blob 字节（此前 CSV/summary 在工作树是 CRLF、blob 是 LF，下游对文件做 sha256 会对不上——
+与 t2 的 72 源文件、WP3 pilot 的 `start.xyz` 属同一类陷阱）。builder 新增 `--check`：在内存里重建全部
+5 个产物并与磁盘逐字节比较（`generated_utc` 视为易变字段，两边替换成占位符后比较），不一致退出 1；
+`SOURCE_DATE_EPOCH` 可固定时间戳（可复现构建）。实测：篡改 `producer_opt_evidence.csv` 一行 →
+`CHECK FAIL: producer_opt_evidence.csv: MISMATCH at line 50`、退出 1；恢复后
+`CHECK OK - 5 artefacts byte-identical (generated_utc excluded)`。pin 请用 CSV 的 sha256，
+或 summary 去掉 `generated_utc` 后的哈希。
+
 **未被修订影响的事实**：flag 计数不变（`OPT_TIER_MISMATCH` 48、`LOG_INPUT_SOURCE_SPLIT` 44、
 `BASIS_MISMATCH` 12、`NO_PRODUCER_CONVERGENCE_TABLE` 4）；五项数值一列未改；
 三态、副产物标定失败结论、48 腿覆盖与 45/2/1 档位分布全部不变。

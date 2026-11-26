@@ -29,9 +29,21 @@ MAX step、RMS step (bohr)，外加 `<S**2>` 与虚频数。缺件或缺字段�
 
 用法（仓库根下）：
     ./.venv/Scripts/python.exe -B scripts/production/validation/build_wp3f_geometry_backfill.py
+    ./.venv/Scripts/python.exe -B scripts/production/validation/build_wp3f_geometry_backfill.py --check
+
+## 确定性（Lead 2026-11-26 口径修订的一部分）
+
+* 四个 CSV 用 `csv.DictWriter(..., lineterminator="\\n")` 写 LF（csv 默认是 CRLF，
+  在 Windows 上会让工作树字节与 git blob 不一致，下游对文件做 sha256 会对不上——t2 同款陷阱）；
+* `wp3f_summary.json` 也以 `newline="\\n"` 写 LF；
+* `--check`：在内存里重建全部产物，与磁盘逐字节比较（`generated_utc` 视为易变字段，
+  两边都替换成占位符后比较），不改任何文件；不一致退出 1；
+* `generated_utc` 可用 `SOURCE_DATE_EPOCH` 固定（可复现构建）；未设置时取当前时间，
+  因此**不要**把它当作可 pin 的字段——pin 用 CSV 的 sha256 或 summary 去掉该字段后的哈希。
 """
 import csv
 import hashlib
+import io
 import json
 import math
 import os
@@ -396,7 +408,72 @@ def leg_dirs():
     return out
 
 
+def _generated_utc():
+    """生成时间戳；`SOURCE_DATE_EPOCH` 存在时用它（可复现构建），否则取当前 UTC。"""
+
+    epoch = os.environ.get("SOURCE_DATE_EPOCH")
+    if epoch:
+        return datetime.fromtimestamp(int(epoch), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def csv_text(rows):
+    """把行序列渲染成 CSV 文本（强制 LF，跨平台逐字节一致）。"""
+
+    buffer = io.StringIO()
+    writer = csv.DictWriter(buffer, fieldnames=list(rows[0].keys()), lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+    return buffer.getvalue()
+
+
+def json_text(payload):
+    return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+
+
+_VOLATILE_SUMMARY_FIELD = re.compile(r'"generated_utc":\s*"[^"]*"')
+
+
+def _strip_volatile(text):
+    """把易变字段替换成占位符，供 --check 比较（时间戳不参与确定性判定）。"""
+
+    return _VOLATILE_SUMMARY_FIELD.sub('"generated_utc": "<volatile>"', text)
+
+
+def _first_diff_line(actual, expected):
+    for index, (left, right) in enumerate(zip(actual.splitlines(), expected.splitlines()), 1):
+        if left != right:
+            return index
+    return min(len(actual.splitlines()), len(expected.splitlines())) + 1
+
+
+def check_artifacts(expected):
+    """只读比对：磁盘产物 vs 内存重建（不改文件）。返回 (problems, ok)。"""
+
+    problems = []
+    for name, text in expected.items():
+        path = os.path.join(OUT_DIR, name)
+        if not os.path.exists(path):
+            problems.append("%s: MISSING" % name)
+            continue
+        with open(path, encoding="utf-8", newline="") as handle:
+            actual = handle.read().replace("\r\n", "\n")
+        expected_text = text
+        if name.endswith(".json"):
+            actual = _strip_volatile(actual)
+            expected_text = _strip_volatile(expected_text)
+        if actual != expected_text:
+            problems.append("%s: MISMATCH at line %d" % (name, _first_diff_line(actual, expected_text)))
+    if problems:
+        for problem in problems:
+            print("CHECK FAIL:", problem)
+        return problems, False
+    print("CHECK OK - %d artefacts byte-identical (generated_utc excluded)" % len(expected))
+    return problems, True
+
+
 def main():
+    check_only = "--check" in sys.argv[1:]
     os.makedirs(OUT_DIR, exist_ok=True)
     global CALIBRATED
     calib_rows, calib_ok = calibrate()
@@ -482,7 +559,7 @@ def main():
     tiers = Counter(r["recoverability_tier"] for r in recover)
     summary = OrderedDict([
         ("schema", "wp3f_geometry_backfill/v1"),
-        ("generated_utc", datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")),
+        ("generated_utc", _generated_utc()),
         ("legs", len(legs)),
         ("calibration", OrderedDict([
             ("legs", CALIBRATION),
@@ -520,28 +597,7 @@ def main():
         ("verdict", "PASS" if not problems else "FAIL"),
     ])
 
-    with open(os.path.join(OUT_DIR, "strict_geometry_backfill_v1.csv"), "w",
-              encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(backfill[0].keys()))
-        writer.writeheader()
-        writer.writerows(backfill)
-    with open(os.path.join(OUT_DIR, "opt_evidence_recoverability.csv"), "w",
-              encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(recover[0].keys()))
-        writer.writeheader()
-        writer.writerows(recover)
-    with open(os.path.join(OUT_DIR, "opt_evidence_calibration.csv"), "w",
-              encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(calib_rows[0].keys()))
-        writer.writeheader()
-        writer.writerows(calib_rows)
-
     producer = build_producer_evidence(legs)
-    with open(os.path.join(OUT_DIR, "producer_opt_evidence.csv"), "w",
-              encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(producer[0].keys()))
-        writer.writeheader()
-        writer.writerows(producer)
     summary["producer_opt_evidence"] = OrderedDict([
         ("rows", len(producer)),
         ("headline",
@@ -563,8 +619,19 @@ def main():
          "**不得**称 RECOVERABLE。0/48 腿的生产者等级等于冻结等级 ⇒ 统一记 LEGACY_PILOT，"
          "producer_level 仅作逐腿细节。C03 四腿不新算 DFT Opt（t4 已登记为需授权的新计算）。"),
     ])
-    with open(os.path.join(OUT_DIR, "wp3f_summary.json"), "w", encoding="utf-8") as handle:
-        json.dump(summary, handle, ensure_ascii=False, indent=2)
+    expected = OrderedDict([
+        ("strict_geometry_backfill_v1.csv", csv_text(backfill)),
+        ("opt_evidence_recoverability.csv", csv_text(recover)),
+        ("opt_evidence_calibration.csv", csv_text(calib_rows)),
+        ("producer_opt_evidence.csv", csv_text(producer)),
+        ("wp3f_summary.json", json_text(summary)),
+    ])
+    if check_only:
+        _, ok = check_artifacts(expected)
+        return 0 if ok else 1
+    for name, text in expected.items():
+        with open(os.path.join(OUT_DIR, name), "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
 
     print("legs:", len(legs))
     print("calibration:", "PASS" if calib_ok else "FAILED")
