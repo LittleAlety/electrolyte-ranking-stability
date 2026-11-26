@@ -75,7 +75,7 @@
 | `import_hpc_opt_numfreq.py` | Validate and import a SELF-CONTAINED HPC Opt+NumFreq leg. |
 | `wp1_audit_src.txt` | — |
 
-## `validation/`（38 个文件）
+## `validation/`（39 个文件）
 
 | 文件 | 一句话职责 |
 | --- | --- |
@@ -117,6 +117,7 @@
 | `check_commit_scope.py` | — |
 | `opt_converged_qc.py` | — |
 | `verify_a00_v2_snapshot.py` | — |
+| `regen_batch_to_staging.py` | — |
 
 ## `ensembles/`（27 个文件）
 
