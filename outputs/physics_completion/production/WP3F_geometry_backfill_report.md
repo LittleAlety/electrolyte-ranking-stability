@@ -120,9 +120,13 @@ cd 电解液溶剂HB-Code
 
 | 档 | 条数 |
 |---|---:|
-| `RECOVERABLE_FROM_PRODUCER_LOG` | **44** |
-| `PARTIAL` | 0 |
+| `PARTIAL`（readable-but-unattributed） | **44** |
 | `UNRECOVERABLE` | **4**（`C03` DEC 四条腿——DEC 的几何是 xTB 极小点，本来就没有 DFT 生产者日志） |
+
+> **口径修订（Lead 2026-11-26）：** 44 条原记 `RECOVERABLE_FROM_PRODUCER_LOG`，现一律改记 **`PARTIAL`**——
+> `LOG_INPUT_SOURCE_SPLIT` 未解前，"能读到数"≠"能证明这数属于该腿几何"，fail-closed 要求**可恢复必须可归属**。
+> 数值与 flag 全部保留，只改 tier 与 headline：**0 attributable / 44 readable-but-unattributed / 4 unrecoverable**。
+> 不新增第四类名。
 
 五项数值**直接读自生产者日志自己的 `Geometry convergence` 表**（不是从副产物反推、也不是腿日志关键字自证），
 随行记录 `producer_log` 路径 + sha256 + `producer_converged_marker`。
@@ -152,3 +156,18 @@ cd 电解液溶剂HB-Code
 **Opt 收敛的五项数值可以从 44/48 条腿的生产者日志里读到，但 (a) 指针来源分裂待 t14 裁决，
 (b) 没有任何一条腿的生产者等级等于冻结生产等级（0/48）。**
 所以"NOT_VERIFIED"的解除不能只看"能不能读到数"，还要看"读到的是不是这条腿的数、以及是不是冻结档位"。
+
+### 8.5 口径修订记录（Lead 2026-11-26）
+
+| # | 旧 | 新 | 理由 |
+|---|---|---|---|
+| 1 | 44 条 `RECOVERABLE_FROM_PRODUCER_LOG` | **44 条 `PARTIAL`**；另加列 `attributable=no`（0 attributable） | "可恢复"必须可归属；split 未解 ⇒ 数值可读但没有归属证明。不新增第四类名 |
+| 2 | 等级不匹配逐腿罗列 | **统一 `protocol_tier=LEGACY_PILOT`（48/48）**，`producer_level` 只作逐腿细节 | 与 t3 的 `LEGACY_PILOT` 口径一致，避免两套分级 |
+| 3 | C03 四腿可恢复性存疑 | **现在不新算 DFT Opt**，保持 `UNRECOVERABLE` | 属预算决定（t4 已登记为需授权的新计算） |
+
+**修订后 headline**：`0 attributable / 44 readable-but-unattributed / 4 unrecoverable`
+（`wp3f_summary.json → producer_opt_evidence.headline`，每次重跑都会重算，不是手写）。
+
+**未被修订影响的事实**：flag 计数不变（`OPT_TIER_MISMATCH` 48、`LOG_INPUT_SOURCE_SPLIT` 44、
+`BASIS_MISMATCH` 12、`NO_PRODUCER_CONVERGENCE_TABLE` 4）；五项数值一列未改；
+三态、副产物标定失败结论、48 腿覆盖与 45/2/1 档位分布全部不变。

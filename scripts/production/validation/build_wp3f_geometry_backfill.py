@@ -328,12 +328,14 @@ def build_producer_evidence(legs):
         value = {k: items.get(k, {}).get("value") for k in
                  ("Energy change", "MAX gradient", "RMS gradient", "MAX step", "RMS step")}
         have = [k for k, v in value.items() if v is not None]
-        if have and len(have) == 5:
-            tier = "RECOVERABLE_FROM_PRODUCER_LOG"
-        elif have:
+        # Lead 2026-11-26 口径：LOG_INPUT_SOURCE_SPLIT 未解前，"能读到数" ≠ "能证明这数属于
+        # 该腿几何" ⇒ 可恢复必须可归属。故**不得**再叫 RECOVERABLE_FROM_PRODUCER_LOG：
+        # 能读到数值的一律 PARTIAL，读不到的一律 UNRECOVERABLE（不新增第四类名）。
+        if have:
             tier = "PARTIAL"
         else:
             tier = "UNRECOVERABLE"
+        attributable = "no"        # 归属未证：44/48 都是 split 状态
         level = producer_level(inp_rel)
         level_v3 = (row.get("geometry_opt_level") or "").strip()
         # 等级判定优先用 V3 记录的 geometry_opt_level（t13 指定来源）；.inp 实读值另存
@@ -373,6 +375,8 @@ def build_producer_evidence(legs):
             ("max_step_bohr", "" if value["MAX step"] is None else "%.10f" % value["MAX step"]),
             ("rms_step_bohr", "" if value["RMS step"] is None else "%.10f" % value["RMS step"]),
             ("recoverability_tier", tier),
+            ("attributable", attributable),
+            ("protocol_tier", "LEGACY_PILOT"),
             ("level_flags", ";".join(flags)),
             ("producer_level_matches_frozen", "yes" if not flags else "no"),
             ("source_note", "从几何生产者日志的 Geometry convergence 读取；不是腿日志关键字自证"),
@@ -540,16 +544,24 @@ def main():
         writer.writerows(producer)
     summary["producer_opt_evidence"] = OrderedDict([
         ("rows", len(producer)),
+        ("headline",
+         "0 attributable / %d readable-but-unattributed / %d unrecoverable"
+         % (sum(1 for r in producer if r["recoverability_tier"] == "PARTIAL"),
+            sum(1 for r in producer if r["recoverability_tier"] == "UNRECOVERABLE"))),
+        ("attributable_count", sum(1 for r in producer if r["attributable"] == "yes")),
         ("tiers", dict(Counter(r["recoverability_tier"] for r in producer))),
+        ("protocol_tier_counts", dict(Counter(r["protocol_tier"] for r in producer))),
         ("level_mismatch_positions",
          [r["record_id"] for r in producer if r["producer_level_matches_frozen"] == "no"]),
         ("level_match_positions",
          [r["record_id"] for r in producer if r["producer_level_matches_frozen"] == "yes"]),
         ("flag_counts", dict(Counter(f for r in producer for f in r["level_flags"].split(";") if f))),
         ("reading",
-         "Lead 11-13 版要求的主证据：几何生产者日志的收敛表。它直接给出 ORCA 自己的五项，"
-         "不需要从 .engrad/_trj.xyz 反推（那条路已在本脚本标定失败）。"
-         "等级列同时回答 t4 暴露的'生产者等级 = 冻结生产等级吗'：flags 非空即不等。"),
+         "Lead 2026-11-26 口径：可恢复必须**可归属**。收敛表在 44/48 条腿的日志里读得到，"
+         "但日志与 V3 的 producer_input 不同目录（LOG_INPUT_SOURCE_SPLIT 44），"
+         "「这数属于该腿几何」未被证明 ⇒ 一律 PARTIAL（readable-but-unattributed），"
+         "**不得**称 RECOVERABLE。0/48 腿的生产者等级等于冻结等级 ⇒ 统一记 LEGACY_PILOT，"
+         "producer_level 仅作逐腿细节。C03 四腿不新算 DFT Opt（t4 已登记为需授权的新计算）。"),
     ])
     with open(os.path.join(OUT_DIR, "wp3f_summary.json"), "w", encoding="utf-8") as handle:
         json.dump(summary, handle, ensure_ascii=False, indent=2)
