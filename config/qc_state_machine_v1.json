@@ -60,8 +60,23 @@
     "OPT_SECTION_WITHOUT_VERDICT",
     "OPT_SECTION_MISSING",
     "EMPTY_LOG",
-    "LOG_UNREADABLE"
+    "LOG_UNREADABLE",
+    "XTB_OPTOK_MARKER",
+    "NO_OPT_STAGE"
   ],
+  "reason_code_notes": {
+    "XTB_OPTOK_MARKER": "xTB 的成功标记文件 `.xtboptok` 存在、且日志里没有显式失败声明 ⇒ PASS。标记来自 xTB 自身，不是我们的推断；日志若有 `DID NOT CONVERGE`，FAIL 优先。",
+    "NO_OPT_STAGE": "该作业按构造没有 Opt 段（单点/SP 作业）⇒ UNKNOWN。既不是'读过但没有结论'（OPT_SECTION_WITHOUT_VERDICT），更不是 False。"
+  },
+  "producers": {
+    "rule": "每个写 opt_converged 的写入端都必须同时写 opt_converged_status/_reason，并复用 scripts/production/validation/opt_converged_qc.py；不得自建标记表",
+    "registered": {
+      "scripts/run_t2_opt_freq.py": "ORCA Opt+Freq（T2 试点）：opt_converged_state() / legacy_opt_claim()",
+      "scripts/production/analysis/build_compute_provenance.py": "作业级证据清单（ORCA 归档 / xTB 采样 / WP3 复核单点）：opt_fields()",
+      "scripts/build_physics_completion_batch.py": "交付生成器：qc_fields()（缺键 fail-closed）+ csv_text(defaults=)"
+    },
+    "legacy_column_rule": "opt_converged 只是声称列：PASS→\"true\"、FAIL→\"false\"、UNKNOWN→\"\"。任何把 UNKNOWN 写成 false 的写法都属于同类缺陷"
+  },
   "consumer_rules": {
     "acceptance_predicate": "opt_converged_qc.is_pass(value) -> value == 'PASS' only",
     "forbidden": [
@@ -84,6 +99,20 @@
     },
     "rule": "legacy 'true' 不升级为 PASS；必须用 canonical log 重新判一次，判出 PASS 才升",
     "current_state": "outputs/physics_completion/free_states/production_qc.csv 的 60 行仍是 legacy 'true'；已由 WP0-B 账本逐行重判为 UNKNOWN，但【未就地改写这张正式生产表】——改写需 Lead 授权"
+  },
+  "terminated_field_plan": {
+    "current_defect": "wp2_progress._frozen_accepted 用 row.get('terminated', 'true')：缺键默认成真（fail-open）。与已修的 opt_converged 是同一形态的错误，只是字段不同。",
+    "why_not_fixed_now": "历史账本（work/wp2prod/*.json 与 production_ledger.csv 的历史行）确实有缺 terminated 列的行；现在直接改成 fail-closed 会把 45 条有日志证据的冻结腿一次性翻成'未验证'——那是改写科学结论，不是修 bug。",
+    "when": "与下一次'全量重跑账本'同批执行（run_all_checks 重写 work/ 之后、账本快照更新时）；或 Lead 授权就地迁移 production_ledger.csv 时。两者都要求先有影子判定名单。",
+    "how": [
+      "1) 先补证据后改判据：对 60 条腿从 canonical log 重新判 terminated（真实 ORCA 正常结束标记），写成 terminated_status/_reason 两列，与 opt_converged_status 同构。",
+      "2) 读端 fail-closed：_frozen_accepted 改用 coerce_status(row.get('terminated_status')) == 'PASS'；禁止任何 row.get(..., 'true') 形态。",
+      "3) 迁移期双读：新列缺失时退回 legacy，但必须落 reason=DERIVED_FROM_LEGACY_CLAIM 并计入 NOT_VERIFIED 清单，不得静默通过。",
+      "4) 验收门同步：emit_wp2 的 terminated 判断改为 terminated_status=='PASS'，并在 wp2_acceptance 里写明这一条的口径（与 t14 第 3 项对 opt_converged 的处理一致）。",
+      "5) 回归前置：先只读影子判定（不写表），产出'迁移前后 accepted 集合差异清单'；差异逐条给出日志证据后才允许迁移。"
+    ],
+    "acceptance_for_the_fix": "迁移后 45 条冻结腿的 accepted 集合与迁移前逐条一致；任何新出现的 UNKNOWN 都带 reason code，且不静默变成 false。",
+    "related": "本文件 consumer_rules.forbidden 已把 row.get('opt_converged','true') 列为禁止形态；terminated 属同族，待上述计划落地后一并写进 forbidden。"
   },
   "protocol_tier": {
     "frozen_standard_token": "VeryTightOpt",

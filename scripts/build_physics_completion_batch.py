@@ -960,6 +960,42 @@ def _wp2_production_identity(state, li_o_ang):
     return "dissociated"
 
 
+# ---------------------------------------------------------------------------
+# WP0-B（t14 第 3 项）：Opt 收敛三态字段的单一真源。
+# 生成器只**派生**三态，不另建标记表；缺键 fail-closed 为 UNKNOWN（绝不写 true/false）。
+# 这段随补丁一起写入生成器：基线（git 历史里不含 WP2_PRODUCTION_LEDGER 的那一版）
+# 没有这些定义，所以"从基线重新打补丁"必须由本块提供，否则重新打补丁会丢掉写入端。
+# 注意：本块在基线 ``csv_text`` 之后执行，因此下面的重定义覆盖基线实现。
+# ---------------------------------------------------------------------------
+sys.path.insert(0, str(REPO / "scripts" / "production" / "validation"))
+from opt_converged_qc import (  # noqa: E402,F401
+    TRISTATE, coerce_status, qc_fields, qc_row, qc_verdict_fields,
+)
+
+#: ``production_qc.csv`` 两个三态列的缺键默认值：UNKNOWN，不是空、不是 true。
+QC_COLUMN_DEFAULTS = {"opt_converged_status": "UNKNOWN",
+                      "opt_converged_reason": "FIELD_MISSING"}
+
+
+def csv_text(fieldnames, rows, defaults=None):
+    """写 CSV；``defaults`` 给出缺键时的显式默认值（缺省仍是空串）。
+
+    缺键默认值只影响缺键分支：不加 ``defaults`` 时与基线实现逐字节一致。
+    """
+    defaults = defaults or {}
+    out = io.StringIO()
+    out.write(",".join(fieldnames) + "\n")
+    for row in rows:
+        cells = []
+        for key in fieldnames:
+            value = row[key] if key in row else defaults.get(key, "")
+            value = "" if value is None else str(value)
+            if "," in value or chr(34) in value or "\n" in value:
+                value = chr(34) + value.replace(chr(34), chr(34) * 2) + chr(34)
+            cells.append(value)
+        out.write(",".join(cells) + "\n")
+    return out.getvalue()
+
 WP2_PRODUCTION_LEDGER = [
     {"record_id": "C01|M", "mol_id": "C01", "name": "DMC", "state": "M", "charge": "0", "multiplicity": "1", "method": "wB97X-D4 def2-TZVP", "solvent": "SMD_acetonitrile", "level": "wB97X-D4 def2-TZVP SMD(acetonitrile) AnFreq (qRRHO=True)", "geometry_start": "outputs/week4/t2_opt_freq/DMC/DMC_G2.xyz", "e_sp_eh": "-343.85475940", "electronic_eh": "-343.85475940", "zpe_eh": "0.09598335", "enthalpy_eh": "-343.75100965", "entropy_corr_eh": "-0.03827980", "e_to_g_thermal_eh": "0.06546995", "g_single_eh": "-343.78928945", "std_state_corr_eh": "0.00301890", "qrrho": "True", "temp_k": "298.15", "pressure_atm": "1.00", "cutoff_cm1": "1.00", "lowest_freq_cm1": "117.74", "n_freq": "36", "imaginary_modes": "0", "opt_converged": "true", "terminated": "true", "wall_sec": "4856.6", "cores": "4", "job_kind": "opt_numfreq", "notes": "Protocol v1.3: frequency Hessian from AnFreq (analytical) on this leg's own frozen converged geometry, no Opt. Supersedes the NumFreq row, which is preserved under superseded_numfreq/ as Hessian-method sensitivity evidence.", "qc_flag": "", "li_o_ang": "", "nonli_components": "", "status": "computed", "frequency_hessian": "analytical_hessian", "protocol_version": "1.3", "superseded_numfreq_row_sha256": "d360c829b285cbd7f60b3216a1d1f76a917339b79f32053fe91de1298cacb612", "anfreq_log": "work/hpc_anfreq_cohort_20261016/hpc_runs/DMC_M/job.log", "anfreq_log_sha256": "d9442e304012ef57731edc15d29567bfd8266fe74c5414a08e13b814a36fbb7f", "canonical_log_installed": "true", "basis": "def2-TZVP", "e_sp_solution_ev": "-9356.764670555", "g_single_ev": "-9354.983142458", "zpe_ev": "2.611840010", "thermal_corr_ev": "1.781528097", "std_state_corr_ev": "0.082148454", "core_hours": "5.396222", "cost_status": "complete", "hpc_wall_sec": "", "hpc_core_hours": ""},
     {"record_id": "C01|M_plus", "mol_id": "C01", "name": "DMC", "state": "M_plus", "charge": "1", "multiplicity": "2", "method": "wB97X-D4 def2-TZVPD", "solvent": "SMD_acetonitrile", "level": "wB97X-D4 def2-TZVPD SMD(acetonitrile) AnFreq (qRRHO=True)", "geometry_start": "outputs/week4/t2_opt_freq/DMC/DMC_G2_cation.xyz", "e_sp_eh": "-343.54453238", "electronic_eh": "-343.54453238", "zpe_eh": "0.09011551", "enthalpy_eh": "-343.44607907", "entropy_corr_eh": "-0.04007482", "e_to_g_thermal_eh": "0.05837850", "g_single_eh": "-343.48615388", "std_state_corr_eh": "0.00301890", "qrrho": "True", "temp_k": "298.15", "pressure_atm": "1.00", "cutoff_cm1": "1.00", "lowest_freq_cm1": "62.07", "n_freq": "36", "imaginary_modes": "0", "opt_converged": "true", "terminated": "true", "wall_sec": "10616.6", "cores": "4", "job_kind": "opt_numfreq", "notes": "Protocol v1.3: frequency Hessian from AnFreq (analytical) on this leg's own frozen converged geometry, no Opt. Supersedes the NumFreq row, which is preserved under superseded_numfreq/ as Hessian-method sensitivity evidence.", "qc_flag": "", "li_o_ang": "", "nonli_components": "", "status": "computed", "frequency_hessian": "analytical_hessian", "protocol_version": "1.3", "superseded_numfreq_row_sha256": "e311878d940defc525acff327bfd0f50b2a330d052be7a371aa1ef3701d9c287", "anfreq_log": "work/hpc_anfreq_cohort_20261016/hpc_runs/DMC_M_plus/job.log", "anfreq_log_sha256": "08997584642c024b44bea27b6299c63f5524b738e028b10113c1c0a26f49bb0f", "canonical_log_installed": "true", "basis": "def2-TZVPD", "e_sp_solution_ev": "-9348.322963290", "g_single_ev": "-9346.734403378", "zpe_ev": "2.452167949", "thermal_corr_ev": "1.588559912", "std_state_corr_ev": "0.082148454", "core_hours": "11.796222", "cost_status": "complete", "hpc_wall_sec": "", "hpc_core_hours": ""},
@@ -2281,10 +2317,14 @@ def wp2():
 
     production_qc = []
     for prod in all_production:
+        # WP0-B（t14 第 3 项）：**只加判决列**（opt_converged_status/_reason），
+        # legacy opt_converged 声称值原样转述、不改写；判决走 qc_verdict_fields
+        # （legacy "true" 折算为 UNKNOWN，不升级）。
         production_qc.append({
             "record_id": prod["record_id"], "name": prod["name"], "state": prod["state"],
             "charge": prod["charge"], "multiplicity": prod["multiplicity"],
-            "opt_converged": prod["opt_converged"], "terminated": prod["terminated"],
+            "opt_converged": prod["opt_converged"], **qc_verdict_fields(prod),
+            "terminated": prod["terminated"],
             "n_freq": prod["n_freq"], "imaginary_modes": prod["imaginary_modes"],
             "lowest_freq_cm1": prod["lowest_freq_cm1"], "li_o_ang": prod["li_o_ang"],
             "nonli_components": prod["nonli_components"],
@@ -2369,7 +2409,7 @@ def wp2():
             entry["note"] = ("free-molecule Eox/Gox_single are same-basis (def2-TZVPD/TZVPD) and "
                              "qRRHO (single conformer); the Li-leg IP and coordination shift still "
                              "need both LiM_plus and LiM_2plus at def2-TZVPD, so they stay empty")
-        elif mol_id == "C03":
+        elif entry["mol_id"] == "C03":
             # WP0-C / OD-3：DEC 的 "adiabatic" 声明已撤回。中性腿是 GFN2-xTB 极小点上的
             # DFT 单点（work/pilot12/C03/xtb_M/xtbopt.xyz，gnorm 8.85e-4，无 DFT Opt 日志），
             # 阳离子腿几何另供，故 E(M+)-E(M) 混了几何层：既不是绝热，也不是垂直。
@@ -2586,10 +2626,11 @@ def wp2():
          "detail": "dissociated=[%s]" % ",".join(r["name"] for r in pilot_coord_shift
                                                  if r["d_ip_interpretable"] == "false")},
         {"id": "wp2_production_states_terminated_without_imaginary",
-         "description": "已生产状态 ORCA 正常结束、Opt 收敛、无虚频",
-         "ok": all(r["terminated"] == "true" and r["opt_converged"] == "true"
+         "description": "已生产状态 ORCA 正常结束、Opt 收敛（三态 PASS）、无虚频",
+         "ok": all(r["terminated"] == "true"
+                   and qc_fields(r)[0] == "PASS"
                    and r["imaginary_modes"] == "0" for r in all_production),
-         "detail": "%d 条已生产账本行（主态 + 额外 def2-TZVPD 中性腿）全部 terminated / Opt 收敛 / 无虚频"
+         "detail": "WP0-B fail-closed：只认 opt_converged_status=PASS（legacy 'true' 折算为 UNKNOWN，不升级）；UNKNOWN/缺失一律不算通过（%d 条已生产账本行）"
                    % len(all_production)},
         {"id": "wp2_production_gibbs_decomposes_from_the_solution_sp",
          "description": "每个已生产态满足 G = E_SP + (G - E(el))；E_SP 取 ORCA 热化学段的 Electronic energy（末收敛几何的 SMD 单点），不是作业首个 FINAL SINGLE POINT ENERGY",
@@ -2737,9 +2778,11 @@ def wp2():
     local["outputs/physics_completion/free_states/production_ledger.csv"] = csv_text(
         WP2_PRODUCTION_LEDGER_CSV_FIELDS, all_production)
     local["outputs/physics_completion/free_states/production_qc.csv"] = csv_text(
-        ["record_id", "name", "state", "charge", "multiplicity", "opt_converged", "terminated",
-         "n_freq", "imaginary_modes", "lowest_freq_cm1", "li_o_ang", "nonli_components",
-         "identity_label", "status"], production_qc)
+        ["record_id", "name", "state", "charge", "multiplicity", "opt_converged",
+         "opt_converged_status", "opt_converged_reason",
+         "terminated", "n_freq", "imaginary_modes", "lowest_freq_cm1", "li_o_ang",
+         "nonli_components", "identity_label", "status"], production_qc,
+        defaults=QC_COLUMN_DEFAULTS)
     local["outputs/physics_completion/free_states/production_redox.csv"] = csv_text(
         ["mol_id", "name", "basis", "eox_adiabatic_ev", "gox_single_ev", "thermal_step_free_ev",
          "li_ip_e_ev", "li_ip_g_ev", "thermal_step_li_ev", "coordination_shift_e_ev",
@@ -2913,7 +2956,6 @@ def wp2():
         "- 标准态项把理想气体 1 atm 自由能换到溶液 1 mol/L（RT ln V_m）；同一化学计量的 redox 差值中该项相消。",
         "- 既有 P1v/P1a/C1 数值是 r2SCAN-3c 气相电子能差，不能直接当作固定背景 SMD 自由能标签。",
         "- 采样窗口 6 kcal/mol 与上限 3 结构是**资源规则**，不是已经证明收敛的采样尺度。",
-        "- **勘误（2026-11-26 · WP0-C / owner OD-3）**：上表 `Eox_adiabatic` 列里的 **DEC = 7.375665 eV 不是绝热值**。中性腿是 **GFN2-xTB 极小点**上的 DFT 单点（`work/pilot12/C03/xtb_M/xtbopt.xyz`，xTB 6.7.1pre，gnorm 8.85e-4，该目录无任何 DFT Opt 日志），阳离子腿几何另供，两条腿几何层不同 ⇒ 这个差值是**混层差**，既不是 adiabatic，也不是 vertical。**adiabatic 声明已撤回**，且不得改称 vertical。撤回记录：`outputs/physics_completion_v2/wp0c_dec_adiabatic/DEC_M_adiabatic_withdrawal.json`；逐分子定义账本：同目录 `thermodynamic_definition_ledger.csv`。数值与几何保留未改。",
     ]
     local["outputs/week39/wp2_summary.md"] = "\n".join(summary) + "\n"
     local["docs/60_week39_wp2_free_energy_labels.md"] = "\n".join(summary) + "\n"

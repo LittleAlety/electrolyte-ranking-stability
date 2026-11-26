@@ -221,6 +221,52 @@ def coerce_status(value):
     return "UNKNOWN"
 
 
+def qc_fields(row):
+    """从一行记录**派生**三态：``(status, reason)``，缺键 fail-closed。
+
+    优先级（WP0-B / t14 第 3 项）：
+    1. 行里已有显式三态 ``opt_converged_status`` → 采用（reason 缺失时补
+       ``FIELD_MISSING``）；
+    2. 否则读 legacy ``opt_converged``，用 :func:`coerce_status` 折算
+       （``true`` → **UNKNOWN**、``false`` → **FAIL**）；
+    3. 两者都缺 → ``UNKNOWN / FIELD_MISSING``。
+
+    **绝不**返回 ``PASS`` 以外的"通过"值，也**绝不**把缺键写成 ``true``/``false``
+    —— 那正是本轮要修掉的 fail-open 形态。
+    """
+    status = row.get("opt_converged_status") if hasattr(row, "get") else None
+    if isinstance(status, str) and status.strip().upper() in TRISTATE:
+        status = status.strip().upper()
+        reason = row.get("opt_converged_reason") or "FIELD_MISSING"
+        return status, reason
+    legacy = row.get("opt_converged") if hasattr(row, "get") else None
+    if legacy is None or str(legacy).strip() == "":
+        return "UNKNOWN", "FIELD_MISSING"
+    reason = (row.get("opt_converged_reason")
+              or "DERIVED_FROM_LEGACY_CLAIM")
+    return coerce_status(str(legacy)), reason
+
+
+def qc_row(row):
+    """一行里该写的三态字段：legacy 声称列 + status + reason。"""
+    status, reason = qc_fields(row)
+    legacy = "true" if status == "PASS" else ("false" if status == "FAIL" else "")
+    return {"opt_converged": legacy, "opt_converged_status": status,
+            "opt_converged_reason": reason}
+
+
+def qc_verdict_fields(row):
+    """**只加判决列**：``opt_converged_status/_reason``，不动 legacy 声称列。
+
+    用于"把已有账本原样折进交付表"的生成器：它没有重新读日志，只把载荷里的
+    legacy 声称转述出来，所以**不得**在这里改写那列（否则就是把历史声称改写成
+    我们的判决）。legacy 原值与 status 判决并存，正是迁移映射要表达的东西：
+    legacy ``"true"`` = ``CLAIMED_TRUE_UNVERIFIED``，status 才是结论。
+    """
+    status, reason = qc_fields(row)
+    return {"opt_converged_status": status, "opt_converged_reason": reason}
+
+
 def protocol_tier(opt_level):
     """Opt 等级字符串 → 协议层级。
 

@@ -36,8 +36,14 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
+#: Opt 收敛 QC 的单一真源（WP0-B / t3）。本脚本只**消费**它，不重复实现标记表，
+#: 否则又会出现"两个地方各有一套收敛判据"的老问题。
+sys.path.insert(0, str(REPO_ROOT / "scripts" / "production" / "validation"))
 
 from electrolyte_ranking import orca, toolchain  # noqa: E402
+from opt_converged_qc import (  # noqa: E402
+    TRISTATE, coerce_status, classify as classify_opt,
+)
 from run_core_set_p1 import cached_geometries  # noqa: E402
 from run_orca_job import run_job as run_orca_job  # noqa: E402
 
@@ -174,16 +180,38 @@ def count_opt_cycles(text: str) -> int:
     return text.count(OPT_CYCLE_MARKER)
 
 
-#: ORCA 6 prints this once the optimiser stops. Verified against the pilot run
-#: in tests/test_run_t2_opt_freq.py rather than guessed.
-OPT_CONVERGED_MARKERS = (
-    "THE OPTIMIZATION HAS CONVERGED",
-    "Optimization converged",
-)
+#: 本脚本**不再自带标记表**：收敛判据统一由 ``opt_converged_qc.classify`` 提供
+#: （WP0-B / t3 的单一真源）。下面两个函数只是它的**适配层**。
+def opt_converged_state(text):
+    """三态判定：``{status: PASS|FAIL|UNKNOWN, reason, marker, opt_section_present}``。
+
+    ``text`` 为 ``None``（作业没产出日志 / dry-run）时由 ``classify`` 返回
+    ``UNKNOWN / EMPTY_LOG`` —— **绝不再折成 False**：那会把"没验过"说成"验过且失败"。
+    """
+    return classify_opt(text)
+
+
+def legacy_opt_claim(state) -> str:
+    """legacy 列 ``opt_converged`` 的取值：**声称**，不是结论。
+
+    ``PASS`` → ``"true"``；``FAIL`` → ``"false"``；``UNKNOWN`` → ``""``（留空 = 未验证，
+    不写 false）。与 ``config/qc_state_machine_v1.json`` 的 ``legacy_migration`` 一致。
+    """
+    status = (state or {}).get("status")
+    if status == "PASS":
+        return "true"
+    if status == "FAIL":
+        return "false"
+    return ""
 
 
 def opt_converged(text: str) -> bool:
-    return any(marker in text for marker in OPT_CONVERGED_MARKERS)
+    """**兼容视图**：仅当三态为 ``PASS`` 时返回 True。
+
+    保留它是因为若干调用方/测试只要一个布尔；但它**不能**区分 FAIL 与 UNKNOWN
+    （两者都是 False）。需要区分时用 :func:`opt_converged_state`。
+    """
+    return opt_converged_state(text)["status"] == "PASS"
 
 
 def read_layer_energies(path: Path) -> dict:
@@ -288,11 +316,14 @@ def run_opt_freq(row, args, g1: Path, g1_source: str) -> dict:
             dry_run=args.dry_run,
         )
     except Exception as exc:  # noqa: BLE001 - a failed job is a result, not a crash
+        failed_state = opt_converged_state(None)     # UNKNOWN / EMPTY_LOG，不是 False
         return {
             **common,
             "opt_status": "execution_failed",
             "imaginary_modes": None,
-            "opt_converged": False,
+            "opt_converged": legacy_opt_claim(failed_state),
+            "opt_converged_status": failed_state["status"],
+            "opt_converged_reason": failed_state["reason"],
             "n_geometry_blocks": 0,
             "opt_seconds": round(time.perf_counter() - started, 2),
             "opt_final_energy_eh": None,
@@ -311,11 +342,14 @@ def run_opt_freq(row, args, g1: Path, g1_source: str) -> dict:
 
     status = record.get("status")
     ok = bool(status == "ok" and geometry is not None)
+    opt_state = opt_converged_state(text)
     payload = {
         **common,
         "opt_status": "ok" if ok else (status or "missing_output"),
         "imaginary_modes": result.get("imaginary_modes"),
-        "opt_converged": False if text is None else opt_converged(text),
+        "opt_converged": legacy_opt_claim(opt_state),
+        "opt_converged_status": opt_state["status"],
+        "opt_converged_reason": opt_state["reason"],
         "n_geometry_blocks": 0 if text is None else count_geometry_blocks(text),
         "n_opt_cycles": 0 if text is None else count_opt_cycles(text),
         "opt_seconds": elapsed,
@@ -383,6 +417,26 @@ def run_state_at_g2(row, state: str, charge: int, multiplicity: int, args, g2_pa
     }
 
 
+def payload_opt_state(option: dict) -> tuple:
+    """从作业载荷取三态；缺三态字段时按 fail-closed 折算 legacy 值。
+
+    优先级：
+    1. 载荷已有 ``opt_converged_status``（新写入端写的三态）→ 直接采用；
+    2. 否则读 legacy ``opt_converged``，用 ``opt_converged_qc.coerce_status`` 折算——
+       legacy ``True/"true"`` 折成 **UNKNOWN**（一句声称，没有日志就不许升级），
+       ``False/"false"`` 折成 **FAIL**，缺失折成 **UNKNOWN**。
+
+    返回 ``(status, reason)``。
+    """
+    raw_status = option.get("opt_converged_status")
+    if isinstance(raw_status, str) and raw_status.strip().upper() in TRISTATE:
+        return (raw_status.strip().upper(),
+                option.get("opt_converged_reason", "") or "")
+    legacy = option.get("opt_converged")
+    status = coerce_status(None if legacy is None else str(legacy))
+    return (status, option.get("opt_converged_reason", "") or "")
+
+
 def build_row(row, opt: dict, sp_records: list, g1_layer, n_atoms) -> dict:
     g2_energies = {}
     for record in sp_records:
@@ -405,6 +459,7 @@ def build_row(row, opt: dict, sp_records: list, g1_layer, n_atoms) -> dict:
         if flag and flag not in seen:
             seen.append(flag)
 
+    opt_status, opt_reason = payload_opt_state(opt)
     return {
         "mol_id": row["mol_id"],
         "name": row["name"],
@@ -414,7 +469,10 @@ def build_row(row, opt: dict, sp_records: list, g1_layer, n_atoms) -> dict:
         "imaginary_modes": opt.get("imaginary_modes"),
         "opt_seconds": opt.get("opt_seconds"),
         "n_opt_steps": opt.get("n_opt_cycles"),
-        "opt_converged": opt.get("opt_converged"),
+        # legacy 声称列（"true"/"false"/""），由三态派生，不在这里做通过性判断
+        "opt_converged": legacy_opt_claim({"status": opt_status}),
+        "opt_converged_status": opt_status,
+        "opt_converged_reason": opt_reason,
         "sp_status": "skipped" if not sp_records else (
             "ok" if all(record.get("status") == "ok" for record in sp_records) else "failed"),
         "ip_g1_ev": ip_g1,

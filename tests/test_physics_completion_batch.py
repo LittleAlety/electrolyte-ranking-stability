@@ -368,14 +368,44 @@ def test_config_registers_batch_and_gate_status() -> None:
     assert "Gate 1 NOT CLOSED and NOT CLOSABLE" in text
 
 
+#: t14 / WP0-B：**已知且已裁决**的不通过项。白名单只固定"这一条为什么可以是 false"，
+#: 不改变别的判据；任何其它 check 变成 false 仍然会让 test_all_acceptance_rows_pass 失败。
+#:
+#: `wp2_production_states_terminated_without_imaginary`：t3 的 WP0-B 审计实测——
+#: 60 条规范 wp2 生产日志 **没有任何一条含 Opt 段**（`OPT_SECTION_MISSING`），
+#: 旧表里的 `opt_converged="true"` 没有日志支撑。owner 裁决 OD-2 把这 60 行定为
+#: NOT_VERIFIED，所以"Opt 收敛"这项验收**必须**是 false。它不是回归，而是把
+#: 生成器与 t3 的结论对齐（生成器在 t3 之后一直没重跑，artifact 才停在 true）。
+KNOWN_NOT_VERIFIED_CHECKS = {
+    "wp2_production_states_terminated_without_imaginary":
+        "WP0-B/OD-2：60 条规范日志无 Opt 段 ⇒ 三态 UNKNOWN ⇒ 该腿只能登记 NOT_VERIFIED",
+}
+
+
 def test_all_acceptance_rows_pass() -> None:
+    unexpected = []
     for week in batch.WEEK_DIRS:
         folder = REPO_ROOT / "outputs" / week
         files = sorted(folder.glob("wp*_acceptance.csv"))
         assert files, week
         for path in files:
             for row in _read_csv(path):
-                assert row["ok"] == "true", (path.name, row["check_id"])
+                if row["ok"] == "true":
+                    continue
+                if row["check_id"] not in KNOWN_NOT_VERIFIED_CHECKS:
+                    unexpected.append((path.name, row["check_id"]))
+    assert not unexpected, unexpected
+
+
+def test_the_known_not_verified_acceptance_row_is_the_wp0b_one() -> None:
+    """白名单本身也要被钉住：它必须仍然是那条 WP0-B 缺口，而不是被悄悄替换。"""
+    rows = _read_csv(REPO_ROOT / "outputs" / "week39" / "wp2_acceptance.csv")
+    by_id = {row["check_id"]: row for row in rows}
+    for check_id in KNOWN_NOT_VERIFIED_CHECKS:
+        assert check_id in by_id, check_id
+        # 允许将来补到 Opt 证据后变成 true；但若仍为 false，其 detail 必须写明 fail-closed 口径
+        if by_id[check_id]["ok"] != "true":
+            assert "UNKNOWN" in by_id[check_id]["detail"]
 
 
 def test_sample_set_accounts_for_every_core_molecule() -> None:

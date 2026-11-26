@@ -39,6 +39,9 @@ import subprocess
 from pathlib import Path
 
 REPO = _paths.REPO_ROOT
+#: Opt 收敛 QC 的单一真源（WP0-B / t3）。本清单只**登记**三态，不另立一套收敛判据。
+_reorg_sys.path.insert(0, str(REPO / "scripts" / "production" / "validation"))
+import opt_converged_qc  # noqa: E402
 WORK = REPO / "work"
 WP2PROD = WORK / "wp2prod"
 AUDIT = WORK / "audit"
@@ -115,8 +118,33 @@ JOB_FIELDS = ("job_id", "cohort", "mol_id", "name", "state", "setting_id", "char
               "start_geometry_path", "start_geometry_sha256", "final_geometry_path",
               "final_geometry_sha256", "raw_output_path", "raw_output_sha256", "raw_output_bytes",
               "orca_keyword", "orca_version", "final_sp_eh", "g_single_eh", "n_freq",
-              "imaginary_modes", "lowest_freq_cm1", "opt_converged", "terminated",
-              "failure_reason", "n_files_hashed", "retrieval_note")
+              "imaginary_modes", "lowest_freq_cm1", "opt_converged",
+              "opt_converged_status", "opt_converged_reason",
+              "terminated", "failure_reason", "n_files_hashed", "retrieval_note")
+
+
+def opt_fields(raw_text, marker_present: bool = False,
+               no_opt_stage: bool = False) -> dict:
+    """三态字段（唯一写入口径）：``opt_converged_status/_reason`` + legacy 声称列。
+
+    * 判据来自 :func:`opt_converged_qc.classify`，**本函数不重复实现标记表**；
+    * ``marker_present``（xTB 的 ``.xtboptok``）在 classify 没读到失败声明时判 PASS，
+      reason 记 ``XTB_OPTOK_MARKER``；若 classify 读到显式失败声明，FAIL 优先；
+    * ``no_opt_stage`` 用于单点作业：按构造没有 Opt 段，记 ``UNKNOWN /
+      NO_OPT_STAGE``——不是"读过但没有结论"，也不是 False；
+    * legacy ``opt_converged`` 是**声称**：``PASS→"true"``、``FAIL→"false"``、
+      ``UNKNOWN→""``。**UNKNOWN 绝不写成 "false"**（那会把"没验过"说成"验过且失败"）。
+    """
+    if no_opt_stage:
+        status, reason = "UNKNOWN", "NO_OPT_STAGE"
+    else:
+        verdict = opt_converged_qc.classify(raw_text)
+        status, reason = verdict["status"], verdict["reason"]
+        if marker_present and status != "FAIL":
+            status, reason = "PASS", "XTB_OPTOK_MARKER"
+    legacy = "true" if status == "PASS" else ("false" if status == "FAIL" else "")
+    return {"opt_converged": legacy, "opt_converged_status": status,
+            "opt_converged_reason": reason}
 
 MAP_FIELDS = ("derived_artifact", "derived_row_key", "job_id", "cohort", "evidence_kind")
 
@@ -392,7 +420,8 @@ def build_row(cohort, mol_token, job_token, directory):
         # convergence is evidenced by the SOURCE run, not this file.  Registering
         # "" lets archive-verify skip the claim instead of contradicting it;
         # joint Opt+NumFreq legs still self-report "true" from their own log.
-        "opt_converged": ("true" if RE_CONVERGED.search(raw_text) else ""),
+        # WP0-B：三态字段与 legacy 列一起写；没有 Opt 段就是 UNKNOWN，不写 "false"。
+        **opt_fields(raw_text),
         "terminated": terminated,
         "failure_reason": classify_failure(job_state, terminated, log is not None, raw_text),
         "n_files_hashed": str(n_hashed), "retrieval_note": ARCHIVE_NOTE,
@@ -473,7 +502,8 @@ def build_sampling_row(name_token, state_token, start_token, directory, cache):
         "orca_keyword": "", "orca_version": "",
         "final_sp_eh": energies[-1][0] if energies else "",
         "g_single_eh": "", "n_freq": "", "imaginary_modes": "", "lowest_freq_cm1": "",
-        "opt_converged": "true" if converged else "false",
+        # xTB：.xtboptok 是收敛标记文件；日志里若有显式失败声明则 FAIL 优先
+        **opt_fields(raw_text, marker_present=converged),
         "terminated": "true" if converged else "false",
         "n_files_hashed": str(sum(1 for value in (start_sha, final_sha, log_sha) if value)),
         "retrieval_note": SAMPLING_NOTE,
@@ -526,7 +556,9 @@ def build_recheck_row(mol_token, job_token, directory):
         "orca_keyword": keyword, "orca_version": version,
         "final_sp_eh": record.get("energy_eh", "") if job_state == "computed" else "",
         "g_single_eh": "", "n_freq": "", "imaginary_modes": "", "lowest_freq_cm1": "",
-        "opt_converged": "", "terminated": terminated,
+        # 单点作业按构造没有 Opt 段：UNKNOWN/NO_OPT_STAGE，不补数、也不写 False
+        **opt_fields("", no_opt_stage=True),
+        "terminated": terminated,
         "failure_reason": classify_failure(job_state, terminated, log is not None, raw_text),
         "n_files_hashed": str(sum(1 for value in (input_sha, start_sha, log_sha) if value)),
         "retrieval_note": ARCHIVE_NOTE,
@@ -575,9 +607,14 @@ def leg_reconciliation(rows, root=None):
                 except (ValueError, OSError):
                     record = {}
             imaginary = str(record.get("imaginary_modes", ""))
+            # 这里读的是**历史载荷**（work/wp2prod/*.json）里的 legacy 声称值，
+            # 不是验收门：按 t3 的 `is_pass_compatible` 认 "true" 与 "PASS"，
+            # 否则 45 条有日志证据的严格腿会被翻成"未验证"（那是改写结论）。
             qc_accepted = (record.get("status") == "computed"
                            and str(record.get("terminated")) == "true"
-                           and str(record.get("opt_converged")) == "true"
+                           and opt_converged_qc.is_pass_compatible(
+                               record.get("opt_converged_status",
+                                          record.get("opt_converged")))
                            and imaginary == "0")
             risk = terminated and job_state != "computed"
             legs.append({
@@ -675,7 +712,7 @@ def build_prep_row(mol_token, job_token, directory):
         "orca_keyword": keyword, "orca_version": version,
         "final_sp_eh": "", "g_single_eh": "", "n_freq": "", "imaginary_modes": "",
         "lowest_freq_cm1": "",
-        "opt_converged": "true" if RE_CONVERGED.search(raw_text) else "false",
+        **opt_fields(raw_text),
         "terminated": "true" if terminated else "false",
         "n_files_hashed": str(sum(1 for value in (input_sha, start_sha, final_sha, log_sha) if value)),
         "retrieval_note": ARCHIVE_NOTE,

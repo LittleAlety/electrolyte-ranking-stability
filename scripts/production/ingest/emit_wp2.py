@@ -1,4 +1,4 @@
-"""把 WP2 生产首段（work/wp2prod 下已完成的分子 x 主态账本 JSON）折进生成器。
+r"""把 WP2 生产首段（work/wp2prod 下已完成的分子 x 主态账本 JSON）折进生成器。
 
 补丁容忍子集：只把**已经跑完**的状态折进交付，其余保持 planned / not_computed，缺值不写 0。
 按需重打（先 git checkout -- scripts/build_physics_completion_batch.py）。
@@ -100,6 +100,42 @@ def _wp2_production_identity(state, li_o_ang):
     return "dissociated"
 
 
+# ---------------------------------------------------------------------------
+# WP0-B（t14 第 3 项）：Opt 收敛三态字段的单一真源。
+# 生成器只**派生**三态，不另建标记表；缺键 fail-closed 为 UNKNOWN（绝不写 true/false）。
+# 这段随补丁一起写入生成器：基线（git 历史里不含 WP2_PRODUCTION_LEDGER 的那一版）
+# 没有这些定义，所以"从基线重新打补丁"必须由本块提供，否则重新打补丁会丢掉写入端。
+# 注意：本块在基线 ``csv_text`` 之后执行，因此下面的重定义覆盖基线实现。
+# ---------------------------------------------------------------------------
+sys.path.insert(0, str(REPO / "scripts" / "production" / "validation"))
+from opt_converged_qc import (  # noqa: E402,F401
+    TRISTATE, coerce_status, qc_fields, qc_row, qc_verdict_fields,
+)
+
+#: ``production_qc.csv`` 两个三态列的缺键默认值：UNKNOWN，不是空、不是 true。
+QC_COLUMN_DEFAULTS = {"opt_converged_status": "UNKNOWN",
+                      "opt_converged_reason": "FIELD_MISSING"}
+
+
+def csv_text(fieldnames, rows, defaults=None):
+    """写 CSV；``defaults`` 给出缺键时的显式默认值（缺省仍是空串）。
+
+    缺键默认值只影响缺键分支：不加 ``defaults`` 时与基线实现逐字节一致。
+    """
+    defaults = defaults or {}
+    out = io.StringIO()
+    out.write(",".join(fieldnames) + "\\n")
+    for row in rows:
+        cells = []
+        for key in fieldnames:
+            value = row[key] if key in row else defaults.get(key, "")
+            value = "" if value is None else str(value)
+            if "," in value or chr(34) in value or "\\n" in value:
+                value = chr(34) + value.replace(chr(34), chr(34) * 2) + chr(34)
+            cells.append(value)
+        out.write(",".join(cells) + "\\n")
+    return out.getvalue()
+
 '''
 
 POST_CONST = '''
@@ -172,10 +208,14 @@ PRODUCTION_BLOCK = '''    # 方案 6.1/6.2 —— 生产首段：已完成的分
 
     production_qc = []
     for prod in all_production:
+        # WP0-B（t14 第 3 项）：**只加判决列**（opt_converged_status/_reason），
+        # legacy opt_converged 声称值原样转述、不改写；判决走 qc_verdict_fields
+        # （legacy "true" 折算为 UNKNOWN，不升级）。
         production_qc.append({
             "record_id": prod["record_id"], "name": prod["name"], "state": prod["state"],
             "charge": prod["charge"], "multiplicity": prod["multiplicity"],
-            "opt_converged": prod["opt_converged"], "terminated": prod["terminated"],
+            "opt_converged": prod["opt_converged"], **qc_verdict_fields(prod),
+            "terminated": prod["terminated"],
             "n_freq": prod["n_freq"], "imaginary_modes": prod["imaginary_modes"],
             "lowest_freq_cm1": prod["lowest_freq_cm1"], "li_o_ang": prod["li_o_ang"],
             "nonli_components": prod["nonli_components"],
@@ -278,9 +318,11 @@ PRODUCTION_BLOCK = '''    # 方案 6.1/6.2 —— 生产首段：已完成的分
 OUTPUTS_BLOCK = '''    local["outputs/physics_completion/free_states/production_ledger.csv"] = csv_text(
         WP2_PRODUCTION_LEDGER_CSV_FIELDS, all_production)
     local["outputs/physics_completion/free_states/production_qc.csv"] = csv_text(
-        ["record_id", "name", "state", "charge", "multiplicity", "opt_converged", "terminated",
-         "n_freq", "imaginary_modes", "lowest_freq_cm1", "li_o_ang", "nonli_components",
-         "identity_label", "status"], production_qc)
+        ["record_id", "name", "state", "charge", "multiplicity", "opt_converged",
+         "opt_converged_status", "opt_converged_reason",
+         "terminated", "n_freq", "imaginary_modes", "lowest_freq_cm1", "li_o_ang",
+         "nonli_components", "identity_label", "status"], production_qc,
+        defaults=QC_COLUMN_DEFAULTS)
     local["outputs/physics_completion/free_states/production_redox.csv"] = csv_text(
         ["mol_id", "name", "basis", "eox_adiabatic_ev", "gox_single_ev", "thermal_step_free_ev",
          "li_ip_e_ev", "li_ip_g_ev", "thermal_step_li_ev", "coordination_shift_e_ev",
@@ -294,9 +336,9 @@ OUTPUTS_BLOCK = '''    local["outputs/physics_completion/free_states/production_
 CHECKS_BLOCK = '''        {"id": "wp2_production_states_terminated_without_imaginary",
          "description": "已生产状态 ORCA 正常结束、Opt 收敛（三态 PASS）、无虚频",
          "ok": all(r["terminated"] == "true"
-                   and str(r.get("opt_converged_status", "")) == "PASS"
+                   and qc_fields(r)[0] == "PASS"
                    and r["imaginary_modes"] == "0" for r in all_production),
-         "detail": "WP0-B fail-closed：只认 opt_converged_status=PASS；UNKNOWN/缺失一律不算通过（%d 条已生产账本行）"
+         "detail": "WP0-B fail-closed：只认 opt_converged_status=PASS（legacy 'true' 折算为 UNKNOWN，不升级）；UNKNOWN/缺失一律不算通过（%d 条已生产账本行）"
                    % len(all_production)},
         {"id": "wp2_production_gibbs_decomposes_from_the_solution_sp",
          "description": "每个已生产态满足 G = E_SP + (G - E(el))；E_SP 取 ORCA 热化学段的 Electronic energy（末收敛几何的 SMD 单点），不是作业首个 FINAL SINGLE POINT ENERGY",

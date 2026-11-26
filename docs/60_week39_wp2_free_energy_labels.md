@@ -9,7 +9,7 @@
 - `ensemble_rules.csv`：7 条系综/窗口/去重规则。
 - `existing_electronic_layer.csv`：32 条既有电子能层数值（12 个分子），全部标注 `thermal_correction=absent`。
 
-## 验收（23/23 通过）
+## 验收（22/23 通过）
 
 | check | ok | detail |
 | --- | --- | --- |
@@ -29,7 +29,7 @@
 | pilot_covers_all_twelve_main_molecules | PASS | molecules=12 |
 | pilot_coordination_shift_computed | PASS | 10 interpretable + 2 dissociated(not interpretable); d_ip 0.357-0.897 eV over interpretable |
 | pilot_flags_dissociated_dication_states | PASS | dissociated=[DME,AN] |
-| wp2_production_states_terminated_without_imaginary | PASS | 60 条已生产账本行（主态 + 额外 def2-TZVPD 中性腿）全部 terminated / Opt 收敛 / 无虚频 |
+| wp2_production_states_terminated_without_imaginary | FAIL | WP0-B fail-closed：只认 opt_converged_status=PASS（legacy 'true' 折算为 UNKNOWN，不升级）；UNKNOWN/缺失一律不算通过（60 条已生产账本行） |
 | wp2_production_gibbs_decomposes_from_the_solution_sp | PASS | max |G - (E_SP + G-E(el))| = 1.000e-08 Eh over 60 state(s) |
 | wp2_production_is_a_registered_subset | PASS | states 48/48 over 12/12 molecules; extra legs 12 |
 | wp2_production_fills_only_the_produced_template_rows | PASS | produced=48 planned=0; planned rows carry empty G |
@@ -211,4 +211,3 @@ Li 配位两态（SMD，def2-TZVPD，Li 按给体类型沿外侧 1.9 A 起点后
 - 标准态项把理想气体 1 atm 自由能换到溶液 1 mol/L（RT ln V_m）；同一化学计量的 redox 差值中该项相消。
 - 既有 P1v/P1a/C1 数值是 r2SCAN-3c 气相电子能差，不能直接当作固定背景 SMD 自由能标签。
 - 采样窗口 6 kcal/mol 与上限 3 结构是**资源规则**，不是已经证明收敛的采样尺度。
-- **勘误（2026-11-26 · WP0-C / owner OD-3）**：上表 `Eox_adiabatic` 列里的 **DEC = 7.375665 eV 不是绝热值**。中性腿是 **GFN2-xTB 极小点**上的 DFT 单点（`work/pilot12/C03/xtb_M/xtbopt.xyz`，xTB 6.7.1pre，gnorm 8.85e-4，该目录无任何 DFT Opt 日志），阳离子腿几何另供，两条腿几何层不同 ⇒ 这个差值是**混层差**，既不是 adiabatic，也不是 vertical。**adiabatic 声明已撤回**，且不得改称 vertical。撤回记录：`outputs/physics_completion_v2/wp0c_dec_adiabatic/DEC_M_adiabatic_withdrawal.json`；逐分子定义账本：同目录 `thermodynamic_definition_ledger.csv`。数值与几何保留未改。
