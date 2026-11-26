@@ -196,27 +196,45 @@ def commit_paths(sha: str) -> tuple[list[str], bool]:
 # ---------------------------------------------------------------------------
 
 
+def _emit_json(payload: dict) -> None:
+    """控制台 JSON 用 ASCII 转义，Windows GBK 终端不会乱码（文件仍写 UTF-8）。"""
+
+    print(json.dumps(payload, ensure_ascii=True, indent=2))
+
+
+def _ascii_safe_streams() -> None:
+    """把控制台流设成 errors=replace，避免非 ASCII 数据直接抛 UnicodeEncodeError。"""
+
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(errors="replace")
+            except (ValueError, OSError):  # pragma: no cover - 极端环境下忽略
+                pass
+
+
 def _print_report(label: str, result: dict, *, as_json: bool) -> None:
     if as_json:
-        print(json.dumps(OrderedDict([
+        _emit_json(OrderedDict([
             ("mode", label),
             ("total", result["total"]),
             ("counts", result["counts"]),
             ("clean", result["clean"]),
             ("allowed", [path for path, _ in result["allowed"]]),
             ("foreign", [{"path": path, "group": group} for path, group in result["foreign"]]),
-        ]), ensure_ascii=False, indent=2))
+        ]))
         return
-    print("%s: %d 个路径（%s）" % (
+    print("%s: %d paths (%s)" % (
         label, result["total"],
-        ", ".join("%s=%d" % (group, count) for group, count in result["counts"].items()) or "空",
+        ", ".join("%s=%d" % (group, count) for group, count in result["counts"].items()) or "empty",
     ))
     for path, group in result["allowed"]:
         print("  ALLOWED  [%s] %s" % (group, path))
     for path, group in result["foreign"]:
         print("  FOREIGN  [%s] %s" % (group, path))
-    print("VERDICT: %s" % ("CLEAN（无外来路径）" if result["clean"]
-                           else "FOREIGN=%d（提交带走了不属于本范围的文件）" % len(result["foreign"])))
+    print("VERDICT: %s" % ("CLEAN (no foreign paths)" if result["clean"]
+                           else "FOREIGN=%d (paths outside the declared scope)" % len(result["foreign"])))
 
 
 def self_audit(scopes: dict, *, as_json: bool = False) -> int:
@@ -259,30 +277,31 @@ def self_audit(scopes: dict, *, as_json: bool = False) -> int:
             ("match", ok),
         ]))
     if as_json:
-        print(json.dumps(OrderedDict([("incidents", records), ("failures", failures)]),
-                         ensure_ascii=False, indent=2))
+        _emit_json(OrderedDict([("incidents", records), ("failures", failures)]))
     else:
         for record in records:
-            print("%s %s  total=%d %s foreign=%d  %s" % (
+            print("%s %s  total=%d %s foreign=%d" % (
                 "PASS" if record["match"] else "FAIL", record["commit"], record["total"],
-                record["counts"], record["foreign"], record["record"] or ""))
+                record["counts"], record["foreign"]))
         for failure in failures:
             print("FAILURE %s" % failure)
-        print("VERDICT: %s" % ("PASS（账本可复算）" if not failures else "FAIL"))
+        print("VERDICT: %s" % ("PASS (ledger recomputes)" if not failures else "FAIL"))
     return 0 if not failures else 1
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--staged", action="store_true", help="检查暂存区（提交前用）")
-    parser.add_argument("--commit", metavar="SHA", help="事后审计某次提交")
+    parser.add_argument("--staged", action="store_true",
+                        help="check the index (run this right before committing)")
+    parser.add_argument("--commit", metavar="SHA", help="audit one existing commit")
     parser.add_argument("--allow", action="append", default=[],
-                        metavar="SPEC", help="group=<组名> 或字面 glob，可重复/逗号分隔")
-    parser.add_argument("--scopes", default=str(DEFAULT_SCOPES), help="白名单分组 JSON")
-    parser.add_argument("--list-groups", action="store_true", help="只列出分组")
-    parser.add_argument("--self-audit", action="store_true", help="复算账本里登记的事故")
-    parser.add_argument("--json", action="store_true", help="机器可读输出")
+                        metavar="SPEC", help="group=<name>[,<name>] or literal glob; repeatable")
+    parser.add_argument("--scopes", default=str(DEFAULT_SCOPES), help="scope registry JSON")
+    parser.add_argument("--list-groups", action="store_true", help="print the whitelist groups")
+    parser.add_argument("--self-audit", action="store_true", help="recompute the pinned incidents")
+    parser.add_argument("--json", action="store_true", help="machine-readable output")
     args = parser.parse_args(argv)
+    _ascii_safe_streams()
 
     try:
         scopes = load_scopes(Path(args.scopes))
@@ -302,8 +321,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.staged:
             paths = staged_paths()
             if not paths:
-                print("staged: 0 个路径（索引为空）")
-                print("VERDICT: CLEAN（无外来路径）")
+                print("staged: 0 paths (index is empty)")
+                print("VERDICT: CLEAN (no foreign paths)")
                 return 0
             result = judge(paths, groups, allowed_groups, allowed_patterns)
             _print_report("staged", result, as_json=args.json)
@@ -311,7 +330,8 @@ def main(argv: list[str] | None = None) -> int:
 
         paths, is_merge = commit_paths(args.commit)
         if is_merge:
-            print("commit %s 是合并提交，没有 name-only 差异可审计（merge_commit_no_paths）" % args.commit)
+            print("commit %s is a merge commit: no name-only diff (merge_commit_no_paths)"
+                  % args.commit)
             return 2
         result = judge(paths, groups, allowed_groups, allowed_patterns)
         _print_report("commit %s" % args.commit, result, as_json=args.json)

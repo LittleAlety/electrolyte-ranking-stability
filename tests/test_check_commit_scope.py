@@ -139,13 +139,15 @@ def test_negative_case_lists_the_twelve_foreign_paths(scope, capsys) -> None:
     exit_code = scope.main(["--commit", "f2cd883", "--allow", "group=wp3,shared_docs"])
     out = capsys.readouterr().out
     assert exit_code == 1
-    assert "37 个路径" in out
+    assert "37 paths" in out
     foreign_lines = [line for line in out.splitlines() if line.startswith("  FOREIGN")]
     assert len(foreign_lines) == 12
     assert any("outputs/week39/manifest.json" in line for line in foreign_lines)
     # 自己的骨架文档改动不是外来路径（属于 shared_docs，已放行）
     assert not any("docs/65_repo_layout.md" in line for line in foreign_lines)
     assert "FOREIGN=12" in out
+    # Windows GBK 终端：控制台输出必须保持纯 ASCII（否则队友会以为脚本坏了）
+    assert out.isascii(), "console output must be ASCII-only for GBK terminals"
 
 
 def test_positive_case_is_clean(scope, capsys) -> None:
@@ -156,6 +158,7 @@ def test_positive_case_is_clean(scope, capsys) -> None:
     assert exit_code == 0
     assert "CLEAN" in out
     assert "FOREIGN" not in out
+    assert out.isascii()
 
 
 def test_same_commit_fails_when_scope_is_wrong(scope, capsys) -> None:
@@ -163,6 +166,7 @@ def test_same_commit_fails_when_scope_is_wrong(scope, capsys) -> None:
     out = capsys.readouterr().out
     assert exit_code == 1
     assert "FOREIGN=5" in out
+    assert out.isascii()
 
 
 def test_self_audit_recomputes_the_pinned_incident(scope, capsys) -> None:
@@ -172,6 +176,7 @@ def test_self_audit_recomputes_the_pinned_incident(scope, capsys) -> None:
     assert "PASS f2cd883" in out
     assert "total=37" in out
     assert "foreign=12" in out
+    assert out.isascii()
 
 
 def test_registry_incident_is_internally_consistent() -> None:

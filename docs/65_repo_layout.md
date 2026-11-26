@@ -132,6 +132,11 @@ week36 与 week44 只存在于 part2 镜像。
      改为强制 path-scoped 提交（`git commit -m … -- <paths>`）。**默认不装 pre-commit 钩子**：
      钩子不随仓库分发（需 `core.hooksPath` 配置），默认拦截还可能卡住队友的无关提交；
      等本轮冲刺收尾再议。校验脚本只读、可离线复算（`--staged` / `--commit <sha>` / `--self-audit`）。
+     **控制台输出一律 ASCII**（`VERDICT: CLEAN` / `VERDICT: FOREIGN=<n>`），Windows GBK 终端不会乱码；
+     `--json` 也用 ASCII 转义。其它需要输出中文的脚本请显式设 `PYTHONIOENCODING=utf-8`，
+     否则 `cp936` 控制台会显示成乱码（脚本本身写 UTF-8 文件没问题）。各组成员示例：
+     `--allow group=wp3`（WP3）/ `group=wp2_labels`（WP2）/ `group=t4_wp0c`（WP0-C）/
+     `group=wp0_evidence`（WP0 证据）/ `group=wp4_li`（WP4）/ `group=wp5_ml`（WP5）/ `group=config_shared`（共享配置）。
 - **`registry.json`** 是「旧路径 → 新路径 + 分类」的唯一权威表；生成器、兼容入口、索引都从它派生。
 
 ### 3.1 `scripts/production/` 逐脚本职责
