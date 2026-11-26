@@ -236,3 +236,72 @@ def test_resolved_sha_appears_in_the_report_label(scope, capsys) -> None:
     scope.main(["--commit", "HEAD", "--allow", "group=wp3"])
     out = capsys.readouterr().out
     assert head_sha[:7] in out
+
+
+# ---------------------------------------------------------------------------
+# --allow 的目录写法（WP2 实测陷阱：dir/ 用 fnmatch 不匹配子路径）
+# ---------------------------------------------------------------------------
+
+
+def test_plain_fnmatch_would_miss_a_directory_slash(scope, groups) -> None:
+    """先钉住陷阱本身：'dir/' 当作 fnmatch 模式匹配不到 dir/x.csv。"""
+
+    paths = [
+        "outputs/physics_completion/candidates/README.md",
+        "outputs/physics_completion/candidates/wp2_pool_manifest.json",
+    ]
+    trap = scope.judge(paths, groups, set(), ["outputs/physics_completion/candidates/"])
+    assert trap["clean"] is False
+    assert len(trap["foreign"]) == 2
+
+
+def test_trailing_slash_is_normalised_to_a_glob(scope) -> None:
+    notes: list[tuple[str, str]] = []
+    normalized = scope.normalize_allow_pattern(
+        "outputs/physics_completion/candidates/", notes=notes)
+    assert normalized == "outputs/physics_completion/candidates/*"
+    assert any(level == "note" and "normalised" in message for level, message in notes)
+
+
+def test_existing_directory_without_slash_is_normalised(scope) -> None:
+    notes: list[tuple[str, str]] = []
+    normalized = scope.normalize_allow_pattern("outputs/physics_completion/candidates", notes=notes)
+    assert normalized == "outputs/physics_completion/candidates/*"
+    assert any("existing directory" in message for level, message in notes)
+
+
+def test_missing_literal_path_warns_instead_of_silently_foreign(scope) -> None:
+    notes: list[tuple[str, str]] = []
+    normalized = scope.normalize_allow_pattern("no/such/dir", notes=notes)
+    assert normalized == "no/such/dir"  # 不改写用户输入
+    assert any(level == "WARNING" and "write" in message for level, message in notes)
+
+
+def test_glob_and_file_patterns_are_left_untouched(scope) -> None:
+    assert scope.normalize_allow_pattern("scripts/production/wp3/*") == "scripts/production/wp3/*"
+    assert scope.normalize_allow_pattern("scripts/build_wp2_pool.py") == "scripts/build_wp2_pool.py"
+
+
+def test_wp2_commit_passes_with_the_trailing_slash_form(scope, capsys) -> None:
+    """真实回归：fec4d8d（WP2 提交）用 'dir/' 写法也必须 CLEAN。"""
+
+    exit_code = scope.main([
+        "--commit", "fec4d8d",
+        "--allow", "outputs/physics_completion/candidates/",
+        "--allow", "scripts/build_wp2_pool.py,scripts/run_wp2_pool_p0.py,"
+                   "tests/test_build_wp2_pool.py,tests/test_run_wp2_pool_p0.py",
+    ])
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert "CLEAN" in captured.out
+    assert captured.out.isascii()
+    assert "normalised to" in captured.err  # 归一化在 stderr 里可见
+    assert captured.err.isascii()
+
+
+def test_list_groups_documents_the_directory_rule(scope, capsys) -> None:
+    assert scope.main(["--list-groups"]) == 0
+    out = capsys.readouterr().out
+    assert "directory rule" in out
+    assert "dir/*" in out
+    assert out.isascii()

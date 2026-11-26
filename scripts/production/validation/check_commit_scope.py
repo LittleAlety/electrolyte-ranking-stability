@@ -40,8 +40,22 @@ Lead 裁决：不做 rebase，改为 path-scoped 提交；先把「可检查」�
     # 账本复算：把登记的事故计数/外来清单重新算一遍
     python scripts/production/validation/check_commit_scope.py --self-audit
 
-    # 看分组
+    # 看分组（也会打印 --allow 语法与目录规则）
     python scripts/production/validation/check_commit_scope.py --list-groups
+
+目录写法（WP2 实测陷阱）
+------------------------
+``--allow some/dir/`` 在 fnmatch 语义下只匹配字符串本身，**不匹配** ``some/dir/x.csv``，
+会让自家路径全被报 FOREIGN。本脚本因此把目录写法归一成 glob：
+
+* ``dir/``               -> ``dir/*``（note 提示已归一）；
+* 已存在的 ``dir``        -> ``dir/*``（note 提示已归一）；
+* 带通配符（``dir/*.py``）-> 原样使用；
+* 不存在且无通配符的路径  -> 保留字面值 + **WARNING** 提示「若想指目录请写 ``dir/*``」，
+  不静默猜测。
+
+核验自己的提交请用**显式 sha**（``--commit <sha>``）：共享工作树里 ``HEAD`` 会被队友的
+提交顶掉（2026-11-26 实测）。用 ``HEAD`` 时脚本会在 stderr 打一行提醒并解析出当前 sha。
 """
 
 from __future__ import annotations
@@ -100,7 +114,52 @@ def classify_paths(paths: list[str], groups) -> OrderedDict:
     )
 
 
-def resolve_allowed(specs: list[str], groups) -> tuple[set[str], list[str]]:
+_WILDCARD_CHARS = ("*", "?", "[")
+
+
+def normalize_allow_pattern(
+    pattern: str,
+    *,
+    repo: Path = REPO,
+    notes: list[tuple[str, str]] | None = None,
+) -> str:
+    """把「目录写法」归一成 fnmatch 能匹配子路径的 glob。
+
+    这条规则的存在理由（WP2 实测踩到）：``--allow some/dir/`` 用 fnmatch 只匹配字符串
+    ``some/dir/`` 本身，**不会**匹配 ``some/dir/x.csv``，于是自家路径全被报 FOREIGN。
+    一次误报就足以让人以为提交越界，所以：
+
+    * 带通配符 -> 原样返回；
+    * 以 ``/`` 结尾 -> 补 ``*``（``dir/`` -> ``dir/*``），并记一条 note；
+    * 无通配符且**在仓库里是已存在的目录** -> 补 ``/*``，并记一条 note；
+    * 无通配符、不是目录、也不存在 -> 保留字面值并记一条 WARNING（提示写 ``dir/*``），
+      不静默"帮你猜"，也不改写用户的输入。
+    """
+
+    text = pattern.replace("\\", "/").strip()
+    if any(marker in text for marker in _WILDCARD_CHARS):
+        return text
+    if text.endswith("/"):
+        normalized = text + "*"
+        if notes is not None:
+            notes.append(("note", "directory prefix %r normalised to %r" % (text, normalized)))
+        return normalized
+    candidate = repo / text
+    if candidate.is_dir():
+        normalized = text + "/*"
+        if notes is not None:
+            notes.append(("note", "existing directory %r normalised to %r" % (text, normalized)))
+        return normalized
+    if not candidate.exists() and notes is not None:
+        notes.append(("WARNING",
+                      "allow pattern %r has no wildcard, is not an existing path in the repo, "
+                      "and matches paths literally only; if it is meant as a directory prefix "
+                      "write %r" % (text, text + "/*")))
+    return text
+
+
+def resolve_allowed(specs: list[str], groups,
+                    notes: list[tuple[str, str]] | None = None) -> tuple[set[str], list[str]]:
     """把 ``--allow`` 说明解析成 (允许的组集合, 允许的字面前缀)。
 
     支持三种写法（都在一个 spec 内用逗号续写）：
@@ -110,6 +169,9 @@ def resolve_allowed(specs: list[str], groups) -> tuple[set[str], list[str]]:
     * ``wp3=outputs/.../wp3_*,scripts/production/wp3/*`` —— 就地定义命名组（t16 里的示例写法），
       名字只用于人读，语义等同字面前缀；
     * ``outputs/.../wp3_*`` —— 纯字面前缀/glob。
+
+    目录写法一律经 :func:`normalize_allow_pattern`：``dir/`` 与已存在的 ``dir`` 都会被
+    归一成 ``dir/*``（WP2 曾写 ``dir/`` 导致自家路径全报 FOREIGN）。
     """
 
     allowed_groups: set[str] = set()
@@ -129,9 +191,11 @@ def resolve_allowed(specs: list[str], groups) -> tuple[set[str], list[str]]:
         elif "=" in first:
             # NAME=prefix[,prefix...]：就地命名组，后面各项都是前缀
             _, first_prefix = first.split("=", 1)
-            allowed_patterns.extend([first_prefix.strip()] + items[1:])
+            for pattern in [first_prefix.strip()] + items[1:]:
+                allowed_patterns.append(normalize_allow_pattern(pattern, notes=notes))
         else:
-            allowed_patterns.extend(items)
+            for pattern in items:
+                allowed_patterns.append(normalize_allow_pattern(pattern, notes=notes))
     return allowed_groups, allowed_patterns
 
 
@@ -331,6 +395,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.list_groups:
             for group, patterns in groups.items():
                 print("%s: %s" % (group, ", ".join(patterns)))
+            print("allow spec: group=NAME[,NAME] | NAME=prefix1,prefix2 | PATH_GLOB")
+            print("directory rule: write 'dir/*'; 'dir/' and an existing 'dir' are normalised "
+                  "to 'dir/*' (fnmatch alone would not match sub-paths)")
             return 0
         if args.self_audit:
             return self_audit(scopes, as_json=args.json)
@@ -339,7 +406,10 @@ def main(argv: list[str] | None = None) -> int:
         if not args.allow:
             raise ScopeError("at least one --allow SPEC is required (use --list-groups to see groups)")
 
-        allowed_groups, allowed_patterns = resolve_allowed(args.allow, groups)
+        allow_notes: list[tuple[str, str]] = []
+        allowed_groups, allowed_patterns = resolve_allowed(args.allow, groups, notes=allow_notes)
+        for level, message in allow_notes:
+            print("%s: %s" % (level, message), file=sys.stderr)
         if args.staged:
             paths = staged_paths()
             if not paths:

@@ -141,6 +141,11 @@ week36 与 week44 只存在于 part2 镜像。
      共享工作树里 HEAD 会被队友的提交顶掉（2026-11-26 实测：`26c0d1c` 落地后 HEAD 很快变成
      WP2 的 `fec4d8d`，用 HEAD 核验会核到别人头上）。脚本对 `--commit HEAD` 会在 stderr 打一行
      提醒并解析出当前 sha，报告标签也用解析后的 sha；这条提醒是工具级保险，不能替代写 sha 的习惯。
+     **目录写法**：`--allow` 的目录参数要写成 `dir/*`；`dir/` 与「仓库里已存在的 `dir`」会被脚本
+     自动归一成 `dir/*` 并在 stderr 打 note，不存在又无通配符的路径保留字面值并打 WARNING
+     （提示写 `dir/*`）。原因：WP2 写 `--allow outputs/physics_completion/candidates/` 时，
+     fnmatch 只匹配该字符串本身、不匹配子路径，自家 7 条全被报 FOREIGN——一次误报就足以让人
+     以为提交越界。`--list-groups` 会打印这条规则与三种 `--allow` 语法。
 - **`registry.json`** 是「旧路径 → 新路径 + 分类」的唯一权威表；生成器、兼容入口、索引都从它派生。
 
 ### 3.1 `scripts/production/` 逐脚本职责
