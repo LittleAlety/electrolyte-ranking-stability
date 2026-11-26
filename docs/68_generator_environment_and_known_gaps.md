@@ -65,24 +65,38 @@ cd 电解液溶剂HB-Code
 > 本生成器需 scipy：用 review venv（3.10.11 / numpy 2.2.6 / scipy 1.15.3）或 `[science]` extra
 > 的独立环境运行；**不要 `pip install -e .[science]` 到项目 `.venv`**，也不要往 `.venv` 临时装 scipy。
 
-### 2.1 重生成产物时的一个坑（本机实测）
+### 2.1 重生成产物时的一个坑（本机实测）——三条可执行命令
 
 review venv 能**算**，但在本机受限进程下**不能写** `电解液溶剂HB-Code/` 子树
-（低完整性级别 + 该目录无 Low 标签）。所以"重生成"不能直接跑
+（该目录没有 Low 完整性标签）。所以"重生成"不能直接跑
 `build_physics_completion_batch.py`（写盘那一步会 `PermissionError`）。
-实测可用的流程是**算—转—拷**：
+用仓库里已提交的辅助脚本 `scripts/production/validation/regen_batch_to_staging.py`
+把流程固定成三步（**算—转—核**）：
 
 ```bash
-# 1) 用 review venv 计算，把产物写到可写区（工作区根 _staging> 这一层是可写的）
-./.venv-review-20261103/Scripts/python.exe -B _staging/regen_batch.py   # 内部调 gen.build_all()
-# 2) 把需要的文件拷回仓库（shell 写入不受该限制）
-cp _staging/gen_out/outputs/week39/wp2_acceptance.csv 电解液溶剂HB-Code/outputs/week39/
-# 3) 用 review venv 复核（只读）
+cd 电解液溶剂HB-Code
+
+# 1) 算：review venv 调生成器的 build_all()，把**指定的**产物写到仓外可写区
+../.venv-review-20261103/Scripts/python.exe -B scripts/production/validation/regen_batch_to_staging.py \
+    --out ../_staging/gen_out \
+    outputs/week39/wp2_acceptance.csv docs/60_week39_wp2_free_energy_labels.md
+
+# 2) 转：只把真正变了的文件拷回仓库（shell 写入不受该限制）
+cp ../_staging/gen_out/outputs/week39/wp2_acceptance.csv outputs/week39/
+cp ../_staging/gen_out/docs/60_week39_wp2_free_energy_labels.md docs/
+
+# 3) 核：review venv 只读复核，必须逐字节一致
 ../.venv-review-20261103/Scripts/python.exe -B scripts/build_physics_completion_batch.py --check
+# 期望：CHECK OK -- 89 batch files are byte-identical
 ```
 
-2026-11-26 用这条流程重生成 5 个产物（acceptance + docs/60 + manifest + summary + labels），
-`--check` 仍报 **89 files byte-identical**；全程**没有**向 `.venv` 装任何包。
+说明：
+- 辅助脚本**不传路径**时会导出全部 89 个产物（`--out ../_staging/gen_out_all`），
+  那是用来整体 diff 的，**不要整批拷回**；只拷第 2 步里确认变了的。
+- 在项目 `.venv`（无 scipy）里跑这个辅助脚本会得到明确指引（"用 review venv，不要往 `.venv` 装 scipy"），
+  而不是裸 traceback——scipy 是懒加载的，缺它的时刻在 `build_all()` 内部，脚本已把两步一起护住。
+- 2026-11-26 用这条流程重生成 5 个产物（acceptance + docs/60 + manifest + summary + labels），
+  `--check` 仍报 **89 files byte-identical**；全程**没有**向 `.venv` 装任何包。
 
 ---
 
@@ -134,7 +148,9 @@ cp _staging/gen_out/outputs/week39/wp2_acceptance.csv 电解液溶剂HB-Code/out
 # 生成器 sha 前 = 7bc231a712cb3a9c…，再跑一次后 = 7bc231a712cb3a9c…（幂等成立）
 ```
 
-**不因此改测试断言**（Lead 2026-11-26 明确）。等 `subprocess` 写入恢复后再跑该测试。
+**不因此改测试断言**（Lead 2026-11-26 明确）。
+**原则：不为环境限制放宽断言。** 一旦为"本机跑不了"而放宽某条测试，它以后就再也
+发现不了真问题——环境问题应该记在环境限制里，而不是换算成测试口径的让步。
 
 ---
 
@@ -157,3 +173,34 @@ cp _staging/gen_out/outputs/week39/wp2_acceptance.csv 电解液溶剂HB-Code/out
    `dependency_root_outside_repo=true`）。本轮只把口径写清，不做引导脚本。
 2. **不**把 `.deps-wp2` 挪进仓库、也**不**让它成为 `.venv` 的一部分（它是 wp2 的依赖根）。
 3. **不**为了"消除 `test_emit_wp2_is_idempotent` 的红"而改动该测试（见 §5）。
+
+---
+
+## 8. 外部权威文档（不在 git 内，用哈希钉住）
+
+本项目的既成约定是：**权威文档在 workspace，代码与产物在嵌套 git 仓库**。
+`核心文件/` 不在任何 git 仓库里（工作区根不是仓库；t1 的 v2.1 方案文档同样如此）。
+因此对这些文档**不做镜像**——镜像会制造一份必然漂移的副本——而是**哈希钉住的指针**：
+
+> **不入库是设计选择**；`sha256` 用于**漂移检测**：下次引用前重算一次，与下表不同就说明文档改过。
+
+| 文档（workspace 相对路径） | 字节 | 该时刻 `sha256`（2026-11-26） |
+|---|---:|---|
+| `核心文件/WP5-独立不确定性与主动学习-报告-v1.md` | 25,562 | `0c283e9087f744d313fd6d8e5afd56305f86c2d685a82302af312d90161ad355` |
+| `核心文件/ranking-electrolyte-materials-v2.1.md` | 10,337 | `84c4a554432ca39ae660b546208dd30d6f0525ec264fa0c0bc3d7ca4dccfa56c` |
+| `核心文件/电解液排序稳定性-综合核心方案-v3.0.md` | 60,798 | `61b6938e33d3aad32a098b48ef2125ba70e6699f8cdae89ae4be5f53984598e6` |
+| `核心文件/ranking-electrolyte-materials-v2.md`（v2 框架，v2.1 的前身） | 54,147 | `e55c1b07a127ef7d0bb2f25302ac39f0640f24f45c0547bb482a63b1f4f17c0e` |
+
+**漂移检查（引用前跑一次）**：
+
+```bash
+cd ../核心文件
+sha256sum "WP5-独立不确定性与主动学习-报告-v1.md" ranking-electrolyte-materials-v2.1.md \
+          "电解液排序稳定性-综合核心方案-v3.0.md" ranking-electrolyte-materials-v2.md
+# 与上表逐行比对；不同 ⇒ 文档改过，引用时要注明"引用时刻的哈希"而不是假装没变
+```
+
+维护规则：
+1. 这些文档**更新后**，本表要同步更新（属于 docs 变更，不是生成物，没有 `--check`）。
+2. 引用这些文档的**代码/产物**不得只写文件名而不写哈希——至少在本页留一次哈希锚点。
+3. 若将来决定把它们纳入版本控制，那是**流程变更**（另立任务），不是本页可以顺手做的事。
