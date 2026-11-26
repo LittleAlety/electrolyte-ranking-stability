@@ -179,6 +179,7 @@ superseded 末几何 == 标签几何 60/60 腿；其起始 == 腿起点 60/60；
 - **TightOpt ≠ 冻结的 VeryTightOpt**：本次只把等级**读回并确认**（58 TightOpt + 2 VeryTightOpt，与 V3 一致），`OPT_TIER_MISMATCH` 依然成立；冻结的 VeryTightOpt 从未在 58 个生产位置执行。
 - **C01 的起点链仍是 r2SCAN-3c**：`BASIS_MISMATCH` 属**起点阶段**（week4 产 G2）；标签几何阶段是 wB97X-D4。这两个阶段不能混为一句「几何是 r2SCAN-3c」或「几何是 wB97X-D4」。
 - 本脚本**不改**任何 acceptance/label 表、不改 t13 的 CSV、不写 `work/`。
+- **max|d| 的两个口径都存了**：`max_abs_delta`（逐原子欧氏距离）与 `max_abs_component`（逐笛卡尔分量，恒 ≤ 前者）。Lead 2026-11-26 复核 AN|LiM_2plus 报的 4.8e-7 / 0.2266 是**逐分量**口径，与本文档的逐原子 7.07e-7 / 0.2472 同源、同一对文件与同一个末块——不是两套数据，只是两种 max 定义。
 - `superseded_numfreq/*.log` 的收敛表是**生产者日志**的证据；腿的规范 AnFreq 日志仍无 Opt 段（t3 的结论不变：腿日志本身不能自证 Opt 收敛，只能由生产者日志转述）。
 
 ## 6. 复现与自检

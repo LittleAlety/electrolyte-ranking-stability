@@ -81,7 +81,7 @@
 
 ## 7. 续篇：week4 日志 vs V3 的 `geometry_opt_input`（并入 t13 的 producer_opt_evidence）
 
-完整对账在 **`config\geometry_source_attribution_v1.json`**（sha256 `c29eb4d05e51efee…`，schema `geometry_source_attribution/v1`）；下面是摘要，数字由该文件给出、不在此重算。
+完整对账在 **`config\geometry_source_attribution_v1.json`**（sha256 `9407263cee411ee2…`，schema `geometry_source_attribution/v1`）；下面是摘要，数字由该文件给出、不在此重算。
 
 | 量 | 实测 |
 |---|---|

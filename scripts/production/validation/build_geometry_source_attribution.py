@@ -163,10 +163,26 @@ def rmsd_kabsch(a, b):
 
 
 def compare(a, b) -> dict:
+    """两组同序原子坐标的差异：RMSD（direct/叠合）**以及** 两种 max|d|。
+
+    为什么要存两个 max：判"逐坐标一致"时有人按**逐原子欧氏距离**取 max，有人按
+    **单个笛卡尔分量**取 max（后者恒 ≤ 前者）。两个都写进产物，复核时不必再各算一套，
+    也能解释"同一对文件、数值不同"的差异（2026-11-26 Lead 复核 AN|LiM_2plus 用的就是
+    逐分量口径：4.8e-7 / 0.2266，而逐原子口径是 7.07e-7 / 0.2472）。
+    """
     direct = rmsd_direct(a, b)
     kabsch = rmsd_kabsch(a, b)
     best = None if direct is None and kabsch is None else min(
         x for x in (direct, kabsch) if x is not None)
+    same_set = (a is not None and b is not None and len(a) == len(b)
+                and [x[0] for x in a] == [x[0] for x in b])
+    max_atom = max_comp = None
+    if same_set:
+        deltas = [math.sqrt(sum((a[i][k] - b[i][k]) ** 2 for k in (1, 2, 3)))
+                  for i in range(len(a))]
+        max_atom = max(deltas) if deltas else None
+        max_comp = max(abs(a[i][k] - b[i][k])
+                       for i in range(len(a)) for k in (1, 2, 3)) if a else None
     if a is not None and b is not None and len(a) != len(b):
         verdict = "ATOM_COUNT_MISMATCH"
     elif direct is None:
@@ -180,7 +196,10 @@ def compare(a, b) -> dict:
     return {"atoms_a": None if a is None else len(a),
             "atoms_b": None if b is None else len(b),
             "rmsd_direct": direct, "rmsd_kabsch": kabsch,
-            "rmsd_best": best, "verdict": verdict}
+            "rmsd_best": best,
+            "max_abs_delta": max_atom,          # 逐原子欧氏 |d|
+            "max_abs_component": max_comp,      # 逐笛卡尔分量 |d|
+            "verdict": verdict}
 
 
 def first_keyword(path: Path) -> str:
@@ -616,6 +635,10 @@ def render_md(payload) -> str:
         "- **C01 的起点链仍是 r2SCAN-3c**：`BASIS_MISMATCH` 属**起点阶段**（week4 产 G2）；"
         "标签几何阶段是 wB97X-D4。这两个阶段不能混为一句「几何是 r2SCAN-3c」或「几何是 wB97X-D4」。",
         "- 本脚本**不改**任何 acceptance/label 表、不改 t13 的 CSV、不写 `work/`。",
+        "- **max|d| 的两个口径都存了**：`max_abs_delta`（逐原子欧氏距离）与 "
+        "`max_abs_component`（逐笛卡尔分量，恒 ≤ 前者）。Lead 2026-11-26 复核 AN|LiM_2plus "
+        "报的 4.8e-7 / 0.2266 是**逐分量**口径，与本文档的逐原子 7.07e-7 / 0.2472 同源、同一对"
+        "文件与同一个末块——不是两套数据，只是两种 max 定义。",
         "- `superseded_numfreq/*.log` 的收敛表是**生产者日志**的证据；腿的规范 AnFreq 日志仍无 Opt 段"
         "（t3 的结论不变：腿日志本身不能自证 Opt 收敛，只能由生产者日志转述）。",
         "",
