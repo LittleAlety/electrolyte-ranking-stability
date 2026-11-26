@@ -203,3 +203,23 @@ cd 电解液溶剂HB-Code
   `wp3f_summary.json` `bdd697242686fd77`、
   本报告 `5cfd61b23b892e28`。
   `wp3f_summary.json` 含 `generated_utc`，**pin 时不要用整文件哈希**，改用 `--check` + 关键字段值比对。
+
+### 8.7 缺陷与修法：`--check` 曾依赖解释器（跨解释器 1 ULP，已修）
+
+**报告者**：wp3-redox（owner 裁决：报告、不改）。**复现**：`.venv`（3.12）`CHECK OK` exit 0；
+系统 Python（3.10）`CHECK FAIL: opt_evidence_calibration.csv: MISMATCH at line 7` exit 1。
+
+**根因**：`calibrate()` 的 per-atom 复算把**裸 float** 直接交给 CSV 写入器，序列化走 `str(float)`；
+两解释器在该值上差 1 ULP（`0.0007557690615407826` vs `…27`）。产物**没有漂**（3.12 重建与磁盘逐字节相同），
+只是字符化不稳定——但任何人用 3.10 跑 `--check` 都会看到红，容易误判成产物被改。
+
+**修法**：新增 `_fmt_raw()`，把标定表所有复算浮点以 `%.9e` 字符化后再写 CSV。该量级 1 ULP ≈ 1e-19 相对，
+9 位有效数字远粗于 ULP ⇒ 任何 IEEE-754 兼容解释器得到同一字符串；**比较仍用原始 float**，
+所以标定判定（仍 FAILED，那正是结论）不变。
+
+**验证**：修后 3.12 与 3.10 **都** `CHECK OK`；只有 `opt_evidence_calibration.csv` 变（12 行格式化），
+`producer_opt_evidence.csv` / `strict_geometry_backfill_v1.csv` / `opt_evidence_recoverability.csv`
+`git diff --quiet` 返回 0（逐字节未变）。
+
+**规则化**：通用规则已写进 `docs/65_repo_layout.md §3.2`（第 4 条「不得写裸 float repr」+
+第 5 条「解释器约束只是兜底」）。
