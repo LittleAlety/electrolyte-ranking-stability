@@ -41,8 +41,28 @@ $env:PYTHONPATH = 'E:\Claude Code\电解液溶剂-HB\.deps-wp2'   # 项目自带
 
 ```bash
 & <python> scripts/build_wp2_pool.py --check     # 四个产物逐字节比对重建结果
-& <python> -m pytest tests/test_build_wp2_pool.py -q
+& <python> scripts/run_wp2_pool_p0.py --check    # 用账本 + 逐分子记录重建 P0 表并比对，不跑 xTB
+& <python> -m pytest tests/test_build_wp2_pool.py tests/test_run_wp2_pool_p0.py -q
 ```
+
+`build_wp2_pool.py --check` 会**排除** manifest 里的 `runtime_environment` 块再比对——
+该块记录「在哪台机器、用哪个解释器构建」，不是「构建了什么」；其余内容（含每个产物的
+sha256）都逐字节比较，输出行会显式标注这一排除。
+
+### P0 层的运行语义
+
+| 选项 | 作用 |
+|---|---|
+| （无） | 全量运行，写正式产物 `wp2_p0_pool.csv` / `wp2_p0_summary.json` |
+| `--limit` / `--only` | **局部运行只写 `*.partial.csv`**，正式产物不可能被局部结果覆盖 |
+| `--out PATH` | 显式指定输出（覆盖上面的默认） |
+| `--check` | 从账本 + 逐分子记录重建并逐字节比对，**不执行 xTB** |
+| `--spot-check N` | 抽取 N 个分子（每 k 个取一个、跨家族）全新重算，报 max\|ΔP0\| 作为确定性证据 |
+
+复用账本 58 行时会同时校验 **SMILES 与 xTB 版本**：版本不一致则在隔离 scratch 里重算
+至多 5 个重叠分子并报 max\|ΔP0\|；超过 0.05 eV 拒绝合并，改写成
+`*.cross_version.csv` 并返回非零（需人工审阅后加 `--allow-cross-version`）。
+本批账本与当前引擎均为 `6.7.1pre`，`n_rows_with_different_version = 0`。
 
 ## 可复算证据
 

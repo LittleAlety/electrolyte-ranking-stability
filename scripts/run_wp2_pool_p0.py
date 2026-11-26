@@ -112,6 +112,9 @@ def parse_args(argv=None):
     parser.add_argument("--allow-cross-version", action="store_true",
                         help="permit mixing rows from a different xTB build (only after "
                              "the reported |dP0| has been reviewed)")
+    parser.add_argument("--spot-check", type=int, default=0, metavar="N",
+                        help="recompute N sampled molecules from scratch and report the "
+                             "largest |dP0| against the table (determinism evidence)")
     return parser.parse_args(argv)
 
 
@@ -332,6 +335,67 @@ def check_ledger_engine_versions(reused, version, *, executable_path, scratch,
 
 
 # ---------------------------------------------------------------------------
+# determinism evidence
+# ---------------------------------------------------------------------------
+def determinism_spot_check(metas, out_rows, *, executable_path, scratch, seed,
+                           timeout, count):
+    """Recompute a sample from scratch and report the largest |ΔP0|.
+
+    This is the persisted form of "the table is reproducible": the sample is
+    drawn deterministically (every k-th pool molecule, so families are mixed),
+    each molecule is recomputed in an isolated scratch tree, and the deviation
+    from the delivered value is reported rather than asserted.
+    """
+    if count <= 0:
+        return None
+    by_id = {row["mol_id"]: row for row in out_rows}
+    ordered = [meta for meta in metas if meta["mol_id"] in by_id]
+    if not ordered:
+        return None
+    step = max(1, len(ordered) // count)
+    sample = ordered[::step][:count]
+    spot_scratch = Path(scratch) / "_spot_check"
+
+    detail = []
+    for meta in sample:
+        official = by_id[meta["mol_id"]]
+        try:
+            row = rb.run_one(meta, executable_path=executable_path,
+                             scratch=spot_scratch, timeout=timeout,
+                             seed=seed, force=True)
+        except Exception as exc:  # noqa: BLE001 - report, do not crash
+            detail.append({"mol_id": meta["mol_id"], "error": repr(exc)})
+            continue
+        deltas = {}
+        for field in ("p0_ox_ev", "p0_red_ev"):
+            try:
+                deltas[field] = abs(float(row[field]) - float(official[field]))
+            except (TypeError, ValueError):
+                deltas[field] = None
+        detail.append({
+            "mol_id": meta["mol_id"],
+            "name": meta["name"],
+            "family": official["family"],
+            "delta_p0_ox_ev": deltas["p0_ox_ev"],
+            "delta_p0_red_ev": deltas["p0_red_ev"],
+        })
+
+    finite = [value for entry in detail
+              for value in (entry.get("delta_p0_ox_ev"), entry.get("delta_p0_red_ev"))
+              if value is not None]
+    max_delta = max(finite) if finite else None
+    return {
+        "n_requested": count,
+        "n_recomputed": len(detail),
+        "sample_strategy": "every %d-th pool molecule (family-mixed)" % step,
+        "max_abs_delta_p0_ev": None if max_delta is None else round(max_delta, 9),
+        "tolerance_ev": CROSS_VERSION_TOLERANCE,
+        "reproducible": max_delta is not None and max_delta <= CROSS_VERSION_TOLERANCE,
+        "detail": detail,
+    }
+
+
+# ---------------------------------------------------------------------------
 # --check
 # ---------------------------------------------------------------------------
 def cmd_check(selected, all_rows, version, out_csv, arguments):
@@ -498,12 +562,29 @@ def main(argv=None) -> int:
                  "their SMILES and recorded xTB build both match; only new pool "
                  "molecules are computed."),
     })
+    if arguments.spot_check > 0:
+        spot = determinism_spot_check(
+            rows, out_rows,
+            executable_path=executable_path,
+            scratch=arguments.scratch,
+            seed=arguments.seed,
+            timeout=arguments.timeout,
+            count=arguments.spot_check,
+        )
+        summary["determinism_spot_check"] = spot
+        if spot:
+            print("[wp2] spot-check: recomputed %d molecules from scratch, "
+                  "max |dP0| = %s eV"
+                  % (spot["n_recomputed"], spot["max_abs_delta_p0_ev"]))
+
     rb.write_json(out_summary, summary)
 
+    spot_block = summary.get("determinism_spot_check") or {}
+    reproducible = spot_block.get("reproducible", True)
     print("[wp2] rows=%d ok=%d failed=%d missing=%d reused=%d computed=%d -> %s"
           % (summary["n_rows_written"], summary["n_ok"], summary["n_failed"],
              summary["n_missing_p0_fields"], len(reused), len(computed), out_csv))
-    return 1 if mixing_blocked else 0
+    return 0 if (not mixing_blocked and reproducible) else 1
 
 
 if __name__ == "__main__":

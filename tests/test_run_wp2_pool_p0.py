@@ -136,3 +136,20 @@ def test_geometry_source_prefix_is_dropped(wp0):
             == "rdkit-embed-mmff-seed-12648430")
     assert wp0._normalise_geometry_source("") == ""
     assert wp0._normalise_geometry_source(None) is None
+
+
+# ---------------------------------------------------------------------------
+# determinism spot check: guards must not reach xTB when there is nothing to do
+# ---------------------------------------------------------------------------
+def test_spot_check_disabled_returns_none(wp0):
+    result = wp0.determinism_spot_check(
+        [{"mol_id": "C01", "name": "DMC"}], [{"mol_id": "C01"}],
+        executable_path="xtb", scratch=".", seed=1, timeout=1.0, count=0)
+    assert result is None
+
+
+def test_spot_check_with_no_overlap_returns_none(wp0):
+    result = wp0.determinism_spot_check(
+        [{"mol_id": "C01", "name": "DMC"}], [],
+        executable_path="xtb", scratch=".", seed=1, timeout=1.0, count=5)
+    assert result is None
