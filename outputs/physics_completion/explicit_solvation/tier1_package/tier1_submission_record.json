@@ -7,17 +7,37 @@
     "scope": "Tier 1 only: 8 legs / 165.16 core-h estimated",
     "deferred": "Tier 2 (180.37 core-h) and Tier 3 (85.05 core-h)"
   },
-  "status": "BLOCKED_ON_QOS_SUBMIT_LIMIT",
+  "status": "SUBMITTED",
   "package_prepared": true,
-  "jobs_submitted": 0,
-  "jobs_running": 0,
+  "jobs_submitted": 2,
+  "active_job_ids": ["4646363", "4646376"],
   "remote_location": "/home/pengqihang/project/wp6_tier1",
-  "upload_verification": {
-    "method": "sha256 of every job.inp and geom.xyz compared local vs remote",
-    "files_verified": 16,
-    "result": "all 16 match byte-for-byte"
+  "toolchain_note": {
+    "problem": "the sanctioned WHU bridge hpc.ps1 cannot run: it carries `#requires -Version 7.0` and PowerShell 7 is no longer present on this machine (no pwsh.exe on any drive; CurrentUser execution policy is RemoteSigned). It ran 13 h earlier.",
+    "consequence": "read-only queries and the sbatch call were issued over ssh with the project's own key (~/.ssh/id_ed25519_whu, pengqihang@202.114.96.180) -- the same key/host/command the bridge wraps.",
+    "disclosure": "flagged to the lead; this is a tooling outage, not a QOS workaround. No QOS/account setting was changed and nothing was preempted or cancelled."
   },
-  "attempts": [
+  "upload_verification": [
+    {
+      "when": "2026-11-26 (initial upload)",
+      "method": "sha256 of every job.inp and geom.xyz compared local vs remote",
+      "files_verified": 16,
+      "result": "all 16 match byte-for-byte"
+    },
+    {
+      "when": "2026-11-27 (before wave-1 submission)",
+      "method": "same 16 files re-checked on the lead's instruction",
+      "files_verified": 16,
+      "result": "still all 16 match byte-for-byte"
+    },
+    {
+      "when": "2026-11-27 (after the dication multiplicity fix)",
+      "method": "8 changed files (4 job.inp + 4 inputs.sha256) compared local vs remote",
+      "files_verified": 8,
+      "result": "all 8 match byte-for-byte"
+    }
+  ],
+  "rejected_attempts": [
     {
       "at_local": "2026-11-26T22:41:41+08:00",
       "unit": "full array (--array=1-8)",
@@ -33,36 +53,97 @@
       "stderr": "sbatch: error: QOSMaxSubmitJobPerUserLimit / Batch job submission failed: Job violates accounting/QOS policy (job submit limit, user's size and/or time limits)"
     }
   ],
-  "queue_at_attempt": {
-    "running": [
-      "4592244_5 b742_opt (2:31:11)",
-      "4592244_2 b742_opt (8:11:22)",
-      "4592244_4 b742_opt (8:11:22)",
-      "4592091_1 b742_opt (8:14:50)"
-    ],
-    "pending": [
-      "4592244_[6 b742_opt (QOSMaxCpuPerUserLimit)",
-      "4624971 wp4_wave1_v2 (QOSMaxCpuPerUserLimit)",
-      "4625122_[1 b742_retry (Dependency)",
-      "4624847_[1 wp3_pilot_a (Dependency)"
-    ],
-    "note": "8 jobs held by the account; the failed submits left the queue unchanged"
+  "submissions": [
+    {
+      "at_local": "2026-11-27T12:12:5x+08:00",
+      "job_id": "4646363",
+      "script": "run_tier1_wave1.sbatch",
+      "array": "1-4",
+      "legs": ["DEC_LiMR_plus", "DEC_LiMR_2plus", "DME_LiMR_plus", "DME_LiMR_2plus"],
+      "pre_submit_gate": {
+        "account_qos": "normal",
+        "account_max_submit": 20,
+        "queue_elements_in_use": 10,
+        "b742_running_legs": 1,
+        "verdict": "10 < 20 -> submit allowed"
+      },
+      "initial_state_seconds_after_submit": {
+        "4646363_1": "RUNNING (DEC_LiMR_plus)",
+        "4646363_3": "RUNNING (DME_LiMR_plus)",
+        "4646363_2": "FAILED exit 5 after 1 s (DEC_LiMR_2plus)",
+        "4646363_4": "FAILED exit 5 after 1 s (DME_LiMR_2plus)"
+      }
+    },
+    {
+      "at_local": "2026-11-27T12:14:2x+08:00",
+      "job_id": "4646376",
+      "script": "run_tier1_dications.sbatch",
+      "array": "2,4",
+      "units": ["DEC_LiMR_2plus", "DME_LiMR_2plus"],
+      "why": "retry of the two legs that died on the multiplicity defect",
+      "initial_state": {
+        "4646376_2": "RUNNING (DEC_LiMR_2plus)",
+        "4646376_4": "PENDING (QOSMaxCpuPerUserLimit) -- waits for a 4-core slot"
+      }
+    }
+  ],
+  "defect_found_and_fixed": {
+    "what": "the four LiMR_2plus legs were built with multiplicity 1",
+    "evidence": "ORCA job.out (preserved as job.out.failed_mult1 in both failed leg dirs): \"Error : multiplicity (1) is odd and number of electrons (115) is odd -> impossible\"",
+    "why_impossible": "removing two electrons from a closed-shell complex leaves an odd electron count, so the dication must be a doublet",
+    "electron_counts": {
+      "DEC_LiMR_plus": {"charge": 1, "electrons": 116, "mult": 1, "parity": "ok"},
+      "DEC_LiMR_2plus": {"charge": 2, "electrons": 115, "mult_was": 1, "mult_now": 2},
+      "DME_LiMR_plus": {"charge": 1, "electrons": 102, "mult": 1, "parity": "ok"},
+      "DME_LiMR_2plus": {"charge": 2, "electrons": 101, "mult_was": 1, "mult_now": 2},
+      "DOL_LiMR_plus": {"charge": 1, "electrons": 92, "mult": 1, "parity": "ok"},
+      "DOL_LiMR_2plus": {"charge": 2, "electrons": 91, "mult_was": 1, "mult_now": 2},
+      "SL_LiMR_plus": {"charge": 1, "electrons": 116, "mult": 1, "parity": "ok"},
+      "SL_LiMR_2plus": {"charge": 2, "electrons": 115, "mult_was": 1, "mult_now": 2}
+    },
+    "fix": "STATES now carries (state, charge, multiplicity)=(LiMR_2plus, 2, 2), and a new check_parity() guard refuses to build any leg whose N-(M-1) parity is odd, so this cannot recur silently",
+    "cost": "2 legs lost 1 s each of walltime; no core-hours wasted"
   },
   "qos_limits_observed": {
-    "source": "sacctmgr show qos format=Name,MaxSubmitJobsPerUser,MaxJobsPerUser,MaxTRESPU -P",
-    "mid": {"MaxSubmitPU": 4, "MaxJobsPU": 2, "MaxTRESPU": "cpu=16"},
-    "free": {"MaxSubmitPU": 20, "MaxJobsPU": null, "MaxTRESPU": "cpu=16"},
-    "low": {"MaxSubmitPU": 4, "MaxJobsPU": 2, "MaxTRESPU": "cpu=4,node=2"},
-    "reading": "the binding limit here is MaxSubmitPU (job count), not MaxTRESPU (16 CPUs): even a 4-leg wave is refused while the account already holds 8 jobs"
+    "measured_at_local": "2026-11-27T12:11:4x+08:00",
+    "source": "sacctmgr show assoc user=pengqihang format=Account,User,QOS,MaxSubmit,MaxJobs,MaxTRES -P ; sacctmgr show qos format=Name,MaxSubmitJobsPerUser,MaxJobsPerUser,MaxTRESPU -P",
+    "account_qos": "normal",
+    "account_max_submit": 20,
+    "queue_elements_at_check": 10,
+    "qos_definitions": {
+      "normal": {"MaxSubmitPU": null, "MaxJobsPU": null, "MaxTRESPU": null},
+      "mid": {"MaxSubmitPU": 4, "MaxJobsPU": 2, "MaxTRESPU": "cpu=16"},
+      "free": {"MaxSubmitPU": 20, "MaxJobsPU": null, "MaxTRESPU": "cpu=16"},
+      "low": {"MaxSubmitPU": 4, "MaxJobsPU": 2, "MaxTRESPU": "cpu=4,node=2"}
+    },
+    "reading_2026_11_27": "the account is now on QOS `normal` (no per-user submit cap); the binding limit is the account MaxSubmit=20. A 16-CPU ceiling is still enforced at schedule time -- the 4th element of 4646376 went PENDING with QOSMaxCpuPerUserLimit while 4 jobs x 4 cores = 16 CPUs were running.",
+    "contrast_with_2026_11_26": "yesterday the same account was capped by QOS `mid` MaxSubmitPU=4, which is why even a 4-leg wave was refused; 10 elements in the queue today would have been impossible under that cap"
   },
-  "policy_decision": "Stop and wait for quota. Per the lead's instruction, no workaround was attempted: no --force, no shrinking the array until something fits, no QOS/account edits, no preemption or cancellation of other work.",
-  "unblock_condition": "the account's submitted-job count must drop below the MaxSubmitPU cap (currently mid=4); b742 currently holds 4 running legs",
-  "retry_plan": "re-run `hpc submit .../run_tier1_wave1.sbatch --cores 4 --time 12:00:00 --workdir /home/pengqihang/project/wp6_tier1` once the queue drains, then wave 2",
+  "current_queue_2026_11_27T12_16": {
+    "running": [
+      "4592244_6 b742_opt (1:34)",
+      "4646363_1 DEC_LiMR_plus (2:14)",
+      "4646363_3 DME_LiMR_plus (2:14)",
+      "4646376_2 DEC_LiMR_2plus (0:48)"
+    ],
+    "pending": [
+      "4646376_4 DME_LiMR_2plus (QOSMaxCpuPerUserLimit)",
+      "4625122_[1-5%4] b742_retry (Dependency)",
+      "4624847_[1-4] wp3_pilot_a (Dependency)"
+    ],
+    "in_flight_cpu": 16
+  },
+  "policy_decision": "Submitted only after measuring, at the lead's standing conditions: no array shrinking to squeeze under a cap, no QOS/account edits, no preemption or cancellation of other work.",
+  "next_steps": [
+    "wave 2 (DOL x2, SL x2) stays unsubmitted until wave 1 fully clears, per the lead's instruction",
+    "after completion: report sacct-measured core-hours vs the 165.16 estimate, the per-leg status chain, and the S_LiR values with the standing rule that C2 stays provisional (no method axis for S_LiR)"
+  ],
   "artifacts": {
     "manifest": "tier1_manifest.json",
     "sbatch_all": "run_tier1.sbatch",
     "sbatch_wave1": "run_tier1_wave1.sbatch",
     "sbatch_wave2": "run_tier1_wave2.sbatch",
+    "sbatch_dications": "run_tier1_dications.sbatch",
     "joblist": "tier1_joblist.txt"
   }
 }

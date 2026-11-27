@@ -53,7 +53,15 @@ RECORD_JSON = PKG / "tier1_submission_record.json"
 
 #: Tier 1 = the participants of the two provisional coordination-driven flips.
 TIER1 = [("C03", "DEC"), ("C08", "DME"), ("C09", "DOL"), ("C14", "SL")]
-STATES = [("LiMR_plus", 1), ("LiMR_2plus", 2)]
+#: (state, charge, multiplicity). The multiplicity is NOT a free choice: the
+#: dication has an odd electron count, so a singlet is impossible -- ORCA aborts
+#: with "multiplicity (1) is odd and number of electrons (N) is odd -> impossible".
+#: This was a real submission defect (job 4646363 elements 2 and 4 died in 1 s);
+#: ``check_parity`` below now refuses to build such a leg.
+STATES = [("LiMR_plus", 1, 1), ("LiMR_2plus", 2, 2)]
+
+#: Atomic numbers, for the electron-parity guard only.
+ATOMIC_NUMBER = {"H": 1, "C": 6, "N": 7, "O": 8, "F": 9, "P": 15, "S": 16, "Li": 3}
 
 METHOD_LINE = ("! wB97X-D4 def2-TZVPD Opt VeryTightOpt AnFreq "
                "SMD(acetonitrile) TightSCF SlowConv")
@@ -80,6 +88,19 @@ def write_xyz(path, atoms, comment):
         lines.append("%-2s %16.10f %16.10f %16.10f"
                      % (fields[0], float(fields[1]), float(fields[2]), float(fields[3])))
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
+def check_parity(name, state, atoms, charge, mult):
+    """Refuse a charge/multiplicity pair ORCA would reject outright.
+
+    A state with N electrons admits multiplicity M only when N-(M-1) is even.
+    """
+    n_electrons = sum(ATOMIC_NUMBER[fields[0]] for fields in atoms) - charge
+    if (n_electrons - (mult - 1)) % 2 != 0:
+        raise SystemExit(
+            "%s %s: %d electrons with multiplicity %d is impossible "
+            "(N-(M-1) must be even)" % (name, state, n_electrons, mult))
+    return n_electrons
 
 
 def best_a_leg():
@@ -116,11 +137,13 @@ def build_legs():
         n_li = sum(1 for fields in atoms if fields[0] == "Li")
         if n_li != 1:
             raise SystemExit("%s: expected exactly one Li, found %d" % (name, n_li))
-        for state, charge in STATES:
+        for state, charge, mult in STATES:
+            n_electrons = check_parity(name, state, atoms, charge, mult)
             leg_dir = PKG / ("%s_%s" % (name, state))
             legs.append({
                 "mol_id": mol_id, "name": name, "state": state,
-                "charge": charge, "mult": 1,
+                "charge": charge, "mult": mult,
+                "n_electrons": n_electrons,
                 "dir": leg_dir.name,
                 "n_atoms": len(atoms),
                 "start_geometry": source,
@@ -141,7 +164,7 @@ def render_job_inp(charge, mult):
     ])
 
 
-def render_sbatch(array_start, array_end):
+def render_sbatch(array_expr):
     return "\n".join([
         "#!/bin/bash",
         "#-------------------------------------------------------------------------------",
@@ -155,7 +178,7 @@ def render_sbatch(array_start, array_end):
         "#SBATCH --nodes=1",
         "#SBATCH --ntasks=%d" % NPROCS,
         "#SBATCH --cpus-per-task=1",
-        "#SBATCH --array=%d-%d" % (array_start, array_end),
+        "#SBATCH --array=%s" % array_expr,
         "#SBATCH --time=%s" % WALLTIME,
         "#SBATCH --output=slurm-%A_%a.out",
         "",
@@ -218,6 +241,7 @@ def build_all():
             "dir": leg["dir"],
             "mol_id": leg["mol_id"], "name": leg["name"], "state": leg["state"],
             "charge": leg["charge"], "mult": leg["mult"],
+            "n_electrons": leg["n_electrons"],
             "n_atoms": leg["n_atoms"],
             "start_leg": leg["start_leg"],
             "start_energy_eh": leg["start_energy_eh"],
@@ -231,9 +255,11 @@ def build_all():
         joblist.append(leg["dir"])
 
     payloads[JOBLIST_TXT] = "\n".join(joblist) + "\n"
-    payloads[ARRAY_SH] = render_sbatch(1, len(legs))
-    payloads[PKG / "run_tier1_wave1.sbatch"] = render_sbatch(1, WAVE_SIZE)
-    payloads[PKG / "run_tier1_wave2.sbatch"] = render_sbatch(WAVE_SIZE + 1, len(legs))
+    payloads[ARRAY_SH] = render_sbatch("1-%d" % len(legs))
+    payloads[PKG / "run_tier1_wave1.sbatch"] = render_sbatch("1-%d" % WAVE_SIZE)
+    payloads[PKG / "run_tier1_wave2.sbatch"] = render_sbatch("%d-%d" % (WAVE_SIZE + 1, len(legs)))
+    dication_indices = [str(l["index"]) for l in manifest_legs if l["state"] == "LiMR_2plus"]
+    payloads[PKG / "run_tier1_dications.sbatch"] = render_sbatch(",".join(dication_indices))
     manifest = {
         "schema": "wp6-tier1-package/v1",
         "task": "t11",
@@ -250,7 +276,13 @@ def build_all():
                    "legs": [l["dir"] for l in manifest_legs if l["wave"] == 1]},
                   {"wave": 2, "n_legs": len(manifest_legs) - WAVE_SIZE,
                    "sbatch": "run_tier1_wave2.sbatch",
-                   "legs": [l["dir"] for l in manifest_legs if l["wave"] == 2]}],
+                   "legs": [l["dir"] for l in manifest_legs if l["wave"] == 2]},
+                  {"wave": None, "n_legs": len(dication_indices),
+                   "sbatch": "run_tier1_dications.sbatch",
+                   "array": ",".join(dication_indices),
+                   "legs": [l["dir"] for l in manifest_legs if l["state"] == "LiMR_2plus"],
+                   "note": "all four dications; submit a subset with `sbatch --array=2,4` "
+                           "to retry only the legs that failed"}],
         "note_two_waves": ("8 legs x 4 cores would take the whole 16-CPU cap, so the wave-1/"
                            "wave-2 sbatch pair exists to submit 4 at a time. The account also "
                            "has a per-user submit/pending cap (QOSMaxSubmitJobPerUserLimit), "
