@@ -1134,8 +1134,15 @@ for _record in WP2_PRODUCTION_LEDGER:
     _geometry = DERIVED_LI_O_GEOMETRY.get(_record.get("record_id"))
     if _geometry is None:
         continue
-    _record["li_o_ang"] = li_o_min_from_donor_contacts(
-        li_o_contacts_from_geometry(REPO / _geometry))
+    _value = li_o_min_from_donor_contacts(li_o_contacts_from_geometry(REPO / _geometry))
+    if not _value:
+        # fail-closed + 大声：干净克隆里 work/ 不存在时，这里会留空并说明原因，
+        # 而不是静默产生一个与 HEAD 不同的产物（仓库对 work/ 依赖的惯例是"拒绝/告警，不静默降级"）。
+        print("WARNING: li_o_ang derivation failed for %s (geometry=%s, exists=%s); "
+              "recording UNKNOWN (empty), never the old constant"
+              % (_record["record_id"], _geometry,
+                 (REPO / _geometry).is_file()), file=sys.stderr)
+    _record["li_o_ang"] = _value
 
 WP2_PRODUCTION_CORE_HOURS = sum(float(row["core_hours"]) for row in WP2_PRODUCTION_LEDGER if row.get("core_hours"))
 WP2_PRODUCTION_COST_UNKNOWN = sum(not row.get("core_hours") or row.get("cost_status") == "incomplete" for row in WP2_PRODUCTION_LEDGER)

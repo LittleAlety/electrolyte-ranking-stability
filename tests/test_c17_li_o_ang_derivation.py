@@ -47,6 +47,14 @@ def test_donor_contacts_fail_closed(contacts):
     assert module.li_o_min_from_donor_contacts(contacts) == ""
 
 
+def test_missing_geometry_fails_closed_end_to_end(tmp_path):
+    """几何不存在 ⇒ 整条派生链返回 ""（而不是抛异常、更不是回退 1.769）。"""
+    missing = tmp_path / "does_not_exist.xyz"
+    assert module.li_o_contacts_from_geometry(missing) == ""
+    assert module.li_o_min_from_donor_contacts(
+        module.li_o_contacts_from_geometry(missing)) == ""
+
+
 def test_c17_value_comes_from_geometry_not_a_literal():
     row = [r for r in module.WP2_PRODUCTION_LEDGER if r["record_id"] == "C17|LiM_plus"]
     assert len(row) == 1
