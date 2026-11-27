@@ -56,7 +56,10 @@ def slurm_lines(job_name: str, wall: str) -> list[str]:
 
 def sp_input_lines(charge: str, mult: str) -> list[str]:
     return [
-        "! PBE0-D4 def2-TZVPD TightSCF SlowConv SMD(acetonitrile) SP",
+        # ORCA 6.1.1 rejects "PBE0-D4" as a simple-input keyword; the functional
+        # and the dispersion correction are two tokens.  The frozen recheck used
+        # the same spelling ("PBE0 D4 def2-TZVPD" in recheck_results.csv).
+        "! PBE0 D4 def2-TZVPD TightSCF SlowConv SMD(acetonitrile) SP",
         "%maxcore 2000",
         "%pal nprocs 2 end",
         "%scf MaxIter 300 end",
