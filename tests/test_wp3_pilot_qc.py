@@ -91,9 +91,10 @@ def _passing_record(qc):
         "max_cycle_warning": False,
         "criteria": {name: {"value": tol / 2, "tolerance": tol, "converged": True}
                      for name, tol in qc.THRESHOLDS.items()},
-        "frequency": {"block_present": True, "mode_count": 36, "lowest_nonzero_cm1": 120.0},
+        "frequency": {"block_present": True, "mode_count": 36, "lowest_nonzero_cm1": 120.0,
+                      "imaginary_cm1": [], "n_imaginary": 0},
         "n_atoms": 12,
-        "imaginary_modes": 0,
+        "cpscf_failure": False,
         "gibbs_eh": -343.78,
         "connectivity_ok": True,
     }
@@ -136,7 +137,7 @@ def test_verdict_hurray_absorbs_only_energy_change_and_max_step(qc) -> None:
 def test_verdict_is_fail_closed(qc) -> None:
     for mutate, needle in (
         (lambda r: r.__setitem__("optimization_run_done", False), "OPTIMIZATION RUN DONE"),
-        (lambda r: r.__setitem__("imaginary_modes", 1), "虚频"),
+        (lambda r: r["frequency"].__setitem__("n_imaginary", 1), "虚频"),
         (lambda r: r.__setitem__("gibbs_eh", None), "热化学"),
         (lambda r: r.__setitem__("connectivity_ok", False), "连通性"),
         (lambda r: r["frequency"].__setitem__("mode_count", 30), "3N"),
@@ -147,3 +148,35 @@ def test_verdict_is_fail_closed(qc) -> None:
         state, _, failures, _ = qc.verdict(broken)
         assert state == "FAIL", (needle, state)
         assert any(needle in failure for failure in failures), (needle, failures)
+
+
+def test_modes_reads_the_frequency_table_not_the_perturbation_counter(qc) -> None:
+    """ORCA 的 imaginary perturbations 行可能印 0，但频率表里有负频（2026-11-28 实测）。"""
+
+    lines = ["VIBRATIONAL FREQUENCIES"]
+    lines += ["   %d:      0.00 cm**-1" % i for i in range(6)]
+    lines += ["   6:     -41.02 cm**-1  ***imaginary mode***"]
+    lines += ["   7:     120.67 cm**-1" for _ in range(1)]
+    result = qc.modes("\n".join(lines))
+    assert result["mode_count"] == 8
+    assert result["n_imaginary"] == 1
+    assert result["imaginary_cm1"] == [pytest.approx(-41.02)]
+    assert result["lowest_nonzero_cm1"] == pytest.approx(120.67)
+
+
+def test_verdict_fails_on_imaginary_mode_from_table(qc) -> None:
+    record = _passing_record(qc)
+    record["frequency"] = {"block_present": True, "mode_count": 36, "lowest_nonzero_cm1": 100.0,
+                           "imaginary_cm1": [-41.02], "n_imaginary": 1}
+    record["imaginary_modes"] = 1
+    state, _, failures, _ = qc.verdict(record)
+    assert state == "FAIL"
+    assert any("虚频" in failure for failure in failures)
+
+
+def test_verdict_flags_cpscf_failure(qc) -> None:
+    record = _passing_record(qc)
+    record["cpscf_failure"] = True
+    state, reason, failures, _ = qc.verdict(record)
+    assert state == "FAIL"
+    assert any("CP-SCF" in failure for failure in failures)

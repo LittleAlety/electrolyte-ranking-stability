@@ -73,7 +73,7 @@ COVALENT_RADII = {
 RE_CRIT = re.compile(
     r"^\s*(Energy change|RMS gradient|MAX gradient|RMS step|MAX step)\s+"
     r"(-?\d+\.\d+)\s+(\d+\.\d+)\s+(YES|NO)\s*$")
-RE_MODE = re.compile(r"^\s*(\d+):\s+(-?\d+\.\d+)\s+cm\*\*-1\s*$")
+RE_MODE = re.compile(r"^\s*(\d+):\s+(-?\d+\.\d+)\s+cm\*\*-1")
 RE_ATOMS = re.compile(r"Number of atoms\s*[.\.]+\s*(\d+)")
 RE_CHARGE = re.compile(r"Total Charge\s+Charge\s+[.\.]+\s*(-?\d+)")
 RE_MULT = re.compile(r"Multiplicity\s+Mult\s+[.\.]+\s*(\d+)")
@@ -156,23 +156,35 @@ def last_convergence(text: str) -> dict:
 
 
 def modes(text: str) -> dict:
+    """解析 VIBRATIONAL FREQUENCIES 表（0-5 是平动/转动，索引 >=6 才是振动）。
+
+    虚频以**频率表里的负值**为准：ORCA 的 ``Total number of imaginary perturbations``
+    统计的是响应方程里的虚扰动，与振动虚频不是一回事（2026-11-28 实测：DME 阴离子
+    重跑该行印 0，但频率表里 mode 6 = -41.02 cm**-1 标了 ***imaginary mode***）。
+    """
+
     lines = text.splitlines()
     start = None
     for i, line in enumerate(lines):
         if "VIBRATIONAL FREQUENCIES" in line:
             start = i
     if start is None:
-        return {"block_present": False, "mode_count": 0, "lowest_nonzero_cm1": None}
+        return {"block_present": False, "mode_count": 0, "lowest_nonzero_cm1": None,
+                "imaginary_cm1": [], "n_imaginary": None}
     values = []
     for line in lines[start:start + 400]:
         match = RE_MODE.match(line)
         if match:
             values.append(float(match.group(2)))
-    nonzero = [v for v in values[6:] if abs(v) > 1e-6]
+    vibrational = values[6:]
+    imaginary = [v for v in vibrational if v < -1e-6]
+    positive = [v for v in vibrational if v > 1e-6]
     return {
         "block_present": True,
         "mode_count": len(values),
-        "lowest_nonzero_cm1": min(nonzero) if nonzero else None,
+        "lowest_nonzero_cm1": min(positive) if positive else None,
+        "imaginary_cm1": imaginary,
+        "n_imaginary": len(imaginary) if values else None,
     }
 
 
@@ -205,11 +217,14 @@ def parse_leg(leg: str) -> dict:
         ("scf_converged", "SCF CONVERGED" in text),
         ("optimization_run_done", "OPTIMIZATION RUN DONE" in text),
         ("hurray", "HURRAY" in text),
-        ("max_cycle_warning", bool(re.search(r"Maximum number of optimization cycles|did not converge",
-                                             text, re.I))),
+        ("max_cycle_warning", bool(re.search(
+            r"Maximum number of optimization cycles|The optimization did not converge but reached the maximum",
+            text, re.I))),
+        ("cpscf_failure", bool(re.search(r"CP-SCF Solver", text)) and bool(
+            re.search(r"did not converge|error termination in SCF RESPONSE", text, re.I))),
         ("final_single_point_eh", float(energies[-1]) if energies else None),
         ("gibbs_eh", float(RE_GIBBS.search(text).group(1)) if RE_GIBBS.search(text) else None),
-        ("imaginary_modes", int(RE_IMAG.search(text).group(1)) if RE_IMAG.search(text) else None),
+        ("orca_imaginary_perturbations", int(RE_IMAG.search(text).group(1)) if RE_IMAG.search(text) else None),
         ("frequency", freq),
         ("criteria", criteria),
         ("criteria_yes", sum(1 for item in criteria.values() if item["converged"])),
@@ -270,6 +285,8 @@ def verdict(record: dict) -> tuple[str, str, list[str], list[dict]]:
         hard.append("无 OPTIMIZATION RUN DONE（Opt 未收敛）")
     if record["max_cycle_warning"]:
         hard.append("撞到优化循环上限/未收敛警告")
+    if record.get("cpscf_failure"):
+        hard.append("AnFreq 的 CP-SCF 响应方程未收敛（SCF RESPONSE 错误终止）")
     freq = record["frequency"]
     if not freq["block_present"]:
         hard.append("无 AnFreq 频率块")
@@ -277,10 +294,11 @@ def verdict(record: dict) -> tuple[str, str, list[str], list[dict]]:
         expected = 3 * record["n_atoms"] if record["n_atoms"] else None
         if expected and freq["mode_count"] != expected:
             hard.append("模式数 %d != 3N=%d" % (freq["mode_count"], expected))
-    if record["imaginary_modes"] is None:
+    n_imag = freq.get("n_imaginary")
+    if n_imag is None:
         hard.append("虚频数缺失")
-    elif record["imaginary_modes"] != 0:
-        hard.append("虚频 %d" % record["imaginary_modes"])
+    elif n_imag != 0:
+        hard.append("虚频 %d（%s cm**-1）" % (n_imag, freq.get("imaginary_cm1")))
     if record["gibbs_eh"] is None:
         hard.append("无热化学 Gibbs")
     if record["connectivity_ok"] is not True:
@@ -329,6 +347,7 @@ def build() -> dict:
         record["reason_code"] = reason
         record["failures"] = failures
         record["strict_table_unmet"] = unmet
+        record["imaginary_modes"] = record["frequency"].get("n_imaginary")
         record["strict_table_unmet_flag"] = state == "CONVERGED_HURRAY_STRICT_TABLE_UNMET"
         legs.append(record)
 
