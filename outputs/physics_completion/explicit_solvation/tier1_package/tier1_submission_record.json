@@ -5,12 +5,34 @@
     "granted_by": "lead",
     "granted_on": "2026-11-26",
     "scope": "Tier 1 only: 8 legs / 165.16 core-h estimated",
-    "deferred": "Tier 2 (180.37 core-h) and Tier 3 (85.05 core-h)"
+    "deferred": "Tier 2 (180.37 core-h) and Tier 3 (85.05 core-h)",
+    "amendments": [
+      {
+        "granted_on": "2026-11-28",
+        "by": "lead",
+        "scope": "WP6 Tier 1 continuation: NO core-hour cap",
+        "plan": "split Opt and AnFreq into two jobs per leg; 48 h walltime requested; 4 CPU per job; single-leg validation before releasing the remaining legs",
+        "salvage_rule": "if a leg's Opt already converged (HURRAY / OPTIMIZATION RUN DONE), run AnFreq only; otherwise restart Opt from the last step, never from scratch",
+        "prohibitions": [
+          "do not change the frozen criteria",
+          "do not shrink to 1 core (AnFreq would only be slower)",
+          "do not cancel the other b750 jobs",
+          "<=4 CPU per job, <=16 CPU in flight"
+        ],
+        "validation_leg": "DEC_LiMR_plus (original job 4646363_1)"
+      }
+    ],
+    "estimate_that_holds_under_review": {
+      "original_estimate_core_h": 165.16,
+      "per_leg_implied": 20.645,
+      "status": "REFUTED BY MEASUREMENT: the four legs that ran each spent 48 core-h and produced no usable label; a converging leg's Opt alone measured ~45 core-h"
+    }
   },
-  "status": "SUBMITTED",
+  "status": "FIRST_ATTEMPT_TIMEOUT__SALVAGE_RESTART_IN_FLIGHT",
   "package_prepared": true,
-  "jobs_submitted": 2,
-  "active_job_ids": ["4646363", "4646376"],
+  "jobs_submitted": 3,
+  "active_job_ids": ["4662315"],
+  "closed_job_ids": ["4646363", "4646376"],
   "remote_location": "/home/pengqihang/project/wp6_tier1",
   "toolchain_note": {
     "problem": "the sanctioned WHU bridge hpc.ps1 cannot run: it carries `#requires -Version 7.0` and PowerShell 7 is no longer present on this machine (no pwsh.exe on any drive; CurrentUser execution policy is RemoteSigned). It ran 13 h earlier.",
@@ -87,6 +109,41 @@
       }
     }
   ],
+  "outcome_of_first_attempt": {
+    "measured_at_local": "2026-11-28T14:5x+08:00",
+    "verdict": "0 usable legs -- every leg that ran hit the 12 h walltime",
+    "per_leg": [
+      {"job_id": "4646363_1", "leg": "DEC_LiMR_plus", "state": "TIMEOUT", "elapsed": "12:00:15", "alloc_cpus": 4, "core_hours": 48.0, "opt_cycles": 63, "opt_converged": false, "max_gradient": 6.06e-4, "gradient_tolerance": 3.0e-5, "gap_factor": 20},
+      {"job_id": "4646363_3", "leg": "DME_LiMR_plus", "state": "TIMEOUT", "elapsed": "12:00:15", "alloc_cpus": 4, "core_hours": 48.0, "opt_cycles": 71, "opt_converged": true, "note": "HURRAY at 97.7% of the log; killed while building the AnFreq Hessian"},
+      {"job_id": "4646376_2", "leg": "DEC_LiMR_2plus", "state": "TIMEOUT", "elapsed": "12:00:19", "alloc_cpus": 4, "core_hours": 48.0, "opt_cycles": 52, "opt_converged": false, "max_gradient": 1.07e-3, "gradient_tolerance": 3.0e-5, "gap_factor": 36},
+      {"job_id": "4646376_4", "leg": "DME_LiMR_2plus", "state": "TIMEOUT", "elapsed": "12:00:06", "alloc_cpus": 4, "core_hours": 48.0, "opt_cycles": 55, "opt_converged": false, "max_gradient": 1.23e-4, "gradient_tolerance": 3.0e-5, "gap_factor": 4}
+    ],
+    "core_hours_spent": 192.0,
+    "usable_labels": 0,
+    "never_submitted": ["DOL_LiMR_plus", "DOL_LiMR_2plus", "SL_LiMR_plus", "SL_LiMR_2plus"],
+    "also_recorded": {
+      "4646363_2": "FAILED 5:0 after 1 s (multiplicity defect, superseded by 4646376_2)",
+      "4646363_4": "FAILED 5:0 after 1 s (same defect, superseded by 4646376_4)"
+    },
+    "salvageability": "4/4 - DME_LiMR_plus needs AnFreq only; the other three continue Opt from job.xyz (last geometry at kill); all four legs still hold job.gbw, job.opt and job_trj.xyz"
+  },
+  "validation_submission": {
+    "at_local": "2026-11-28T15:05+08:00",
+    "job_id": "4662315",
+    "job_name": "wp6_optval",
+    "leg": "DEC_LiMR_plus",
+    "scope": "Opt only (AnFreq deferred to a second job on the converged geometry)",
+    "start_geometry": "job.xyz from 4646363_1 (last geometry at kill, 35 atoms)",
+    "start_artifacts_copied": ["job.xyz -> geom.xyz", "job.opt"],
+    "requested": {"partition": "hpxg", "walltime": "24:00:00", "ntasks": 4, "maxcore_mb": 2000, "nprocs": 4},
+    "initial_state": "PENDING (QOSMaxCpuPerUserLimit) -- 16 CPU were held by the other b750 jobs; it will start when a slot frees, nothing was preempted",
+    "purpose": "measure the real Opt core-hours for a DEC-type leg before releasing the remaining three legs and wave 2"
+  },
+  "deviation_on_record": {
+    "what": "the 2026-11-28 authorisation asked for a 48 h walltime; this submission requests 24 h",
+    "why": "sinfo/scontrol report hpxg TIMELIMIT = 1-00:00:00 (24 h, confirmed by sacct Timelimit=1-00:00:00 on job 4662315) and this account holds an association for hpxg only, so no infinite-TIMELIMIT partition (hpib/pub) is reachable without an admin-granted association",
+    "consequence": "24 h is the maximum the authorised plan can be executed at on this account; a genuine 48 h leg needs a partition association change"
+  },
   "defect_found_and_fixed": {
     "what": "the four LiMR_2plus legs were built with multiplicity 1",
     "evidence": "ORCA job.out (preserved as job.out.failed_mult1 in both failed leg dirs): \"Error : multiplicity (1) is odd and number of electrons (115) is odd -> impossible\"",
@@ -133,10 +190,19 @@
     ],
     "in_flight_cpu": 16
   },
+  "queue_at_2026_11_28T15_05": {
+    "mine": ["4662315 wp6_optval PENDING (QOSMaxCpuPerUserLimit)"],
+    "others_running": ["4661760_8/_13/_14 b750_ret", "4661762_28 b750_ret"],
+    "others_pending": ["4661760_[15-18%3]", "4661762_29"],
+    "in_flight_cpu": 16,
+    "note": "the 16-CPU ceiling is fully held by the b750 batch; the validation leg waits its turn and nothing was preempted"
+  },
   "policy_decision": "Submitted only after measuring, at the lead's standing conditions: no array shrinking to squeeze under a cap, no QOS/account edits, no preemption or cancellation of other work.",
   "next_steps": [
-    "wave 2 (DOL x2, SL x2) stays unsubmitted until wave 1 fully clears, per the lead's instruction",
-    "after completion: report sacct-measured core-hours vs the 165.16 estimate, the per-leg status chain, and the S_LiR values with the standing rule that C2 stays provisional (no method axis for S_LiR)"
+    "wait for 4662315; report sacct Elapsed x AllocCPUS as the measured Opt core-hours for a DEC-type leg",
+    "then, on the lead's ruling, schedule the remaining three legs (DME_plus: AnFreq only; DEC_2plus and DME_2plus: Opt restart + AnFreq)",
+    "wave 2 (DOL x2, SL x2) stays unsubmitted until the split scheme is validated and the lead releases it",
+    "when S_LiR exists: report it with the standing rule that C2 stays provisional (no method axis for S_LiR)"
   ],
   "artifacts": {
     "manifest": "tier1_manifest.json",
@@ -144,6 +210,7 @@
     "sbatch_wave1": "run_tier1_wave1.sbatch",
     "sbatch_wave2": "run_tier1_wave2.sbatch",
     "sbatch_dications": "run_tier1_dications.sbatch",
-    "joblist": "tier1_joblist.txt"
+    "joblist": "tier1_joblist.txt",
+    "opt_restart_validation": "restart/DEC_LiMR_plus/ (geom.xyz, job.inp, run_opt_restart.sbatch, PROVENANCE.txt; job.opt is gitignored by .gitignore:*.opt, so the authoritative copy lives only on the cluster)"
   }
 }
