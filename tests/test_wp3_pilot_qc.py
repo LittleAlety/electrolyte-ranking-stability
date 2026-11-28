@@ -87,6 +87,7 @@ def _passing_record(qc):
     return {
         "orca_terminated_normally": True,
         "optimization_run_done": True,
+        "hurray": True,
         "max_cycle_warning": False,
         "criteria": {name: {"value": tol / 2, "tolerance": tol, "converged": True}
                      for name, tol in qc.THRESHOLDS.items()},
@@ -98,20 +99,51 @@ def _passing_record(qc):
     }
 
 
-def test_verdict_is_fail_closed(qc) -> None:
-    record = _passing_record(qc)
-    passed, failures = qc.verdict(record)
-    assert passed and not failures
+def test_verdict_pass_requires_everything(qc) -> None:
+    state, reason, failures, unmet = qc.verdict(_passing_record(qc))
+    assert state == "PASS" and reason == "PASS" and not failures and not unmet
 
+
+def test_verdict_hurray_absorbs_only_energy_change_and_max_step(qc) -> None:
+    """Lead 2026-11-28：HURRAY + 硬项全过时，ΔE/MAX step 可吸收为条件态，其它一律 FAIL。"""
+
+    record = _passing_record(qc)
+    record["criteria"]["Energy change"] = {"value": 1e-6, "tolerance": 2e-7, "converged": False}
+    state, reason, failures, unmet = qc.verdict(record)
+    assert state == "CONVERGED_HURRAY_STRICT_TABLE_UNMET"
+    assert reason == "HURRAY_STRICT_TABLE_UNMET"
+    assert not failures
+    assert [item["criterion"] for item in unmet] == ["Energy change"]
+
+    both = _passing_record(qc)
+    both["criteria"]["Energy change"] = {"value": 7e-6, "tolerance": 2e-7, "converged": False}
+    both["criteria"]["MAX step"] = {"value": 3e-4, "tolerance": 2e-4, "converged": False}
+    assert qc.verdict(both)[0] == "CONVERGED_HURRAY_STRICT_TABLE_UNMET"
+
+    # 梯度类未过不能被吸收
+    grad = _passing_record(qc)
+    grad["criteria"]["MAX gradient"] = {"value": 5e-5, "tolerance": 3e-5, "converged": False}
+    state, reason, failures, _ = qc.verdict(grad)
+    assert state == "FAIL" and "MAX gradient" in failures[0]
+
+    # 没有 HURRAY 就不能吸收
+    no_hurray = _passing_record(qc)
+    no_hurray["hurray"] = False
+    no_hurray["criteria"]["Energy change"] = {"value": 1e-6, "tolerance": 2e-7, "converged": False}
+    assert qc.verdict(no_hurray)[0] == "FAIL"
+
+
+def test_verdict_is_fail_closed(qc) -> None:
     for mutate, needle in (
         (lambda r: r.__setitem__("optimization_run_done", False), "OPTIMIZATION RUN DONE"),
         (lambda r: r.__setitem__("imaginary_modes", 1), "虚频"),
         (lambda r: r.__setitem__("gibbs_eh", None), "热化学"),
         (lambda r: r.__setitem__("connectivity_ok", False), "连通性"),
-        (lambda r: r["criteria"]["MAX step"].__setitem__("converged", False), "MAX step"),
         (lambda r: r["frequency"].__setitem__("mode_count", 30), "3N"),
+        (lambda r: r.__setitem__("max_cycle_warning", True), "上限"),
     ):
         broken = _passing_record(qc)
         mutate(broken)
-        passed, failures = qc.verdict(broken)
-        assert not passed and any(needle in failure for failure in failures), (needle, failures)
+        state, _, failures, _ = qc.verdict(broken)
+        assert state == "FAIL", (needle, state)
+        assert any(needle in failure for failure in failures), (needle, failures)

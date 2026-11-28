@@ -204,6 +204,7 @@ def parse_leg(leg: str) -> dict:
         ("orca_terminated_normally", "ORCA TERMINATED NORMALLY" in text),
         ("scf_converged", "SCF CONVERGED" in text),
         ("optimization_run_done", "OPTIMIZATION RUN DONE" in text),
+        ("hurray", "HURRAY" in text),
         ("max_cycle_warning", bool(re.search(r"Maximum number of optimization cycles|did not converge",
                                              text, re.I))),
         ("final_single_point_eh", float(energies[-1]) if energies else None),
@@ -246,36 +247,63 @@ def hms_to_hours(value: str) -> float:
     return int(days) * 24 + int(hours) + int(minutes) / 60 + int(seconds) / 3600
 
 
-def verdict(record: dict) -> tuple[bool, list[str]]:
-    failures = []
+#: Lead 2026-11-28 裁决：HURRAY 状态下可被吸收的「严格表未过」判据。
+#: 只有 SCF 噪声量级/末步微超的两项允许；梯度类未过仍算 FAIL。
+HURRAY_ABSORBABLE = ("Energy change", "MAX step")
+
+
+def verdict(record: dict) -> tuple[str, str, list[str], list[dict]]:
+    """返回 (state, reason_code, failures, unmet)。
+
+    状态机（与 config/qc_state_machine_v1.json 对齐，待 wp0 版本化）：
+    * PASS：七项全过；
+    * ``CONVERGED_HURRAY_STRICT_TABLE_UNMET``：ORCA 报 HURRAY + 全部硬项（频率/热化学/连通性）
+      通过，且未过的判据 ⊆ {Energy change, MAX step}；这些腿可进入 Tier 1，但派生数字必须带
+      ``strict_table_unmet`` 标记；
+    * FAIL：其它一切情况（含未收敛、缺频率/热化学、连通性断裂、梯度类未过）。
+    """
+
+    hard: list[str] = []
     if not record["orca_terminated_normally"]:
-        failures.append("ORCA 未正常终止")
+        hard.append("ORCA 未正常终止")
     if not record["optimization_run_done"]:
-        failures.append("无 OPTIMIZATION RUN DONE（Opt 未收敛）")
+        hard.append("无 OPTIMIZATION RUN DONE（Opt 未收敛）")
     if record["max_cycle_warning"]:
-        failures.append("撞到优化循环上限/未收敛警告")
-    for name in THRESHOLDS:
-        item = record["criteria"].get(name)
-        if not item:
-            failures.append("%s 缺失" % name)
-        elif not item["converged"]:
-            failures.append("%s %.3g > %.3g" % (name, abs(item["value"]), item["tolerance"]))
+        hard.append("撞到优化循环上限/未收敛警告")
     freq = record["frequency"]
     if not freq["block_present"]:
-        failures.append("无 AnFreq 频率块")
+        hard.append("无 AnFreq 频率块")
     else:
         expected = 3 * record["n_atoms"] if record["n_atoms"] else None
         if expected and freq["mode_count"] != expected:
-            failures.append("模式数 %d != 3N=%d" % (freq["mode_count"], expected))
+            hard.append("模式数 %d != 3N=%d" % (freq["mode_count"], expected))
     if record["imaginary_modes"] is None:
-        failures.append("虚频数缺失")
+        hard.append("虚频数缺失")
     elif record["imaginary_modes"] != 0:
-        failures.append("虚频 %d" % record["imaginary_modes"])
+        hard.append("虚频 %d" % record["imaginary_modes"])
     if record["gibbs_eh"] is None:
-        failures.append("无热化学 Gibbs")
+        hard.append("无热化学 Gibbs")
     if record["connectivity_ok"] is not True:
-        failures.append("连通性与起点不一致/无法判定")
-    return (not failures), failures
+        hard.append("连通性与起点不一致/无法判定")
+
+    unmet = []
+    for name in THRESHOLDS:
+        item = record["criteria"].get(name)
+        if item is None:
+            hard.append("%s 缺失" % name)
+        elif not item["converged"]:
+            unmet.append({"criterion": name, "value": item["value"], "tolerance": item["tolerance"]})
+
+    if hard:
+        return "FAIL", "HARD_QC_FAIL", hard, unmet
+    if not unmet:
+        return "PASS", "PASS", [], []
+    names = {item["criterion"] for item in unmet}
+    if record.get("hurray") and names <= set(HURRAY_ABSORBABLE):
+        return ("CONVERGED_HURRAY_STRICT_TABLE_UNMET", "HURRAY_STRICT_TABLE_UNMET", [], unmet)
+    return "FAIL", "STRICT_TABLE_UNMET_NOT_ABSORBABLE", [
+        "%s %.3g > %.3g（HURRAY 不可吸收）" % (item["criterion"], abs(item["value"]), item["tolerance"])
+        for item in unmet], unmet
 
 
 def build() -> dict:
@@ -296,13 +324,21 @@ def build() -> dict:
         record["model_core_hours"] = model
         record["tau_percent"] = (round((measured - model) / model * 100, 1)
                                  if measured is not None else None)
-        passed, failures = verdict(record)
-        record["verdict"] = "PASS" if passed else "FAIL"
+        state, reason, failures, unmet = verdict(record)
+        record["verdict"] = state
+        record["reason_code"] = reason
         record["failures"] = failures
+        record["strict_table_unmet"] = unmet
+        record["strict_table_unmet_flag"] = state == "CONVERGED_HURRAY_STRICT_TABLE_UNMET"
         legs.append(record)
 
-    passed = sum(1 for leg in legs if leg["verdict"] == "PASS")
-    converged_cost = sum(leg["measured_core_hours"] or 0 for leg in legs if leg["verdict"] == "PASS")
+    by_state: dict[str, int] = {}
+    for leg in legs:
+        by_state[leg["verdict"]] = by_state.get(leg["verdict"], 0) + 1
+    converged_legs = [leg for leg in legs if leg["verdict"] in ("PASS", "CONVERGED_HURRAY_STRICT_TABLE_UNMET")]
+    failed_legs = [leg for leg in legs if leg["verdict"] == "FAIL"]
+    converged_cost = sum(leg["measured_core_hours"] or 0 for leg in converged_legs)
+    failed_cost = sum(leg["measured_core_hours"] or 0 for leg in failed_legs)
     total_cost = sum(leg["measured_core_hours"] or 0 for leg in legs if leg["measured_core_hours"])
     payload = OrderedDict([
         ("schema", "wp3.pilot_qc/v1"),
@@ -313,16 +349,23 @@ def build() -> dict:
         ("legs", legs),
         ("summary", OrderedDict([
             ("n_legs", len(legs)),
-            ("n_pass", passed),
-            ("n_fail", len(legs) - passed),
+            ("state_counts", dict(sorted(by_state.items()))),
+            ("n_pass", by_state.get("PASS", 0)),
+            ("n_hurray_strict_unmet", by_state.get("CONVERGED_HURRAY_STRICT_TABLE_UNMET", 0)),
+            ("n_fail", by_state.get("FAIL", 0)),
             ("total_measured_core_hours", round(total_cost, 3)),
             ("converged_measured_core_hours", round(converged_cost, 3)),
-            ("tier1_release", "NO" if passed < len(legs) else "YES"),
+            ("failed_attempt_core_hours", round(failed_cost, 3)),
+            ("tier1_release", "YES" if all(leg["verdict"] != "FAIL" for leg in legs) else "NO"),
+            ("threshold_sensitive", bool(by_state.get("CONVERGED_HURRAY_STRICT_TABLE_UNMET"))
+             and round(converged_cost, 3) != round(converged_cost - sum(
+                 leg["measured_core_hours"] or 0 for leg in converged_legs
+                 if leg["verdict"] == "CONVERGED_HURRAY_STRICT_TABLE_UNMET"), 3)),
         ])),
         ("notes", [
             "Slurm COMPLETED / ORCA TERMINATED NORMALLY 都不等于 accepted：判据是五项几何阈值 + AnFreq 完整 + 热化学 + 连通性。",
             "未收敛腿（SMD M−）的核时只代表一次失败尝试，不能当作收敛腿成本。",
-            "ORCA 对气相腿打出了 OPTIMIZATION RUN DONE，但最后一块收敛表仍有 ΔE/MAX step 超差 —— 与冻结五项阈值口径不一致，需裁决。",
+            "Lead 2026-11-28 裁决：不改 2e-7；对 HURRAY + 硬项全过、未过项 ⊆ {Energy change, MAX step} 的腿新增条件态 CONVERGED_HURRAY_STRICT_TABLE_UNMET（reason code HURRAY_STRICT_TABLE_UNMET），可进 Tier 1 但派生数字带 strict_table_unmet 标记；若排除它们改变 cost/ranking/翻转结论，标 THRESHOLD_SENSITIVE。",
         ]),
     ])
     return payload
@@ -334,24 +377,31 @@ def render_markdown(payload: dict) -> str:
     summary = payload["summary"]
     add("## 总判")
     add("")
-    add("- 腿数：%d；**PASS %d / FAIL %d**" % (summary["n_legs"], summary["n_pass"], summary["n_fail"]))
-    add("- 实测核时合计：**%.3f core-h**（其中收敛腿 %.3f）" % (
-        summary["total_measured_core_hours"], summary["converged_measured_core_hours"]))
-    add("- **Tier 1 放行：%s**" % summary["tier1_release"])
+    add("- 腿数：%d；**PASS %d / CONVERGED_HURRAY_STRICT_TABLE_UNMET %d / FAIL %d**" % (
+        summary["n_legs"], summary["n_pass"], summary["n_hurray_strict_unmet"], summary["n_fail"]))
+    add("- 实测核时合计：**%.3f core-h**（收敛腿 %.3f + 失败尝试 %.3f）" % (
+        summary["total_measured_core_hours"], summary["converged_measured_core_hours"],
+        summary["failed_attempt_core_hours"]))
+    add("- **THRESHOLD_SENSITIVE：%s**（HURRAY_STRICT_UNMET 腿是否改变结论；本表按 cost 判定）"
+        % ("YES" if summary["threshold_sensitive"] else "NO"))
+    add("- **Tier 1 放行：%s**（等 SMD 阴离子腿重跑结果）" % summary["tier1_release"])
     add("")
     add("## 逐腿")
     add("")
-    add("| 腿 | Slurm | Elapsed | 核时 | 模型 | τ | ORCA | OPT DONE | 五项 | 虚频 | 模式数/3N | Gibbs | 连通性 | 判定 |")
-    add("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    add("| 腿 | Slurm | Elapsed | 核时 | 模型 | τ | ORCA/HURRAY | OPT DONE | 五项 | 未过判据（实测 vs 阈值） | 虚频 | 模式数/3N | Gibbs | 连通性 | 状态 |")
+    add("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     for leg in payload["legs"]:
         freq = leg["frequency"]
         expected = 3 * leg["n_atoms"] if leg["n_atoms"] else None
-        add("| %s | %s | %s | %s | %.3f | %s%% | %s | %s | %d/%d | %s | %s/%s | %s | %s | **%s** |" % (
+        unmet = "; ".join("%s %.3g > %.3g" % (item["criterion"], abs(item["value"]), item["tolerance"])
+                          for item in leg["strict_table_unmet"]) or "-"
+        add("| %s | %s | %s | %s | %.3f | %s%% | %s/%s | %s | %d/%d | %s | %s | %s/%s | %s | %s | **%s** |" % (
             leg["leg"], leg["slurm_state"], leg["elapsed"], leg["measured_core_hours"],
             leg["model_core_hours"], leg["tau_percent"],
             "Y" if leg["orca_terminated_normally"] else "N",
+            "Y" if leg.get("hurray") else "N",
             "Y" if leg["optimization_run_done"] else "N",
-            leg["criteria_yes"], leg["criteria_expected"],
+            leg["criteria_yes"], leg["criteria_expected"], unmet,
             "-" if leg["imaginary_modes"] is None else leg["imaginary_modes"],
             freq["mode_count"], expected or "-",
             "-" if leg["gibbs_eh"] is None else "Y",
@@ -359,15 +409,20 @@ def render_markdown(payload: dict) -> str:
             leg["verdict"],
         ))
     add("")
-    add("## 失败明细（不静默）")
+    add("## 未过项明细（不静默）")
     add("")
     for leg in payload["legs"]:
         if leg["verdict"] == "PASS":
             continue
-        add("### %s（%s）" % (leg["leg"], leg["job_id"]))
+        add("### %s（%s）— %s / %s" % (leg["leg"], leg["job_id"], leg["verdict"], leg["reason_code"]))
         add("")
         for failure in leg["failures"]:
-            add("- %s" % failure)
+            add("- HARD: %s" % failure)
+        for item in leg["strict_table_unmet"]:
+            add("- STRICT_TABLE_UNMET: %s = %s（阈值 %s）" % (
+                item["criterion"], item["value"], item["tolerance"]))
+        if leg["verdict"] == "CONVERGED_HURRAY_STRICT_TABLE_UNMET":
+            add("- 派生数字必须带 `strict_table_unmet` 标记；是否改变结论见 THRESHOLD_SENSITIVE")
         add("")
     add("## 口径说明")
     add("")
