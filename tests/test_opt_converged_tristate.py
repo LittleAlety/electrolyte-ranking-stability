@@ -12,6 +12,7 @@
 - `wp2_progress._frozen_accepted` 曾经 `row.get("opt_converged", "true")`（缺键即真）；
 - `verify_archive.derive` 曾经把"没有 Opt 段"写成 `"false"`（断言失败而不是未验证）。
 """
+import json
 import sys
 from pathlib import Path
 
@@ -158,3 +159,61 @@ def test_verify_archive_keeps_legacy_registration_comparable():
     assert va.same_value("true", "PASS", "opt_converged") is True
     assert va.same_value("false", "FAIL", "opt_converged") is True
     assert va.same_value("true", "UNKNOWN", "opt_converged") is False
+
+
+# ---------------------------------------------------------------------------
+# 第四态：ORCA 已 HURRAY，但冻结五判据至少一条未过（2026-11-28）
+# ---------------------------------------------------------------------------
+WITHIN_FROZEN_TABLE = {
+    "energy_change_eh": 1e-8,
+    "max_gradient_eh_bohr": 1e-5,
+    "rms_gradient_eh_bohr": 1e-6,
+    "max_step_bohr": 1e-4,
+    "rms_step_bohr": 5e-5,
+}
+
+
+def test_converged_hurray_strict_table_unmet_is_never_a_pass():
+    """HURRAY + ΔE 1.05e-6 Eh > 冻结 2e-7 ⇒ 新状态；逐条记录未过项；绝不算通过。"""
+    limits = qc.strict_table_thresholds()
+    measured = dict(WITHIN_FROZEN_TABLE, energy_change_eh=1.05e-6)
+    verdict = qc.evaluate_strict_table(measured)
+
+    assert verdict["status"] == qc.STRICT_TABLE_UNMET
+    assert verdict["reason"] == "STRICT_TABLE_ITEM_UNMET"
+    assert [item["item"] for item in verdict["unmet"]] == ["energy_change_eh"]
+    assert verdict["unmet"][0]["threshold"] == float(limits["TolE_Eh"])
+    assert verdict["unmet"][0]["measured"] == 1.05e-6
+    assert verdict["unmet"][0]["unit"] == "Eh"
+    # 状态与通过性：与 FAIL 同效，不得通过
+    assert qc.is_pass(verdict["status"]) is False
+    assert qc.coerce_status(qc.STRICT_TABLE_UNMET) == qc.STRICT_TABLE_UNMET
+    assert qc.strict_table_flag(verdict["status"]) is True
+
+
+def test_strict_table_met_passes_and_unmeasured_is_unknown():
+    """五项全在阈值内才 PASS；缺项一律 UNKNOWN（不得把 HURRAY 当通过）。"""
+    assert qc.evaluate_strict_table(WITHIN_FROZEN_TABLE)["status"] == "PASS"
+    assert qc.evaluate_strict_table(WITHIN_FROZEN_TABLE)["reason"] == "STRICT_TABLE_MET"
+
+    partial = qc.evaluate_strict_table({"energy_change_eh": 1e-8})
+    assert partial["status"] == "UNKNOWN"
+    assert partial["reason"] == "STRICT_TABLE_NOT_EVALUATED"
+    assert qc.is_pass(partial["status"]) is False
+
+
+def test_state_machine_config_and_module_agree_and_only_pass_passes():
+    """config 的 states/reason_codes 与模块实现一致；四个状态里只有 PASS 能过验收门。"""
+    config = json.loads((REPO / "config" / "qc_state_machine_v1.json").read_text(encoding="utf-8"))
+    assert set(config["states"]) == set(qc.STATES)
+    assert qc.STRICT_TABLE_UNMET in config["states"]
+    for status in qc.STATES:
+        assert qc.is_pass(status) is (status == "PASS"), status
+    for code in ("STRICT_TABLE_ITEM_UNMET", "STRICT_TABLE_NOT_EVALUATED", "STRICT_TABLE_MET"):
+        assert code in config["reason_codes"], code
+    # 新状态没有 legacy 投影（不得压回 true/false/空）
+    assert config["legacy_migration"]["converged_hurray_strict_table_unmet"][
+        "has_legacy_projection"] is False
+    # 下游标记规则在位
+    assert "strict_table_unmet" in config["consumer_rules"]["downstream_flags"]
+    assert "THRESHOLD_SENSITIVE" in config["consumer_rules"]["downstream_flags"]

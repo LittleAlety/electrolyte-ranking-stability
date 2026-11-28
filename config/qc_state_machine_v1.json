@@ -1,6 +1,22 @@
 {
   "schema": "qc_state_machine/v1",
   "generated_utc": "2026-11-26",
+  "revision": "2026-11-28-r2",
+  "revision_log": [
+    {
+      "date": "2026-11-28",
+      "revision": "2026-11-28-r2",
+      "change": "add status CONVERGED_HURRAY_STRICT_TABLE_UNMET (+ reason code STRICT_TABLE_ITEM_UNMET, precedence item, consumer flags strict_table_unmet / THRESHOLD_SENSITIVE)",
+      "does_not_change": "既有 PASS/FAIL/UNKNOWN 的定义、legacy_migration 的 UNKNOWN 映射、任何冻结表数值、任何冻结阈值",
+      "why": "WP3 pilot 实测：气相腿在 ~1e-6 Eh 振荡而 ORCA 仍报收敛，冻结的 ΔE 2e-7 低于该体系 SCF 噪声，属规格不可达而非计算失败。不改判据，只把『已收敛但未过更严表格』如实单列，且不得被当成通过。"
+    },
+    {
+      "date": "2026-11-26",
+      "revision": "2026-11-26-r1",
+      "change": "add reduction_state_electron_count_qc (Lead t6 review approval: versioned, non-retroactive)",
+      "does_not_change": "opt_converged 三态状态机、协议层级、既有 label"
+    }
+  ],
   "scope": "opt_converged / Opt 收敛 QC 与 Opt 等级协议层级（WP0-B）",
   "authority": {
     "owner_decision": "OD-1 (TightOpt = legacy/pilot), OD-2 (60 rows -> NOT_VERIFIED / OPT_SECTION_MISSING)",
@@ -23,6 +39,18 @@
       "acceptance": "不得通过；该腿按失败处理",
       "evidence_required": ["canonical log path", "matched marker"]
     },
+    "CONVERGED_HURRAY_STRICT_TABLE_UNMET": {
+      "meaning": "ORCA 已报收敛（HURRAY / THE OPTIMIZATION HAS CONVERGED / OPTIMIZATION RUN DONE），但冻结五判据里至少一条未过",
+      "acceptance": "**不得通过**（is_pass 返回 False）；也不是 FAIL——计算没失败，是更严的冻结表格在该体系上不可达",
+      "evidence_required": [
+        "canonical log path",
+        "matched convergence marker",
+        "未过项逐条：item / measured / threshold / unit"
+      ],
+      "measured_example": "Energy change = 1.05e-6 Eh vs 冻结阈值 2e-7 Eh ⇒ 该项未过，状态即本状态",
+      "is_not": "既不是 PASS 也不是 FAIL；不得用 false 表示它，也不得因为 HURRAY 就升格为 PASS",
+      "downstream": "凡用这类腿算出的 cost / ranking / 翻转，必须带 `strict_table_unmet` 标记；若把这类腿排除后结论会变，单列 `THRESHOLD_SENSITIVE`"
+    },
     "UNKNOWN": {
       "meaning": "没有 Opt 段 / 日志为空或读不到 / 有 Opt 段但无结论 / 字段缺失",
       "acceptance": "不得通过，也不得判为失败——只能登记为未验证",
@@ -35,7 +63,10 @@
     "2. PASS 标记优先于'有 Opt 段'的弱证据",
     "3. 有 Opt 段但无任何结论 => UNKNOWN / OPT_SECTION_WITHOUT_VERDICT",
     "4. 无 Opt 段 => UNKNOWN / OPT_SECTION_MISSING",
-    "5. 空日志或读不到 => UNKNOWN / EMPTY_LOG 或 LOG_UNREADABLE"
+    "5. 空日志或读不到 => UNKNOWN / EMPTY_LOG 或 LOG_UNREADABLE",
+    "6. 读到收敛声明**且**冻结五判据逐项比对后至少一项超阈值 => CONVERGED_HURRAY_STRICT_TABLE_UNMET（在任何验收门上与 FAIL 同效：不得通过）",
+    "7. 读到收敛声明**且**五项全在阈值内 => PASS（唯一可通过验收门的状态）",
+    "8. 尚未做逐项比对（只有 HURRAY 没有数值表）=> 不得记 PASS，按 UNKNOWN 处理并标 reason=STRICT_TABLE_NOT_EVALUATED"
   ],
   "detection_markers": {
     "pass": [
@@ -62,11 +93,17 @@
     "EMPTY_LOG",
     "LOG_UNREADABLE",
     "XTB_OPTOK_MARKER",
-    "NO_OPT_STAGE"
+    "NO_OPT_STAGE",
+    "STRICT_TABLE_ITEM_UNMET",
+    "STRICT_TABLE_NOT_EVALUATED",
+    "STRICT_TABLE_MET"
   ],
   "reason_code_notes": {
-    "XTB_OPTOK_MARKER": "xTB 的成功标记文件 `.xtboptok` 存在、且日志里没有显式失败声明 ⇒ PASS。标记来自 xTB 自身，不是我们的推断；日志若有 `DID NOT CONVERGE`，FAIL 优先。",
-    "NO_OPT_STAGE": "该作业按构造没有 Opt 段（单点/SP 作业）⇒ UNKNOWN。既不是'读过但没有结论'（OPT_SECTION_WITHOUT_VERDICT），更不是 False。"
+    "XTB_OPTOK_MARKER": "xTB 的成功标记文件 `.xtbopt.ok` 存在、且日志里没有显式失败声明 ⇒ PASS。标记来自 xTB 自身，不是我们的推断；日志若有 `DID NOT CONVERGE`，FAIL 优先。",
+    "NO_OPT_STAGE": "该作业按构造没有 Opt 段（单点/SP 作业）⇒ UNKNOWN。既不是'读过但没有结论'（OPT_SECTION_WITHOUT_VERDICT），更不是 False。",
+    "STRICT_TABLE_ITEM_UNMET": "ORCA 已报收敛，但冻结五判据至少一项超阈值 ⇒ CONVERGED_HURRAY_STRICT_TABLE_UNMET。必须随状态一起记录未过项清单（item/measured/threshold/unit），例如 Energy change 1.05e-6 Eh vs 2e-7 Eh。",
+    "STRICT_TABLE_NOT_EVALUATED": "有收敛声明但手里没有五项数值可比对 ⇒ 不得记 PASS，按 UNKNOWN 处理并显式标注『未做逐项比对』，避免把 HURRAY 当成通过。",
+    "STRICT_TABLE_MET": "五项都在冻结阈值内 ⇒ PASS（唯一可通过验收门的路径）。阈值取自 orca_derivative_policy.VERY_TIGHT_THRESHOLDS，本文件不复制数值。"
   },
   "producers": {
     "rule": "每个写 opt_converged 的写入端都必须同时写 opt_converged_status/_reason，并复用 scripts/production/validation/opt_converged_qc.py；不得自建标记表",
@@ -82,12 +119,19 @@
     "forbidden": [
       "row.get('opt_converged', 'true')  —— 缺键默认成真（fail-open），已在本轮修掉",
       "把 opt_converged='true' 硬编码进导入器 —— 空值转真值的源头",
-      "把 UNKNOWN 写成 'false' —— 那会把'没验过'说成'验过且失败'"
+      "把 UNKNOWN 写成 'false' —— 那会把'没验过'说成'验过且失败'",
+      "把 CONVERGED_HURRAY_STRICT_TABLE_UNMET 当作 PASS（HURRAY 不等于过冻结表格）"
     ],
     "required": [
       "每个拒绝分支都要带 reason code",
-      "三态字段名 opt_converged_status；原因字段名 opt_converged_reason"
-    ]
+      "三态字段名 opt_converged_status；原因字段名 opt_converged_reason",
+      "CONVERGED_HURRAY_STRICT_TABLE_UNMET 必须随行带未过项清单（item/measured/threshold/unit），不能只写一个状态字符串"
+    ],
+    "downstream_flags": {
+      "strict_table_unmet": "凡用 CONVERGED_HURRAY_STRICT_TABLE_UNMET 腿算出的 cost / ranking / 翻转标签，必须带此标记（可回溯到腿与未过项）",
+      "THRESHOLD_SENSITIVE": "若把这类腿排除后结论会变（排序、翻转方向、accepted 集合），该结论单列 THRESHOLD_SENSITIVE，并在正文写明'结论依赖规格不可达的腿'",
+      "rule": "两个标记都不得替代正式标签；它们是附加披露，不改任何冻结判定"
+    }
   },
   "legacy_migration": {
     "column": "opt_converged (legacy)",
@@ -98,7 +142,12 @@
       "missing_key": "MISSING"
     },
     "rule": "legacy 'true' 不升级为 PASS；必须用 canonical log 重新判一次，判出 PASS 才升",
-    "current_state": "outputs/physics_completion/free_states/production_qc.csv 的 60 行仍是 legacy 'true'；已由 WP0-B 账本逐行重判为 UNKNOWN，但【未就地改写这张正式生产表】——改写需 Lead 授权"
+    "current_state": "outputs/physics_completion/free_states/production_qc.csv 的 60 行仍是 legacy 'true'；已由 WP0-B 账本逐行重判为 UNKNOWN，但【未就地改写这张正式生产表】——改写需 Lead 授权",
+    "converged_hurray_strict_table_unmet": {
+      "has_legacy_projection": false,
+      "why": "legacy 列只有 true/false/空三种表达，无法表达'已收敛但未过冻结表格'。本状态只能出现在 opt_converged_status 列，不得压回 legacy（压回去就等于把规格问题藏成 true）",
+      "legacy_values_untouched": "true/false/空 与 missing_key 的映射保持不变（UNKNOWN 的映射也不动）"
+    }
   },
   "terminated_field_plan": {
     "current_defect": "wp2_progress._frozen_accepted 用 row.get('terminated', 'true')：缺键默认成真（fail-open）。与已修的 opt_converged 是同一形态的错误，只是字段不同。",
@@ -140,5 +189,75 @@
     "canonical_wp2_production_logs_with_opt_section": 0,
     "canonical_wp2_production_logs": 60,
     "conclusion": "60 条规范生产日志没有一条含 Opt 段 ⇒ 全部 UNKNOWN；旧表的 true 没有任何日志支撑"
+  },
+  "measured_evidence_2026_11_28": {
+    "schema": "strict_table_unmet_evidence/v1",
+    "source": "outputs/physics_completion_v2/wp0b_opt_qc/strict_table_unmet_audit.csv（逐腿：五项实测 vs 冻结阈值）",
+    "legs_scanned": 48,
+    "status_counts": {
+      "CONVERGED_HURRAY_STRICT_TABLE_UNMET": 48,
+      "PASS": 0,
+      "UNKNOWN": 0
+    },
+    "unmet_item_counts": {
+      "energy_change_eh": 45,
+      "max_gradient_eh_bohr": 30,
+      "rms_gradient_eh_bohr": 41,
+      "max_step_bohr": 46,
+      "rms_step_bohr": 44
+    },
+    "thresholds_used": "orca_derivative_policy.VERY_TIGHT_THRESHOLDS（冻结表；本文件不复制数值）",
+    "critical_caveat": "这 48 条腿的生产者日志自身打印的收敛公差是 TightOpt 一套（例如 Energy change 公差 1.0e-6 Eh），而本审计拿的是冻结 VeryTight 表（TolE 2e-7）。因此『48/48 未过』首先证明的是**现有生产层全是 legacy TightOpt、按冻结表逐项看全部不达标**，不能据此断言『VeryTight 规格在该体系上不可达』——要证明规格不可达，需要一条真正的 VeryTightOpt 运行表，当前数据里没有任何一条。",
+    "threshold_sensitive": "48/48 都落在本状态 ⇒ 若把它们全部排除，生产层为空。因此任何依赖生产层的结论都属于 THRESHOLD_SENSITIVE（披露用），不能把『剔除这批腿』当成让结论更干净的操作。",
+    "downstream_action": "凡用这批腿算出的 cost / ranking / 翻转，必须带 strict_table_unmet；报告须写明其层级是 TightOpt vs 冻结 VeryTight 表的差距，而不是计算失败。"
+  },
+  "reduction_state_electron_count_qc": {
+    "schema": "reduction_state_electron_count_qc/v1",
+    "added_utc": "2026-11-26",
+    "authority": "Lead decision 2026-11-26 (t6 review): approved, versioned, non-retroactive",
+    "scope": "还原态（M− / Li-centered reduced species）的电子数身份 QC",
+    "trigger": {
+      "leg": "C06_M_minus_S2_SMD",
+      "molecule": "FEC",
+      "state": "M_minus",
+      "setting": "S2 (wB97X-D4/def2-TZVPD, SMD acetonitrile)",
+      "evidence": "LOEWDIN FINDS 63.3874148 ELECTRONS INSTEAD OF 55; final SP energy -332.921334651624 Eh (≈ +2966 eV above neutral); SCF 338 cycles; HOMO-LUMO gap 0.009 Eh",
+      "interpretation": "多余电子进入弥散连续态的变分塌缩，不是分子阴离子；仅看总能量会把 +2966 eV 的伪态当成一个数"
+    },
+    "states": {
+      "PASS": "还原态正常终止，且 ORCA 6 未打印 Löwdin 电子数不符警告（或显式匹配）",
+      "INVALID_SPURIOUS": "ORCA 打印 'LOEWDIN FINDS X ELECTRONS INSTEAD OF Y' 且 X != Y ⇒ unbound_anion_spurious_state",
+      "UNKNOWN": "无 Löwdin 数据（旧 ORCA / 日志缺失）⇒ 不得视为通过（fail-closed）"
+    },
+    "criterion": "还原态名义电子数 NEL 与 Löwdin 积分电子数比较；不等 ⇒ invalid_for_decision，排除出决策统计。ORCA 6 只在不等时打印警告，因此『无警告』在该版本下等价于匹配。",
+    "reason_codes": ["UNBOUND_ANION_SPURIOUS_STATE", "LOEWDIN_MISSING", "ELECTRON_COUNT_MATCH"],
+    "fail_closed": true,
+    "consumer_rule": "INVALID_SPURIOUS 或 UNKNOWN 的还原态腿不得进入任何决策统计（排序、校准、回归）；只可用于失败/限制登记",
+    "producer_rule": "新还原态作业必须写 reduction_state_electron_count_qc_status/_reason，不得只写能量",
+    "non_retroactive": {
+      "rule": "不追溯改写既有 label；已受影响的腿单列，其余逐条补检",
+      "affected_legs": [
+        {
+          "job_id": "C06_M_minus_S2_SMD",
+          "molecule": "FEC",
+          "state": "M_minus",
+          "setting": "S2",
+          "flag": "unbound_anion_spurious_state",
+          "energy_eh": -332.921334651624,
+          "loewdin_found": 63.3874148,
+          "loewdin_expected": 55,
+          "scf_cycles": 338
+        }
+      ]
+    },
+    "rescan_2026_11_26": {
+      "scope": "outputs/week4,5,8,15,16,18,20 + work/wp1_audit_20261126/new_runs; 还原态日志（anion / M_minus / reduced）",
+      "n_logs": 419,
+      "pass_loewdin_absent": 418,
+      "hit_spurious": 1,
+      "no_loewdin_data": 0,
+      "ledger": "work/wp1_audit_20261126/reduction_state_electron_count_check.csv",
+      "summary": "work/wp1_audit_20261126/reduction_state_electron_count_summary.json"
+    }
   }
 }

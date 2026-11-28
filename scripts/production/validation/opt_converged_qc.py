@@ -43,6 +43,24 @@ import re
 
 TRISTATE = ("PASS", "FAIL", "UNKNOWN")
 
+#: 第四态（2026-11-28）：ORCA 已报收敛，但冻结五判据至少一条未过。
+#: 它**不是**通过——`is_pass()` 只认 "PASS"。存在理由：WP3 pilot 实测气相腿在 ~1e-6 Eh 振荡
+#: 而 ORCA 仍判收敛，冻结的 ΔE 2e-7 低于该体系 SCF 噪声，属**规格不可达**而非计算失败；
+#: 把"已收敛但未过更严表格"如实单列，既不改判据，也不把它说成失败。
+STRICT_TABLE_UNMET = "CONVERGED_HURRAY_STRICT_TABLE_UNMET"
+
+#: 全部合法状态（TRISTATE 保留给仍按三态写的调用方，向后兼容）
+STATES = TRISTATE + (STRICT_TABLE_UNMET,)
+
+#: 冻结五判据的测量键 → 阈值键（阈值来自 orca_derivative_policy.VERY_TIGHT_THRESHOLDS，不复制数值）
+STRICT_TABLE_ITEMS = (
+    ("energy_change_eh", "TolE_Eh", "Eh"),
+    ("max_gradient_eh_bohr", "TolMaxG_Eh_per_Bohr", "Eh/bohr"),
+    ("rms_gradient_eh_bohr", "TolRMSG_Eh_per_Bohr", "Eh/bohr"),
+    ("max_step_bohr", "TolMaxD_Bohr", "bohr"),
+    ("rms_step_bohr", "TolRMSD_Bohr", "bohr"),
+)
+
 #: 收敛声明。ORCA 与 xTB 各一种说法，都来自实测日志。
 PASS_MARKERS = (
     "THE OPTIMIZATION HAS CONVERGED",
@@ -205,20 +223,77 @@ def legacy_claim(value):
 
 
 def coerce_status(value):
-    """把任意来源（三态字符串 / legacy 布尔 / 缺省）折成三态，**不含通过性判断**。
+    """把任意来源（状态字符串 / legacy 布尔 / 缺省）折成合法状态，**不含通过性判断**。
 
     legacy ``"true"`` 折成 ``UNKNOWN`` 而**不是** ``PASS``：那是一句声称，
     没有日志支撑就不许升级。这一点与 ``is_pass`` 一致。
+    ``CONVERGED_HURRAY_STRICT_TABLE_UNMET`` 原样保留（它本身就是一个状态，不折叠）。
     """
     if isinstance(value, str):
         upper = value.strip().upper()
-        if upper in TRISTATE:
+        if upper in STATES:
             return upper
         if upper in ("TRUE",):
             return "UNKNOWN"
         if upper in ("FALSE",):
             return "FAIL"
     return "UNKNOWN"
+
+
+def strict_table_thresholds():
+    """冻结五判据阈值（单一来源：orca_derivative_policy.VERY_TIGHT_THRESHOLDS）。
+
+    不在本模块复制数值——复制就会与冻结口径漂移。导入失败时**抛错**而不是回退默认值。
+    """
+    try:
+        from orca_derivative_policy import VERY_TIGHT_THRESHOLDS
+    except ImportError:                     # 直接按路径加载本模块（测试）时补一次 sys.path
+        import os
+        import sys
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from orca_derivative_policy import VERY_TIGHT_THRESHOLDS
+    return dict(VERY_TIGHT_THRESHOLDS)
+
+
+def evaluate_strict_table(measured, thresholds=None):
+    """五项逐条比对冻结表格，返回 ``{status, reason, unmet, evaluated, missing}``。
+
+    判定语义（与 ORCA 收敛表一致，比较的是**绝对值**）：
+
+    - 任何一项缺失 ⇒ ``UNKNOWN / STRICT_TABLE_NOT_EVALUATED``（不得记 PASS）；
+    - 全部在阈值内 ⇒ ``PASS / STRICT_TABLE_MET``；
+    - 至少一项超阈值 ⇒ ``CONVERGED_HURRAY_STRICT_TABLE_UNMET / STRICT_TABLE_ITEM_UNMET``，
+      并在 ``unmet`` 里逐条给 ``item / measured / threshold / unit``（例如
+      ``Energy change 1.05e-6 Eh vs 2e-7``）。
+
+    **只做判定，不改任何冻结阈值、不把结果写回任何冻结表。**
+    """
+    limits = thresholds or strict_table_thresholds()
+    unmet, evaluated, missing = [], [], []
+    for key, threshold_key, unit in STRICT_TABLE_ITEMS:
+        value = measured.get(key) if hasattr(measured, "get") else None
+        if value is None or value == "":
+            missing.append(key)
+            continue
+        value = float(value)
+        threshold = float(limits[threshold_key])
+        evaluated.append({"item": key, "measured": value, "threshold": threshold, "unit": unit})
+        if abs(value) > threshold:
+            unmet.append({"item": key, "measured": value, "threshold": threshold,
+                          "unit": unit, "excess": abs(value) - threshold})
+    if missing:
+        return {"status": "UNKNOWN", "reason": "STRICT_TABLE_NOT_EVALUATED",
+                "unmet": unmet, "evaluated": evaluated, "missing": missing}
+    if unmet:
+        return {"status": STRICT_TABLE_UNMET, "reason": "STRICT_TABLE_ITEM_UNMET",
+                "unmet": unmet, "evaluated": evaluated, "missing": []}
+    return {"status": "PASS", "reason": "STRICT_TABLE_MET",
+            "unmet": [], "evaluated": evaluated, "missing": []}
+
+
+def strict_table_flag(value):
+    """下游标记用：该状态是否必须带 ``strict_table_unmet`` 标记。"""
+    return coerce_status(value) == STRICT_TABLE_UNMET
 
 
 def qc_fields(row):
@@ -235,7 +310,7 @@ def qc_fields(row):
     —— 那正是本轮要修掉的 fail-open 形态。
     """
     status = row.get("opt_converged_status") if hasattr(row, "get") else None
-    if isinstance(status, str) and status.strip().upper() in TRISTATE:
+    if isinstance(status, str) and status.strip().upper() in STATES:
         status = status.strip().upper()
         reason = row.get("opt_converged_reason") or "FIELD_MISSING"
         return status, reason
