@@ -183,39 +183,75 @@
     "meaning": "hpxg and the Aliyun VPS agree to the last digit; the BLAS/provenance concern I raised for offloading S4 is empirically negligible"
   },
   "motif_leg": {
-    "status": "RETRY_SUBMITTED_PENDING",
-    "original_failure": {
-      "status": "FAILED_INPUT_ERROR",
-      "wall_s": 1,
-      "error": "Invalid assignment in GEOM block line 8: Last token VERYTIGHT",
-      "cause": "ORCA 6.1.1 rejects '%geom Convergence VeryTight'"
-    },
-    "fix": {
-      "input": "! wB97X-D4 def2-TZVPD Opt VeryTightOpt TightSCF SlowConv SMD(acetonitrile)",
-      "references": "v3.0 7.2 (Opt VeryTightOpt); the %geom Convergence block removed",
-      "everything_else": "unchanged: q=2 m=2, def2-TZVPD, SMD(acetonitrile), Opt only, no AnFreq",
-      "local_input_sha256": "277946dc03233e7cc3f346435e43b58ae54d7cedf3a474a3ce6b65e354fa5bbb",
-      "local_sbatch_sha256": "6b744f50d0f72d82ec31cedfbbf60b537bd57c98b45f88ab7091f887298f55dd",
-      "geometry_sha256": "489191a8416b03645461199a8b6ea9ca68b4e3d1c9164fdef70a827564df218e"
-    },
-    "retry_job": {
+    "status": "COMPLETED_NOT_CONVERGED",
+    "job": {
       "job_id": "4662307",
       "name": "wp4_sl_motif_v4",
       "cores": 4,
-      "wall": "24:00:00",
-      "workdir": "$HOME/project/wp4_motif_retry",
-      "submitted_at": "2026-11-28T15:04:10+08:00",
-      "state": "PENDING (QOSMaxCpuPerUserLimit)",
-      "why_not_48h": "hpxg caps a single job at 24:00:00; the bridge rejected --time 48:00:00"
+      "elapsed": "03:04:41",
+      "core_hours": 12.312,
+      "wall_limit": "24:00:00",
+      "exit": "0:0",
+      "termination": "ORCA TERMINATED NORMALLY",
+      "run_time_reported": "0d 3h 4m 38s"
     },
-    "old_file_isolation": {
-      "motif_leg_dir_before": "contained only inputs (11-27 13:30) -- NO 03:23 files were in this leg",
-      "failed_v1_outputs": "moved to ~/project/C14__LiM_2plus__motif_check/attempt/stale_failed_1126/ (job.out/job.err, mtime 11-28 11:26, kept for audit)",
-      "retry_runs_in": "~/project/wp4_motif_retry/ -- a fresh directory, so a stale output cannot be mistaken for this leg's result",
-      "03h23_batch": "those 10 job.out files live in the S4 leg dirs and were all overwritten by job 4661341 (verified by mtime)"
+    "artifacts": {
+      "job_out_mtime": "2026-11-28 19:28:55 (this job; nothing stale -- the retry ran in a fresh dir)",
+      "job_xyz_mtime": "2026-11-28 19:28:51",
+      "job_out_sha256": "7de8759b290e351732f551e1ffafae5749fb29fab8de65324337b5ab54538512",
+      "job_xyz_sha256": "7bd1ae00cc90b89a684249f4c93f9c4b4552bd7990311b1fc22dd77f1e93d5a0",
+      "start_geometry_sha256": "489191a8416b03645461199a8b6ea9ca68b4e3d1c9164fdef70a827564df218e",
+      "n_atoms": 16,
+      "symbols": "OSOCCCCHHHHHHHHLi"
     },
-    "analysis_ready": "scripts/wp4_li_coordination/compute_geometry_axis.py <remote job.out>",
-    "verdict": "pending -- geometry axis stays UNRESOLVED until this leg lands"
+    "convergence": {
+      "converged": false,
+      "why": "50 geometry cycles (ORCA default cap) then 'The optimization did not converge'",
+      "last_block": {
+        "energy_change": "-1.897e-05 (tol 2.0e-07) FAIL",
+        "rms_gradient": "1.916e-04 (tol 8.0e-06) FAIL",
+        "max_gradient": "6.668e-04 (tol 3.0e-05) FAIL",
+        "rms_step": "9.853e-03 (tol 1.0e-04) FAIL",
+        "max_step": "3.556e-02 (tol 2.0e-04) FAIL",
+        "note": "all five frozen thresholds violated by 20-40x"
+      },
+      "energy_trace": "first -713.278802, last -713.299218 Eh; not monotone (it oscillates within ~5e-5 Eh)"
+    },
+    "frequency_check": "NOT MEASURED -- the leg is Opt-only by the approved Wave 1 scope (no AnFreq), so 'no imaginary frequency' cannot be claimed.  Non-convergence already disqualifies it as a minimum.",
+    "geometry_integrity": {
+      "molecule_fragmented": false,
+      "heavy_components": 1,
+      "li_attachment": "intact",
+      "li_donor_contact": "O0 1.96 A (single contact)",
+      "motif_evolution": "start = bidentate (O0 2.048, O2 2.057, S 2.505) -> final = monodentate-like (O0 1.96 only); the xTB-selected bidentate alternative collapses toward a monodentate arrangement at the production level",
+      "species_unchanged": "same 16 atoms, same atom order, no bond broken"
+    },
+    "numbers": {
+      "E_S2_SL_LiM_plus_eh": -713.610113579,
+      "E_S2_prod_LiM_2plus_eh": -713.298218355,
+      "E_alt_nonconverged_eh": -713.299217798,
+      "S_Li_SL_prod_ev": 8.4871,
+      "S_Li_SL_alt_upper_bound_ev": 8.4599,
+      "delta_S_Li_ev": -0.0272,
+      "D_Sf_S2_ev": -0.5293,
+      "D_SLi_prod_ev": 0.1984,
+      "D_SLi_alt_lower_bound_ev": 0.2256,
+      "h_geometry_lower_bound_ev": 0.0136,
+      "h_total_at_bound_ev": 0.0991
+    },
+    "verdict": "GEOMETRY_AXIS_UNRESOLVED",
+    "verdict_reason": "the alternative-motif leg did not converge under the frozen VeryTightOpt criteria (5/5 thresholds violated, cycle cap hit), so there is no MEASURED geometry-axis value; a non-converged energy is not a minimum and may not be used as one",
+    "rigorous_one_sided_bound": {
+      "statement": "E(converged) <= E(non-converged) => S_Li(SL, alt) <= 8.4599 eV => D_SLi(DEC|SL) >= 0.2256 eV and h_geometry >= 0.0136 eV",
+      "why_the_interval_survives_any_completion": "D_SLi = 0.1984 + 2*h_geometry and h_total = 0.0855 + h_geometry, so |D| > h_total for every h_geometry >= 0",
+      "reading": "the unresolved flag is a MISSING MEASUREMENT, not a 'could go either way' -- in the tested direction the alternative motif can only strengthen the DEC|SL flip",
+      "not_a_certification": "a bound is not a measurement; the pre-registered rule needs the latter"
+    },
+    "retry_options": [
+      "raise the geometry cycle cap (%geom MaxIter 200) and rerun (~3 h, may still crawl because the energy is oscillating, not descending)",
+      "first optimise the motif at a looser level (TightOpt) then VeryTightOpt from there",
+      "accept that the xTB bidentate alternative has no distinct minimum at the production level (the collapse above is evidence for that)"
+    ]
   },
-  "certification_scope": "method + numerical axis (geometry axis pending: motif leg 4662307)"
+  "certification_scope": "method + numerical axis (2/2 certified); geometry axis GEOMETRY_AXIS_UNRESOLVED"
 }
