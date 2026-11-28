@@ -1,0 +1,41 @@
+WP6 Tier 1 -- AnFreq half of the split pair, DEC_LiMR_plus
+==========================================================
+
+Status: PREPARED ONLY, NOT SUBMITTED (2026-11-29, while job 4662315 runs Opt).
+
+Pair
+----
+Opt   : job 4662315 (running, 6:55 at prep time, restart from the 12 h TIMEOUT leg)
+AnFreq: this directory -- submit only after the Opt job terminates normally.
+
+Inputs are produced by the Opt job, not by hand
+-----------------------------------------------
+At job start the script copies out of ../restart_opt/:
+    job.xyz  -> geom.xyz   (the converged geometry; the script aborts if absent)
+    job.gbw  -> job.gbw    (optional starting guess; harmless if missing)
+
+Method
+------
+! wB97X-D4 def2-TZVPD AnFreq SMD(acetonitrile) TightSCF SlowConv
+
+copied verbatim from the frozen production inputs. There is deliberately NO qRRHO
+keyword: ORCA 6 uses qRRHO as the default thermochemistry method, the production
+inputs never spelled it out, and the downstream aggregator verifies the resulting
+qrrho flag. A stray qRRHO keyword would be unknown to ORCA and abort the run.
+
+Resources
+---------
+4 tasks (ORCA starts its own mpirun), %maxcore 2000, %pal nprocs 4, walltime 24 h
+(hpxg TIMELIMIT is 1 day; 48 h is not requestable on this account).
+
+Expected cost
+-------------
+Hessian share measured on the completed DMC_LiM_plus leg: COSX-Hessian dominates
+(325 s of ~366 s for 13 atoms). This complex is 35 atoms and its gradient-level COSX
+already costs 165.6 s/cycle, so expect roughly 2-3 h at 4 cores (~8-12 core-h).
+
+What to check afterwards
+------------------------
+- ORCA TERMINATED NORMALLY
+- zero imaginary frequencies (the grep in the sbatch reports the line count)
+- connectivity intact: the Li-O contacts must still match the Opt geometry
