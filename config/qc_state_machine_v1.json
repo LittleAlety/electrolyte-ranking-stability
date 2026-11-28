@@ -6,9 +6,9 @@
     {
       "date": "2026-11-28",
       "revision": "2026-11-28-r2",
-      "change": "add status CONVERGED_HURRAY_STRICT_TABLE_UNMET (+ reason code STRICT_TABLE_ITEM_UNMET, precedence item, consumer flags strict_table_unmet / THRESHOLD_SENSITIVE)",
-      "does_not_change": "既有 PASS/FAIL/UNKNOWN 的定义、legacy_migration 的 UNKNOWN 映射、任何冻结表数值、任何冻结阈值",
-      "why": "WP3 pilot 实测：气相腿在 ~1e-6 Eh 振荡而 ORCA 仍报收敛，冻结的 ΔE 2e-7 低于该体系 SCF 噪声，属规格不可达而非计算失败。不改判据，只把『已收敛但未过更严表格』如实单列，且不得被当成通过。"
+      "change": "add status CONVERGED_HURRAY_STRICT_TABLE_UNMET per Lead 2026-11-28 ruling: four fail-closed trigger conditions, reason code HURRAY_STRICT_TABLE_UNMET (canonical; STRICT_TABLE_ITEM_UNMET kept as deprecated alias), migration_table, field_contract aligned to wp3_pilot_qc_v1.json, consumer flags strict_table_unmet / THRESHOLD_SENSITIVE",
+      "does_not_change": "既有 PASS/FAIL/UNKNOWN 的定义、legacy_migration 的 UNKNOWN 映射、既有 60 腿的 UNKNOWN（非追溯）、任何冻结表数值、任何冻结阈值（ΔE 仍是 2e-7）",
+      "why": "Lead 2026-11-28 裁决：新增第三类非通过状态。WP3 pilot 实测 DMC/DME 气相 M 为 HURRAY + 硬项全过 + 仅 ΔE（或 ΔE 与 MAX step）超差；两条 SMD M− 因 MaxIter 用尽仍 FAIL。该状态可进 Tier 1，但派生数字必须带 strict_table_unmet。"
     },
     {
       "date": "2026-11-26",
@@ -40,16 +40,30 @@
       "evidence_required": ["canonical log path", "matched marker"]
     },
     "CONVERGED_HURRAY_STRICT_TABLE_UNMET": {
-      "meaning": "ORCA 已报收敛（HURRAY / THE OPTIMIZATION HAS CONVERGED / OPTIMIZATION RUN DONE），但冻结五判据里至少一条未过",
-      "acceptance": "**不得通过**（is_pass 返回 False）；也不是 FAIL——计算没失败，是更严的冻结表格在该体系上不可达",
+      "meaning": "ORCA 已报收敛（HURRAY + *** OPTIMIZATION RUN DONE ***）且硬项全过，但冻结五判据中未过的项 ⊆ {Energy change, MAX step}",
+      "acceptance": "**不得通过验收门**（is_pass 返回 False），但**可以进入 Tier 1**；所有派生数字必须带 `strict_table_unmet` 标记",
+      "trigger_conditions_fail_closed": [
+        "1) 日志有 `HURRAY` 且 `*** OPTIMIZATION RUN DONE ***`；无 MaxIter / did-not-converge 警告",
+        "2) 硬项全过：AnFreq 模式数 = 3N、虚频 = 0、`Final Gibbs free energy` 存在、末几何连通性与起点一致（1.3× 共价半径）",
+        "3) 未过的五项判据 ⊆ {`Energy change`, `MAX step`}；**梯度类（RMS/MAX gradient）或 `RMS step` 未过仍判 FAIL**",
+        "4) 冻结阈值不放松（ΔE 仍是 2e-7）；若候选腿自报的 tolerance 与冻结值不同 ⇒ FAIL / THRESHOLD_RELAXED"
+      ],
       "evidence_required": [
         "canonical log path",
-        "matched convergence marker",
-        "未过项逐条：item / measured / threshold / unit"
+        "hurray / optimization_run_done / max_cycle_warning 三个标记的实测值",
+        "硬项四项实测（mode_count vs 3N、imaginary_modes、gibbs_eh、connectivity_ok）",
+        "五项逐条：criterion / value / tolerance / converged"
       ],
-      "measured_example": "Energy change = 1.05e-6 Eh vs 冻结阈值 2e-7 Eh ⇒ 该项未过，状态即本状态",
-      "is_not": "既不是 PASS 也不是 FAIL；不得用 false 表示它，也不得因为 HURRAY 就升格为 PASS",
-      "downstream": "凡用这类腿算出的 cost / ranking / 翻转，必须带 `strict_table_unmet` 标记；若把这类腿排除后结论会变，单列 `THRESHOLD_SENSITIVE`"
+      "measured_example": "WP3 pilot DMC 气相 M：Energy change = -1.0455e-6 Eh vs 2e-7（其余四项过）⇒ 本状态；DME 气相 M：ΔE 6.98e-6、MAX step 2.99e-4 > 2e-4 ⇒ 本状态",
+      "is_not": "既不是 PASS 也不是 FAIL：计算与硬项都成立，达不到的是更严的五项表格；不得用 false 表示，也不得因 HURRAY 就升格 PASS",
+      "downstream": "派生 cost/ranking/翻转必须带 `strict_table_unmet`；若排除这些腿会改变结论，单列 `THRESHOLD_SENSITIVE`",
+      "field_contract": {
+        "source": "outputs/physics_completion/production/wp3_pilot_qc_v1.json（WP3 pilot，commit 6c14004）",
+        "leg_keys": ["hurray", "optimization_run_done", "max_cycle_warning", "n_atoms",
+                     "imaginary_modes", "gibbs_eh", "connectivity_ok",
+                     "frequency.mode_count", "criteria.<name>.{value,tolerance,converged}"],
+        "emits": ["verdict", "reason_code", "failures", "strict_table_unmet", "strict_table_unmet_flag"]
+      }
     },
     "UNKNOWN": {
       "meaning": "没有 Opt 段 / 日志为空或读不到 / 有 Opt 段但无结论 / 字段缺失",
@@ -94,16 +108,31 @@
     "LOG_UNREADABLE",
     "XTB_OPTOK_MARKER",
     "NO_OPT_STAGE",
-    "STRICT_TABLE_ITEM_UNMET",
+    "HURRAY_STRICT_TABLE_UNMET",
+    "HURRAY_ALL_CRITERIA_MET",
+    "HURRAY_HARD_ITEM_FAILED",
+    "HURRAY_UNMET_OUTSIDE_ALLOWED_SET",
+    "HURRAY_MARKER_MISSING",
+    "HURRAY_FIELDS_MISSING",
+    "THRESHOLD_RELAXED",
+    "STRICT_TABLE_MET",
     "STRICT_TABLE_NOT_EVALUATED",
-    "STRICT_TABLE_MET"
+    "STRICT_TABLE_ITEM_UNMET"
   ],
   "reason_code_notes": {
     "XTB_OPTOK_MARKER": "xTB 的成功标记文件 `.xtbopt.ok` 存在、且日志里没有显式失败声明 ⇒ PASS。标记来自 xTB 自身，不是我们的推断；日志若有 `DID NOT CONVERGE`，FAIL 优先。",
     "NO_OPT_STAGE": "该作业按构造没有 Opt 段（单点/SP 作业）⇒ UNKNOWN。既不是'读过但没有结论'（OPT_SECTION_WITHOUT_VERDICT），更不是 False。",
     "STRICT_TABLE_ITEM_UNMET": "ORCA 已报收敛，但冻结五判据至少一项超阈值 ⇒ CONVERGED_HURRAY_STRICT_TABLE_UNMET。必须随状态一起记录未过项清单（item/measured/threshold/unit），例如 Energy change 1.05e-6 Eh vs 2e-7 Eh。",
     "STRICT_TABLE_NOT_EVALUATED": "有收敛声明但手里没有五项数值可比对 ⇒ 不得记 PASS，按 UNKNOWN 处理并显式标注『未做逐项比对』，避免把 HURRAY 当成通过。",
-    "STRICT_TABLE_MET": "五项都在冻结阈值内 ⇒ PASS（唯一可通过验收门的路径）。阈值取自 orca_derivative_policy.VERY_TIGHT_THRESHOLDS，本文件不复制数值。"
+    "STRICT_TABLE_MET": "五项都在冻结阈值内 ⇒ PASS（唯一可通过验收门的路径）。阈值取自 orca_derivative_policy.VERY_TIGHT_THRESHOLDS，本文件不复制数值。",
+    "HURRAY_STRICT_TABLE_UNMET": "**规范 reason code（Lead 2026-11-28 裁决）**：HURRAY + OPTIMIZATION RUN DONE + 硬项全过 + 未过项 ⊆ {Energy change, MAX step} ⇒ CONVERGED_HURRAY_STRICT_TABLE_UNMET。",
+    "HURRAY_ALL_CRITERIA_MET": "同一四条件路径上五项全过 ⇒ PASS。",
+    "HURRAY_HARD_ITEM_FAILED": "HURRAY 但硬项（3N 模式/虚频/Gibbs/连通性）至少一项不成立 ⇒ FAIL。",
+    "HURRAY_MARKER_MISSING": "没有 HURRAY / OPTIMIZATION RUN DONE，或存在 MaxIter 等未收敛警告 ⇒ 走普通 FAIL，不得记本状态。",
+    "HURRAY_UNMET_OUTSIDE_ALLOWED_SET": "未过项里有梯度类或 RMS step（不在 {Energy change, MAX step} 内）⇒ FAIL。",
+    "HURRAY_FIELDS_MISSING": "四条件所需字段缺失（如无 Gibbs、无模式数、无连通性判定）⇒ UNKNOWN（fail-closed，不猜）。",
+    "THRESHOLD_RELAXED": "候选腿自报 tolerance 与冻结值不同（放宽）⇒ FAIL，不得记 PASS/本状态。",
+    "STRICT_TABLE_ITEM_UNMET": "**已弃用别名**（2026-11-28-r2 起的规范名是 HURRAY_STRICT_TABLE_UNMET）；下游读到旧名应等价接受并告警。"
   },
   "producers": {
     "rule": "每个写 opt_converged 的写入端都必须同时写 opt_converged_status/_reason，并复用 scripts/production/validation/opt_converged_qc.py；不得自建标记表",
@@ -146,7 +175,22 @@
     "converged_hurray_strict_table_unmet": {
       "has_legacy_projection": false,
       "why": "legacy 列只有 true/false/空三种表达，无法表达'已收敛但未过冻结表格'。本状态只能出现在 opt_converged_status 列，不得压回 legacy（压回去就等于把规格问题藏成 true）",
-      "legacy_values_untouched": "true/false/空 与 missing_key 的映射保持不变（UNKNOWN 的映射也不动）"
+      "legacy_values_untouched": "true/false/空 与 missing_key 的映射保持不变（UNKNOWN 的映射也不动）",
+      "migration_table": [
+        {"from": "HURRAY + OPTIMIZATION RUN DONE + 硬项全过 + 未过项 ⊆ {Energy change, MAX step}",
+         "to": "CONVERGED_HURRAY_STRICT_TABLE_UNMET", "reason": "HURRAY_STRICT_TABLE_UNMET"},
+        {"from": "HURRAY + 硬项全过 + 未过项含梯度类或 RMS step",
+         "to": "FAIL", "reason": "HURRAY_UNMET_OUTSIDE_ALLOWED_SET"},
+        {"from": "HURRAY 但硬项不过（3N 模式/虚频/Gibbs/连通性）",
+         "to": "FAIL", "reason": "HURRAY_HARD_ITEM_FAILED"},
+        {"from": "候选腿自报 tolerance 与冻结值不同（放宽）",
+         "to": "FAIL", "reason": "THRESHOLD_RELAXED"},
+        {"from": "四条件所需字段缺失",
+         "to": "UNKNOWN", "reason": "HURRAY_FIELDS_MISSING"},
+        {"from": "HURRAY + 五项全过", "to": "PASS", "reason": "HURRAY_ALL_CRITERIA_MET"},
+        {"from": "旧 PASS / FAIL / UNKNOWN", "to": "含义不变", "reason": "不追溯"}
+      ],
+      "non_retroactive": "不得改写既有 60 腿的 UNKNOWN：本裁决只对**新判定**生效；60 腿仍按 t3/WP0-B 的账本保持 UNKNOWN，直到有 VeryTightOpt 运行表或授权迁移。"
     }
   },
   "terminated_field_plan": {
@@ -192,7 +236,23 @@
   },
   "measured_evidence_2026_11_28": {
     "schema": "strict_table_unmet_evidence/v1",
-    "source": "outputs/physics_completion_v2/wp0b_opt_qc/strict_table_unmet_audit.csv（逐腿：五项实测 vs 冻结阈值）",
+    "authoritative_wp3_pilot": {
+      "artifact": "outputs/physics_completion/production/wp3_pilot_qc_v1.{json,md}",
+      "commit": "6c14004",
+      "scope": "wave A：DMC/DME × {气相 M Opt+AnFreq, SMD M− Opt+AnFreq}，4 腿",
+      "state_counts": {"PASS": 0, "CONVERGED_HURRAY_STRICT_TABLE_UNMET": 2, "FAIL": 2},
+      "legs": {
+        "DMC_gas_M_opt_freq": "本状态：Energy change -1.0455e-6 > 2e-7，其余四项过",
+        "DME_gas_M_opt_freq": "本状态：ΔE 6.98e-6、MAX step 2.99e-4 > 2e-4",
+        "DMC_smd_M_minus_opt_freq": "FAIL：MaxIter 300 用尽（optimization_run_done=false）",
+        "DME_smd_M_minus_opt_freq": "FAIL：同上"
+      },
+      "cost": {"total_measured_core_hours": 17.734, "converged_measured_core_hours": 3.642,
+               "failed_attempt_core_hours": 14.092},
+      "threshold_sensitive": true,
+      "tier1_release": "NO"
+    },
+    "source": "outputs/physics_completion_v2/wp0b_opt_qc/strict_table_unmet_audit.csv（48 腿：五项实测 vs 冻结阈值）",
     "legs_scanned": 48,
     "status_counts": {
       "CONVERGED_HURRAY_STRICT_TABLE_UNMET": 48,
@@ -207,9 +267,9 @@
       "rms_step_bohr": 44
     },
     "thresholds_used": "orca_derivative_policy.VERY_TIGHT_THRESHOLDS（冻结表；本文件不复制数值）",
-    "critical_caveat": "这 48 条腿的生产者日志自身打印的收敛公差是 TightOpt 一套（例如 Energy change 公差 1.0e-6 Eh），而本审计拿的是冻结 VeryTight 表（TolE 2e-7）。因此『48/48 未过』首先证明的是**现有生产层全是 legacy TightOpt、按冻结表逐项看全部不达标**，不能据此断言『VeryTight 规格在该体系上不可达』——要证明规格不可达，需要一条真正的 VeryTightOpt 运行表，当前数据里没有任何一条。",
-    "threshold_sensitive": "48/48 都落在本状态 ⇒ 若把它们全部排除，生产层为空。因此任何依赖生产层的结论都属于 THRESHOLD_SENSITIVE（披露用），不能把『剔除这批腿』当成让结论更干净的操作。",
-    "downstream_action": "凡用这批腿算出的 cost / ranking / 翻转，必须带 strict_table_unmet；报告须写明其层级是 TightOpt vs 冻结 VeryTight 表的差距，而不是计算失败。"
+    "critical_caveat": "48 腿那份审计**不能**按 Lead 新口径直接当成本状态：它只比了五项数值，没有校验四条件里的 HURRAY/RUN DONE、无 MaxIter 警告、硬项（3N/虚频/Gibbs/连通性），也没检查未过项是否 ⊆ {Energy change, MAX step}。按新口径，那 48 条里凡未过项含梯度类/RMS step 的都应是 FAIL。故：**权威名单以 WP3 pilot 的 wp3_pilot_qc_v1.json 为准**；48 腿审计只作'冻结表与 legacy TightOpt 生产层的逐项差距'参考，且需重新按四条件重跑才能给正式状态。",
+    "threshold_sensitive": "WP3 pilot 的两条本状态腿若排除，Tier 1 的 cost/翻转结论会变 ⇒ threshold_sensitive=true（WP3 已标）；48 腿审计那批若全排除生产层为空，属披露而非可操作剔除。",
+    "downstream_action": "凡用本状态腿算出的 cost / ranking / 翻转，必须带 strict_table_unmet；报告须写明其层级（HURRAY 已收敛、卡在更严的冻结五项），不是计算失败。"
   },
   "reduction_state_electron_count_qc": {
     "schema": "reduction_state_electron_count_qc/v1",

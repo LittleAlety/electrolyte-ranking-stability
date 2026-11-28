@@ -52,6 +52,33 @@ STRICT_TABLE_UNMET = "CONVERGED_HURRAY_STRICT_TABLE_UNMET"
 #: 全部合法状态（TRISTATE 保留给仍按三态写的调用方，向后兼容）
 STATES = TRISTATE + (STRICT_TABLE_UNMET,)
 
+#: 规范 reason codes（Lead 2026-11-28 裁决）
+HURRAY_STRICT_TABLE_UNMET = "HURRAY_STRICT_TABLE_UNMET"
+HURRAY_ALL_CRITERIA_MET = "HURRAY_ALL_CRITERIA_MET"
+HURRAY_HARD_ITEM_FAILED = "HURRAY_HARD_ITEM_FAILED"
+HURRAY_UNMET_OUTSIDE_ALLOWED_SET = "HURRAY_UNMET_OUTSIDE_ALLOWED_SET"
+HURRAY_MARKER_MISSING = "HURRAY_MARKER_MISSING"
+HURRAY_FIELDS_MISSING = "HURRAY_FIELDS_MISSING"
+THRESHOLD_RELAXED = "THRESHOLD_RELAXED"
+STRICT_TABLE_MET = "STRICT_TABLE_MET"
+STRICT_TABLE_NOT_EVALUATED = "STRICT_TABLE_NOT_EVALUATED"
+STRICT_TABLE_ITEM_UNMET = "STRICT_TABLE_ITEM_UNMET"     # 已弃用别名（= HURRAY_STRICT_TABLE_UNMET）
+
+#: Lead 裁决：未过项**只允许**是这两项；梯度类或 RMS step 未过仍判 FAIL
+HURRAY_ALLOWED_UNMET = ("Energy change", "MAX step")
+
+#: ORCA 收敛表五项（criteria 块里的名字）
+HURRAY_CRITERIA = ("Energy change", "RMS gradient", "MAX gradient", "RMS step", "MAX step")
+
+#: criteria 名 → 冻结阈值键（只用于"是否被放宽"的比对，数值仍取自 orca_derivative_policy）
+CRITERIA_THRESHOLD_KEYS = {
+    "Energy change": "TolE_Eh",
+    "MAX gradient": "TolMaxG_Eh_per_Bohr",
+    "RMS gradient": "TolRMSG_Eh_per_Bohr",
+    "MAX step": "TolMaxD_Bohr",
+    "RMS step": "TolRMSD_Bohr",
+}
+
 #: 冻结五判据的测量键 → 阈值键（阈值来自 orca_derivative_policy.VERY_TIGHT_THRESHOLDS，不复制数值）
 STRICT_TABLE_ITEMS = (
     ("energy_change_eh", "TolE_Eh", "Eh"),
@@ -294,6 +321,114 @@ def evaluate_strict_table(measured, thresholds=None):
 def strict_table_flag(value):
     """下游标记用：该状态是否必须带 ``strict_table_unmet`` 标记。"""
     return coerce_status(value) == STRICT_TABLE_UNMET
+
+
+def evaluate_hurray_strict_table(leg, thresholds=None):
+    """**权威四条件判定**（Lead 2026-11-28）：HURRAY + 硬项全过 + 未过项 ⊆ {ΔE, MAX step}。
+
+    输入 ``leg`` 用 WP3 pilot 的字段契约（``outputs/physics_completion/production/wp3_pilot_qc_v1.json``）：
+
+        hurray, optimization_run_done, max_cycle_warning,
+        n_atoms, imaginary_modes, gibbs_eh, connectivity_ok,
+        frequency.mode_count,
+        criteria: {"Energy change"|"RMS gradient"|"MAX gradient"|"RMS step"|"MAX step":
+                   {"value", "tolerance", "converged"}}
+
+    返回 ``{status, reason, unmet, failures, missing, strict_table_unmet_flag}``。判定顺序：
+
+    1. 标记缺失 ⇒ UNKNOWN / HURRAY_FIELDS_MISSING（fail-closed，不猜）；
+    2. 无 HURRAY / RUN DONE，或有 MaxIter 警告 ⇒ FAIL / HURRAY_MARKER_MISSING；
+    3. 硬项（3N 模式、虚频=0、Gibbs 存在、连通性一致）任一不过或字段缺失 ⇒ FAIL / UNKNOWN；
+    4. 自报 tolerance 与冻结值不同（放宽）⇒ FAIL / THRESHOLD_RELAXED；
+    5. 未过项 ⊆ {Energy change, MAX step} ⇒ CONVERGED_HURRAY_STRICT_TABLE_UNMET；
+       未过项含梯度类 / RMS step ⇒ FAIL / HURRAY_UNMET_OUTSIDE_ALLOWED_SET；
+       五项全过 ⇒ PASS / HURRAY_ALL_CRITERIA_MET。
+
+    **不改任何冻结阈值、不写任何冻结表。**
+    """
+    limits = thresholds or strict_table_thresholds()
+    missing, failures = [], []
+
+    def _get(mapping, key):
+        return mapping.get(key) if hasattr(mapping, "get") else None
+
+    # 1) 三个收敛标记是否齐备；缺 → UNKNOWN（无从判定）
+    marker_missing = [key for key in ("hurray", "optimization_run_done", "max_cycle_warning")
+                      if _get(leg, key) is None]
+    if marker_missing:
+        return {"status": "UNKNOWN", "reason": HURRAY_FIELDS_MISSING, "unmet": [],
+                "failures": [], "missing": marker_missing, "strict_table_unmet_flag": False}
+    # 2) 收敛标记本身不成立（无 HURRAY/RUN DONE 或有 MaxIter 警告）⇒ FAIL，
+    #    优先于"硬项字段缺失"——日志已经明说没收敛，不需要再看数值
+    if not (leg["hurray"] and leg["optimization_run_done"]) or leg["max_cycle_warning"]:
+        failures.append("hurray/optimization_run_done/max_cycle_warning")
+        return {"status": "FAIL", "reason": HURRAY_MARKER_MISSING, "unmet": [],
+                "failures": failures, "missing": [], "strict_table_unmet_flag": False}
+
+    # 3) 硬项字段齐备性
+    frequency = _get(leg, "frequency") or {}
+    mode_count = _get(frequency, "mode_count")
+    n_atoms = _get(leg, "n_atoms")
+    imaginary = _get(leg, "imaginary_modes")
+    gibbs = _get(leg, "gibbs_eh")
+    connectivity = _get(leg, "connectivity_ok")
+    for name, value in (("n_atoms", n_atoms), ("frequency.mode_count", mode_count),
+                        ("imaginary_modes", imaginary), ("gibbs_eh", gibbs),
+                        ("connectivity_ok", connectivity)):
+        if value is None:
+            missing.append(name)
+    criteria = _get(leg, "criteria") or {}
+    for name in HURRAY_CRITERIA:
+        if name not in criteria:
+            missing.append("criteria.%s" % name)
+    if missing:
+        return {"status": "UNKNOWN", "reason": HURRAY_FIELDS_MISSING, "unmet": [],
+                "failures": [], "missing": missing, "strict_table_unmet_flag": False}
+
+    # 4) 硬项
+    if int(mode_count) != 3 * int(n_atoms):
+        failures.append("mode_count != 3N (%s vs %s)" % (mode_count, 3 * int(n_atoms)))
+    if int(imaginary) != 0:
+        failures.append("imaginary_modes=%s" % imaginary)
+    if gibbs in (None, ""):
+        failures.append("gibbs_eh missing")
+    if connectivity is not True:
+        failures.append("connectivity_ok != True")
+    if failures:
+        return {"status": "FAIL", "reason": HURRAY_HARD_ITEM_FAILED, "unmet": [],
+                "failures": failures, "missing": [], "strict_table_unmet_flag": False}
+
+    # 4) 阈值不得被放宽
+    relaxed = []
+    for name in HURRAY_CRITERIA:
+        entry = criteria.get(name) or {}
+        reported = entry.get("tolerance")
+        frozen = float(limits[CRITERIA_THRESHOLD_KEYS[name]])
+        if reported is None or abs(float(reported) - frozen) > max(1e-12, 1e-9 * frozen):
+            relaxed.append("%s tolerance %r vs frozen %r" % (name, reported, frozen))
+    if relaxed:
+        return {"status": "FAIL", "reason": THRESHOLD_RELAXED, "unmet": [],
+                "failures": relaxed, "missing": [], "strict_table_unmet_flag": False}
+
+    # 5) 五项逐条
+    unmet = []
+    for name in HURRAY_CRITERIA:
+        entry = criteria[name]
+        value = float(entry["value"])
+        frozen = float(limits[CRITERIA_THRESHOLD_KEYS[name]])
+        if abs(value) > frozen:
+            unmet.append({"criterion": name, "value": value, "tolerance": frozen})
+    outside = [item["criterion"] for item in unmet if item["criterion"] not in HURRAY_ALLOWED_UNMET]
+    if outside:
+        return {"status": "FAIL", "reason": HURRAY_UNMET_OUTSIDE_ALLOWED_SET,
+                "unmet": unmet, "failures": ["unmet outside allowed set: " + ";".join(outside)],
+                "missing": [], "strict_table_unmet_flag": False}
+    if unmet:
+        return {"status": STRICT_TABLE_UNMET, "reason": HURRAY_STRICT_TABLE_UNMET,
+                "unmet": unmet, "failures": [], "missing": [],
+                "strict_table_unmet_flag": True}
+    return {"status": "PASS", "reason": HURRAY_ALL_CRITERIA_MET, "unmet": [],
+            "failures": [], "missing": [], "strict_table_unmet_flag": False}
 
 
 def qc_fields(row):

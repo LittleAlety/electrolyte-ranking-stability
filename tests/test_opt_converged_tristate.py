@@ -209,11 +209,105 @@ def test_state_machine_config_and_module_agree_and_only_pass_passes():
     assert qc.STRICT_TABLE_UNMET in config["states"]
     for status in qc.STATES:
         assert qc.is_pass(status) is (status == "PASS"), status
-    for code in ("STRICT_TABLE_ITEM_UNMET", "STRICT_TABLE_NOT_EVALUATED", "STRICT_TABLE_MET"):
+    for code in ("HURRAY_STRICT_TABLE_UNMET", "HURRAY_ALL_CRITERIA_MET", "HURRAY_HARD_ITEM_FAILED",
+                 "HURRAY_UNMET_OUTSIDE_ALLOWED_SET", "HURRAY_MARKER_MISSING",
+                 "HURRAY_FIELDS_MISSING", "THRESHOLD_RELAXED"):
         assert code in config["reason_codes"], code
-    # 新状态没有 legacy 投影（不得压回 true/false/空）
-    assert config["legacy_migration"]["converged_hurray_strict_table_unmet"][
-        "has_legacy_projection"] is False
+    # 新状态没有 legacy 投影（不得压回 true/false/空），且有阶段迁移表
+    legacy = config["legacy_migration"]["converged_hurray_strict_table_unmet"]
+    assert legacy["has_legacy_projection"] is False
+    assert legacy["migration_table"], "缺少迁移表"
     # 下游标记规则在位
     assert "strict_table_unmet" in config["consumer_rules"]["downstream_flags"]
     assert "THRESHOLD_SENSITIVE" in config["consumer_rules"]["downstream_flags"]
+
+
+# ---------------------------------------------------------------------------
+# Lead 2026-11-28 四条件判定（HURRAY + 硬项全过 + 未过项 ⊆ {ΔE, MAX step}）
+# ---------------------------------------------------------------------------
+PILOT_QC = REPO / "outputs/physics_completion/production/wp3_pilot_qc_v1.json"
+
+
+def _pilot_leg(name):
+    if not PILOT_QC.is_file():
+        pytest.skip("WP3 pilot QC artifact absent in this checkout")
+    payload = json.loads(PILOT_QC.read_text(encoding="utf-8"))
+    for leg in payload["legs"]:
+        if leg["leg"] == name:
+            return json.loads(json.dumps(leg))       # 深拷贝，测试里随便改
+    raise AssertionError("leg not found: " + name)
+
+
+def test_hurray_leg_with_only_energy_change_unmet_is_the_new_state():
+    verdict = qc.evaluate_hurray_strict_table(_pilot_leg("DMC_gas_M_opt_freq"))
+    assert verdict["status"] == qc.STRICT_TABLE_UNMET
+    assert verdict["reason"] == qc.HURRAY_STRICT_TABLE_UNMET
+    assert [item["criterion"] for item in verdict["unmet"]] == ["Energy change"]
+    assert verdict["unmet"][0]["tolerance"] == 2e-7
+    assert verdict["strict_table_unmet_flag"] is True
+    assert qc.is_pass(verdict["status"]) is False
+
+
+def test_hurray_leg_with_gradient_unmet_is_fail():
+    leg = _pilot_leg("DMC_gas_M_opt_freq")
+    leg["criteria"]["RMS gradient"] = {"value": 2.0e-5, "tolerance": 8e-6, "converged": False}
+    verdict = qc.evaluate_hurray_strict_table(leg)
+    assert verdict["status"] == "FAIL"
+    assert verdict["reason"] == qc.HURRAY_UNMET_OUTSIDE_ALLOWED_SET
+
+
+def test_hurray_leg_with_hard_item_failure_is_fail():
+    leg = _pilot_leg("DMC_gas_M_opt_freq")
+    leg["imaginary_modes"] = 2
+    verdict = qc.evaluate_hurray_strict_table(leg)
+    assert verdict["status"] == "FAIL"
+    assert verdict["reason"] == qc.HURRAY_HARD_ITEM_FAILED
+
+
+def test_hurray_leg_without_run_done_marker_is_fail():
+    leg = _pilot_leg("DMC_smd_M_minus_opt_freq")       # pilot 里就是 MaxIter 用尽的那类
+    verdict = qc.evaluate_hurray_strict_table(leg)
+    assert verdict["status"] == "FAIL"
+    assert verdict["reason"] == qc.HURRAY_MARKER_MISSING
+
+
+def test_hurray_leg_with_relaxed_tolerance_is_fail():
+    leg = _pilot_leg("DMC_gas_M_opt_freq")
+    leg["criteria"]["Energy change"]["tolerance"] = 2e-6      # 放宽 10 倍
+    verdict = qc.evaluate_hurray_strict_table(leg)
+    assert verdict["status"] == "FAIL"
+    assert verdict["reason"] == qc.THRESHOLD_RELAXED
+
+
+def test_hurray_leg_with_missing_evidence_is_unknown():
+    leg = _pilot_leg("DMC_gas_M_opt_freq")
+    leg["gibbs_eh"] = None
+    verdict = qc.evaluate_hurray_strict_table(leg)
+    assert verdict["status"] == "UNKNOWN"
+    assert verdict["reason"] == qc.HURRAY_FIELDS_MISSING
+    assert qc.is_pass(verdict["status"]) is False
+
+
+def test_hurray_leg_with_all_criteria_met_is_pass():
+    leg = _pilot_leg("DMC_gas_M_opt_freq")
+    leg["criteria"]["Energy change"] = {"value": -1.0e-7, "tolerance": 2e-7, "converged": True}
+    verdict = qc.evaluate_hurray_strict_table(leg)
+    assert verdict["status"] == "PASS"
+    assert verdict["reason"] == qc.HURRAY_ALL_CRITERIA_MET
+
+
+def test_wp3_pilot_artifact_states_are_reproduced_by_the_evaluator():
+    """WP3 已重标的 4 条腿（0 PASS / 2 本状态 / 2 FAIL）必须能被本实现逐条复现。"""
+    if not PILOT_QC.is_file():
+        pytest.skip("WP3 pilot QC artifact absent in this checkout")
+    payload = json.loads(PILOT_QC.read_text(encoding="utf-8"))
+    got = {}
+    for leg in payload["legs"]:
+        got[leg["leg"]] = qc.evaluate_hurray_strict_table(leg)["status"]
+    assert got == {leg["leg"]: leg["verdict"] for leg in payload["legs"]}, got
+    counts = {}
+    for status in got.values():
+        counts[status] = counts.get(status, 0) + 1
+    assert counts.get(qc.STRICT_TABLE_UNMET, 0) == 2
+    assert counts.get("PASS", 0) == 0
+    assert counts.get("FAIL", 0) == 2
