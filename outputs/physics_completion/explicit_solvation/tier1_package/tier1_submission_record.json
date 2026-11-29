@@ -116,7 +116,8 @@
       {"job_id": "4646363_1", "leg": "DEC_LiMR_plus", "state": "TIMEOUT", "elapsed": "12:00:15", "alloc_cpus": 4, "core_hours": 48.0, "opt_cycles": 63, "opt_converged": false, "max_gradient": 6.06e-4, "gradient_tolerance": 3.0e-5, "gap_factor": 20},
       {"job_id": "4646363_3", "leg": "DME_LiMR_plus", "state": "TIMEOUT", "elapsed": "12:00:15", "alloc_cpus": 4, "core_hours": 48.0, "opt_cycles": 71, "opt_converged": true, "note": "HURRAY at 97.7% of the log; killed while building the AnFreq Hessian"},
       {"job_id": "4646376_2", "leg": "DEC_LiMR_2plus", "state": "TIMEOUT", "elapsed": "12:00:19", "alloc_cpus": 4, "core_hours": 48.0, "opt_cycles": 52, "opt_converged": false, "max_gradient": 1.07e-3, "gradient_tolerance": 3.0e-5, "gap_factor": 36},
-      {"job_id": "4646376_4", "leg": "DME_LiMR_2plus", "state": "TIMEOUT", "elapsed": "12:00:06", "alloc_cpus": 4, "core_hours": 48.0, "opt_cycles": 55, "opt_converged": false, "max_gradient": 1.23e-4, "gradient_tolerance": 3.0e-5, "gap_factor": 4}
+      {"job_id": "4646376_4", "leg": "DME_LiMR_2plus", "state": "TIMEOUT", "elapsed": "12:00:06", "alloc_cpus": 4, "core_hours": 48.0, "opt_cycles": 55, "opt_converged": false, "max_gradient": 1.23e-4, "gradient_tolerance": 3.0e-5, "gap_factor": 4},
+      {"job_id": "4662315", "leg": "DEC_LiMR_plus", "state": "COMPLETED", "elapsed": "18:53:02", "alloc_cpus": 4, "status": "FLAT_BASIN_UNCONVERGED", "cycles": 105, "core_hours": 75.54, "reason": "VeryTightOpt 判据低于盆地噪声，不可达", "decision": "STOP - accepted as flat-basin case", "evidence": "total energy moved only 1.57e-4 Eh (0.41 kJ/mol) over 105 cycles, the last cycles fluctuate ~1e-6 Eh which is 5x the 2e-7 Eh criterion, MAX gradient rose from 2.05e-4 (cycle 38) to 5.61e-4, and the Li coordination set was identical in 105/105 frames"}
     ],
     "core_hours_spent": 192.0,
     "usable_labels": 0,
@@ -224,6 +225,44 @@
     "spent_so_far_breakdown": {"first_attempt_four_legs": 192.0, "validation_leg": 75.54},
     "usable_labels_so_far": 0,
     "tail_risk": "the range assumes every leg behaves like DME or DEC; a leg flatter than DEC has no finite Opt cost under VeryTightOpt"
+  },
+  "risk_stratification_remaining_7": {
+    "basis": "measured structure metadata (t7 cheap pool) + this leg's trajectory evidence; NOT name-based intuition",
+    "structural_facts": {
+      "DEC": {"atoms_with_h": 35, "rotatable_bonds": 2, "donor_atoms": "O=;O-", "smiles": "CCOC(=O)OCC", "m_denticity_in_limr": "monodentate"},
+      "DME": {"atoms_with_h": 33, "rotatable_bonds": 3, "donor_atoms": "O-", "smiles": "COCCOC", "m_denticity_in_limr": "bidentate (chelate)"},
+      "DOL": {"atoms_with_h": 28, "rotatable_bonds": 0, "donor_atoms": "O-", "smiles": "C1COCO1", "m_denticity_in_limr": "bidentate"},
+      "SL": {"atoms_with_h": 32, "rotatable_bonds": 0, "donor_atoms": "O=", "smiles": "O=S1(=O)CCCC1", "m_denticity_in_limr": "bidentate"}
+    },
+    "correction_to_working_assumption": "DOL is NOT a molecule with a flexible alkyl chain: it is 1,3-dioxolane, a 5-membered ring, rotatable_bonds = 0. SL is also a ring sulfone, rotatable_bonds = 0. Only DME (3) and DEC (2) carry flexible torsions among the Tier 1 set.",
+    "why_DEC_went_flat": "the trajectory rules out coordination hopping (105/105 frames identical). DEC binds MONODENTATE with two flexible ethyl arms, so those torsions are unconstrained soft modes on an otherwise flat PES. DME has MORE rotatable bonds (3) but converged, because bidentate chelation locks them. Risk is therefore driven by FLEXIBLE UNCONSTRAINED TORSIONS, not by donor count.",
+    "charge_state_as_first_variable": {
+      "observed": "the +2 state does not rescue the molecule: DEC2+ was 36x off at 52 cycles (worse than DEC+ at 63 cycles, 20x off), while DME2+ was the closest of the failures at 4x off",
+      "reading": "charge state interacts with the molecule; it is not protective by itself"
+    },
+    "tiers": [
+      {"leg": "DME_LiMR_plus", "tier": "DONE_OPT", "opt_core_h": 0, "anfreq_core_h": [8, 12], "total_core_h": [8, 12], "note": "Opt already reached HURRAY in the first run (71 cycles, ~45 core-h); only the AnFreq half is outstanding"},
+      {"leg": "DEC_LiMR_2plus", "tier": "HIGH", "opt_core_h": [60, 90], "anfreq_core_h": [8, 12], "total_core_h": [68, 102], "note": "same molecule as the accepted flat-basin case and its earlier snapshot (52 cycles, 36x off) was worse than DEC+ at a comparable point -- expect flat basin; do not spend a full VeryTightOpt attempt"},
+      {"leg": "DME_LiMR_2plus", "tier": "MEDIUM", "opt_core_h": [40, 60], "anfreq_core_h": [8, 12], "total_core_h": [48, 72], "note": "closest of all failures (55 cycles, 4x off) and chelation protects it; best candidate to actually converge"},
+      {"leg": "SL_LiMR_plus", "tier": "MEDIUM", "opt_core_h": [35, 50], "anfreq_core_h": [8, 12], "total_core_h": [43, 62], "note": "ring-rigid (0 rotatable) and bidentate, but 32 atoms -- larger than DOL"},
+      {"leg": "SL_LiMR_2plus", "tier": "MEDIUM", "opt_core_h": [35, 50], "anfreq_core_h": [8, 12], "total_core_h": [43, 62], "note": "same structure; dication untested"},
+      {"leg": "DOL_LiMR_plus", "tier": "LOW", "opt_core_h": [22, 30], "anfreq_core_h": [8, 12], "total_core_h": [30, 42], "note": "smallest (28 atoms), ring-rigid, bidentate -- the least likely to go flat"},
+      {"leg": "DOL_LiMR_2plus", "tier": "LOW", "opt_core_h": [22, 30], "anfreq_core_h": [8, 12], "total_core_h": [30, 42], "note": "same structure; dication untested"}
+    ],
+    "summary": {
+      "mark_unreachable": ["DEC_LiMR_plus (accepted 2026-11-30)"],
+      "recommend_probe_before_committing": ["DEC_LiMR_2plus -- a 2-4 h TightOpt probe answers 'does a looser geometry tier converge here?' for a fraction of a full attempt"],
+      "recommend_run": ["DME_LiMR_plus (AnFreq only, 8-12)", "DOL_LiMR_plus and DOL_LiMR_2plus (30-42 each)", "SL_LiMR_plus and SL_LiMR_2plus (43-62 each)", "DME_LiMR_2plus (48-72)"]
+    }
+  },
+  "recosted_estimate_v2": {
+    "anchors": {"converged_sample_DME_plus_opt_core_h": 45.0, "flat_basin_sample_DEC_plus_opt_core_h": 75.54},
+    "additional_core_h_to_finish_remaining_7": [270, 394],
+    "already_spent_core_h": 267.54,
+    "whole_package_8_legs_core_h": [537, 662],
+    "versus_original_estimate": {"original_core_h": 165.16, "factor": [3.3, 4.0]},
+    "if_geometry_tier_is_relaxed_by_amendment": "not costed here -- it would need its own probe to measure, because the flat-basin cost is dominated by cycles, not by per-cycle work",
+    "tail_risk": "DEC_LiMR_2plus is priced as a normal high-risk leg; if it is flat-basin too its Opt cost has no finite bound and the 537-662 range does not apply to it"
   },
   "deviation_on_record": {
     "what": "the 2026-11-28 authorisation asked for a 48 h walltime; this submission requests 24 h",
