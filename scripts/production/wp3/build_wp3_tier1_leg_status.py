@@ -35,6 +35,7 @@ PILOT_QC = OUT / "wp3_pilot_qc_v1.json"
 RETRY_QC = OUT / "wp3_anion_retry_qc_v1.json"
 DIAG_QC = OUT / "wp3_anion_diag_a_qc_v1.json"
 SADDLE_QC = OUT / "wp3_anion_saddle_c_qc_v1.json"
+WAVE_B_QC = OUT / "wp3_wave_b_qc_v1.json"
 
 
 def load(path: Path) -> dict:
@@ -48,6 +49,7 @@ def build() -> dict:
     retry = {leg["leg"]: leg for leg in load(RETRY_QC)["legs"]}
     diag = {leg["leg"]: leg for leg in load(DIAG_QC)["legs"]}
     saddle = load(SADDLE_QC)
+    wave_b = {leg["leg"]: leg for leg in load(WAVE_B_QC)["legs"]}
 
     rows = []
     for leg in legs:
@@ -67,6 +69,14 @@ def build() -> dict:
             row["status"] = "UNUSABLE"
             row["evidence"] = "4662751_2 + 4666761_2 + 4667848（虚频 −41.02→−43.12→−42.78，位移后结构回弹 max 0.030 Å）"
             row["exclusion_reason"] = "SADDLE_PERSISTS：SMD(acetonitrile) 下该构象空间无稳定极小点；不再重试"
+        elif leg_id in wave_b:
+            w = wave_b[leg_id]
+            row["status"] = "USABLE_SP"
+            row["evidence"] = "4704463_%s；SCF %s 圈；E=%.10f；垂直 %s=%+.2f eV%s" % (
+                w["job_id"].split("_")[-1], w["scf_cycles"], w["final_energy_eh"], w["kind"],
+                w["vertical_eV"], "（unbound_anion）" if w["flag"] else "")
+            if leg_id == "DME_gas_M_minus_sp_at_gasM":
+                row["exclusion_reason"] = "数值可用，但 DME 溶液侧 EA 随 SMD M− 无定义；决策统计需排除"
         elif leg_id in pilot:
             q = pilot[leg_id]
             row["status"] = "USABLE_MARKED" if q["verdict"] == "CONVERGED_HURRAY_STRICT_TABLE_UNMET" else q["verdict"]
@@ -104,10 +114,9 @@ def build() -> dict:
             ("non_certifying_core_hours", 35.715),
         ])),
         ("caveats", [
-            "wave B 的 4 条单点腿从未提交：在本清单里是 NOT_RUN，不能算「可用」；跑完并 QC 后才能转 USABLE。",
-            "DME 阴离子支路（DME_gas_M_minus_sp_at_gasM）是否随 DME SMD M− 一并失效，需要 Lead 明确："
-            "气相垂直电子亲和仍可算，但溶液侧 EA 对 DME 已无定义。",
-            "「另一条待定」按实测最可能是 DME_gas_M_minus_sp_at_gasM（DME 阴离子支路）。",
+            "wave B 的 4 条单点腿已补跑并 QC（4704463，4/4 USABLE_SP，实测 1.057 core-h）；"
+            "SP 腿没有几何/频率判据，QC=正常终止+SCF 收敛+自旋合理。",
+            "DME_gas_M_minus_sp_at_gasM 数值可用，但 DME 溶液侧 EA 已无定义；决策统计应把它与 DME SMD M− 一起排除。",
         ]),
     ])
     return payload
