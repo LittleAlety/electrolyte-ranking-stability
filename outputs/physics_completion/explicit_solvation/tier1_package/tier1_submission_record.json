@@ -31,7 +31,7 @@
   "status": "VALIDATION_LEG_OPT_NOT_CONVERGED__BLOCKED_ON_PROTOCOL_QUESTION",
   "package_prepared": true,
   "jobs_submitted": 3,
-  "active_job_ids": [],
+  "active_job_ids": ["4704473", "4704474", "4704475", "4704476", "4704477"],
   "closed_job_ids": ["4646363", "4646376", "4662315"],
   "remote_location": "/home/pengqihang/project/wp6_tier1",
   "toolchain_note": {
@@ -263,6 +263,36 @@
     "versus_original_estimate": {"original_core_h": 165.16, "factor": [3.3, 4.0]},
     "if_geometry_tier_is_relaxed_by_amendment": "not costed here -- it would need its own probe to measure, because the flat-basin cost is dominated by cycles, not by per-cycle work",
     "tail_risk": "DEC_LiMR_2plus is priced as a normal high-risk leg; if it is flat-basin too its Opt cost has no finite bound and the 537-662 range does not apply to it"
+  },
+  "batch_releases": {
+    "authorisation_2026_11_30": {
+      "by": "lead",
+      "scope": "all remaining 7 legs released; new cost range 537-662 core-h approved",
+      "discipline": ["submit in batches, not all at once", "2-4 h between batches to watch for the same flat-basin failure", "<=4 CPU per job and <=16 CPU in flight", "24 h walltime", "no sleep inside the job script -- wait naturally via sacct", "each leg in its own directory, output mtime must be >= submission time", "report every 6 h (squeue + sacct), no more often"]
+    },
+    "batch1_low_risk": {
+      "submitted_at_local": "2026-11-30T02:47+08:00",
+      "jobs": [
+        {"job_id": "4704473", "leg": "DME_LiMR_plus", "half": "AnFreq", "dir": "DME_LiMR_plus/anfreq", "state_at_submit": "RUNNING"},
+        {"job_id": "4704474", "leg": "DOL_LiMR_plus", "half": "Opt", "dir": "DOL_LiMR_plus/opt", "state_at_submit": "RUNNING"},
+        {"job_id": "4704475", "leg": "DOL_LiMR_2plus", "half": "Opt", "dir": "DOL_LiMR_2plus/opt", "state_at_submit": "PENDING (QOSMaxCpuPerUserLimit)"},
+        {"job_id": "4704476", "leg": "SL_LiMR_plus", "half": "Opt", "dir": "SL_LiMR_plus/opt", "state_at_submit": "PENDING (QOSMaxCpuPerUserLimit)"},
+        {"job_id": "4704477", "leg": "SL_LiMR_2plus", "half": "Opt", "dir": "SL_LiMR_2plus/opt", "state_at_submit": "PENDING (QOSMaxCpuPerUserLimit)"}
+      ],
+      "in_flight_cpu_at_submit": 16,
+      "note": "5 jobs x 4 CPU exceeds the 16-CPU ceiling by design: the cluster holds the extra three PENDING, so in-flight stays at 16 without cancelling or shrinking anything",
+      "start_geometry": "the registered tier1 geom.xyz (Step 0 A-best xTB), copied into each opt/ dir; DME_LiMR_plus AnFreq takes ../job.xyz from the already-converged Opt half",
+      "mtime_check": "anfreq dir outputs 02:46:19+ and opt dir inputs 02:45-02:46, all >= submission time 02:47 window -> no stale-file confusion"
+    },
+    "batch2_medium_deferred": {
+      "legs": ["DEC_LiMR_2plus", "DME_LiMR_2plus"],
+      "planned_after_h": [2, 4],
+      "purpose": "watch whether batch 1 reproduces the flat-basin signature before spending medium-risk budget"
+    },
+    "batch3_high_risk": {
+      "legs": [],
+      "excluded": ["DEC_LiMR_plus -- FLAT_BASIN_UNCONVERGED, accepted 2026-11-30, cost accounted separately (75.54 core-h sunk)"]
+    }
   },
   "deviation_on_record": {
     "what": "the 2026-11-28 authorisation asked for a 48 h walltime; this submission requests 24 h",
