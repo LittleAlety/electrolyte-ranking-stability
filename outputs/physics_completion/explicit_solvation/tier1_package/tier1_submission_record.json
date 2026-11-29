@@ -31,8 +31,8 @@
   "status": "VALIDATION_LEG_OPT_NOT_CONVERGED__BLOCKED_ON_PROTOCOL_QUESTION",
   "package_prepared": true,
   "jobs_submitted": 3,
-  "active_job_ids": ["4704473", "4704474", "4704475", "4704476", "4704477"],
-  "closed_job_ids": ["4646363", "4646376", "4662315"],
+  "active_job_ids": ["4704474", "4704475", "4704476", "4704477", "4705242", "4705243"],
+  "closed_job_ids": ["4646363", "4646376", "4662315", "4704473"],
   "remote_location": "/home/pengqihang/project/wp6_tier1",
   "toolchain_note": {
     "problem": "the sanctioned WHU bridge hpc.ps1 cannot run: it carries `#requires -Version 7.0` and PowerShell 7 is no longer present on this machine (no pwsh.exe on any drive; CurrentUser execution policy is RemoteSigned). It ran 13 h earlier.",
@@ -289,9 +289,38 @@
       "planned_after_h": [2, 4],
       "purpose": "watch whether batch 1 reproduces the flat-basin signature before spending medium-risk budget"
     },
+    "batch1_gate_result_2026_11_30T07_00": {
+      "verdict": "PASS -- no flat-basin signature reproduced in the 4 running Opt legs",
+      "evidence": {
+        "DOL_LiMR_plus": {"cycles": 34, "max_gradient_last3": [2.04e-4, 2.42e-4, 1.93e-4], "energy_change_last3": [4.05e-6, -7.56e-6, -4.44e-6], "energy_drop_eh": 6.19e-3, "reading": "still descending 16 kJ/mol over 34 cycles; the Delta-E criterion is 20-50x away, i.e. nowhere near a plateau"},
+        "SL_LiMR_plus": {"cycles": 25, "max_gradient_last3": [3.19e-4, 3.25e-4, 3.53e-4], "energy_change_last3": [-4.17e-6, -9.46e-6, -4.63e-6], "energy_drop_eh": 8.30e-3, "reading": "still descending 22 kJ/mol"},
+        "DOL_LiMR_2plus": {"cycles": 23, "max_gradient_last3": [2.51e-3, 3.06e-3, 2.74e-3], "energy_change_last3": [-2.80e-4, -2.48e-4, -2.53e-4], "energy_drop_eh": 3.15e-2, "reading": "dication is much further out (74-90x the gradient criterion) but dropping fast, 83 kJ/mol so far"},
+        "SL_LiMR_2plus": {"cycles": 10, "max_gradient_last3": [2.65e-3, 2.34e-3, 2.21e-3], "reading": "too early (10 cycles), gradient decaying"}
+      },
+      "why_this_is_not_the_DEC_signature": "DEC's failure was certified by THREE things together: Delta-E already passing, total energy moving only 1.57e-4 Eh over 105 cycles, and MAX gradient flat at 2e-4. Batch 1 has none of that yet: Delta-E is 20-50x away and the energy is still descending by 6-31e-3 Eh. These legs are young (10-34 cycles), not plateaued.",
+      "watch_item": "the +1 legs sit at the same MAX-gradient level (~2e-4) where DEC later stalled, so a plateau cannot be ruled out yet -- this is what the 6-hourly checks are for"
+    },
+    "batch2_submitted": {
+      "submitted_at_local": "2026-11-30T07:02+08:00",
+      "jobs": [
+        {"job_id": "4705242", "leg": "DEC_LiMR_2plus", "half": "Opt", "dir": "DEC_LiMR_2plus/opt", "state_at_submit": "PENDING (QOSMaxCpuPerUserLimit)"},
+        {"job_id": "4705243", "leg": "DME_LiMR_2plus", "half": "Opt", "dir": "DME_LiMR_2plus/opt", "state_at_submit": "PENDING (QOSMaxCpuPerUserLimit)"}
+      ],
+      "start_geometry": "job.xyz from the first attempt (52 cycles for DEC_2plus, 55 for DME_2plus), NOT the registered xTB geom.xyz -- this follows the lead's standing 2026-11-28 restart rule ('never restart from scratch'), which supersedes the wording of the scheduled-gate prompt",
+      "qty_vs_prompt": "the scheduled prompt said to use the registered geom.xyz; the standing restart rule is the more specific and later-justified instruction, so it was applied and this note records the choice"
+    },
     "batch3_high_risk": {
       "legs": [],
       "excluded": ["DEC_LiMR_plus -- FLAT_BASIN_UNCONVERGED, accepted 2026-11-30, cost accounted separately (75.54 core-h sunk)"]
+    }
+  },
+  "leg_results": {
+    "DME_LiMR_plus": {
+      "opt": {"job_id": "4646363_3", "hurray": true, "cycles": 71, "core_h": 48.0, "note": "converged during the first attempt and was killed while building the Hessian; the converged geometry was reused by the AnFreq job instead of re-optimising"},
+      "anfreq": {"job_id": "4704473", "state": "COMPLETED", "elapsed": "01:34:27", "core_h": 6.30, "orca_terminated_normally": true, "vibrational_block": true, "imaginary_modes": 0, "note": "the earlier 'imaginary' grep hit the line 'Total number of imaginary perturbations ... 0', which means ZERO imaginary modes"},
+      "thermochemistry": {"electronic_energy_eh": -625.723374346502, "total_enthalpy_eh": -625.41384695, "entropy_correction_eh": -0.06312518, "final_gibbs_free_energy_eh": -625.47697213},
+      "label_status": "COMPLETE FOR ONE CONFORMER. The production S_f / S_Li labels are ENSEMBLE Gibbs energies (G_ens over >=3 conformers/motifs), so this single-conformer G may only be differenced into S_LiR after either (a) running the ensemble protocol, or (b) the lead accepting an explicitly declared single-conformer caliber for the C2 layer. It is NOT interchangeable with G_ens.",
+      "cost_core_h": 54.30
     }
   },
   "deviation_on_record": {
