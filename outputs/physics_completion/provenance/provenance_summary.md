@@ -20,7 +20,7 @@
 `duplicate_work_risk=true` 是本表唯一的告警：磁盘上已有正常结束的原始输出、
 清单里却没有对应的 computed 作业行，重新排队就等于重复计算。
 
-| 腿 | 分类 | 磁盘原始输出 | 正常结束 | QC 接受 | 重复风险 |
+| 腿 | 分类 | 磁盘原始输出 | 正常结束 | QC 接受（历史，非验收门） | 重复风险 |
 | --- | --- | --- | --- | --- | --- |
 | DMC|M | computed | true | true | true | false |
 | DMC|M_plus | computed | true | true | true | false |

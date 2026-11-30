@@ -1079,12 +1079,96 @@ def enrich(row):
     return out
 
 
+#: t18-A 的派生块：随补丁写进生成器。emit_wp2 从 `work/` 载荷重建账本字面量，
+#: 若只靠生成器里的派生块，重新打补丁会把 C17|LiM_plus 的 1.988 退回 1.769
+#: （t30 期间实测发生）。因此这里同时做两件事：账本字面量里该格留空 + 末尾追加派生块。
+T18A_DERIVATION_BLOCK = '''
+
+# ---------------------------------------------------------------------------
+# WP0-D2 / t18-A：C17|LiM_plus 的 li_o_ang 从几何派生，不再写常量。
+# 旧值 1.769 Å 来自被取代的失败 NumFreq 腿（单齿 P=O）；主/rescue 几何的 Li–O 是
+# 1.987573 / 1.996320 Å。只对这一条腿派生（不动其它 59 条，避免顺带改口径）；
+# 几何不可得或解析失败 ⇒ 记 ""（fail-closed），**绝不回退旧常量**。
+# ---------------------------------------------------------------------------
+def li_o_min_from_donor_contacts(contacts):
+    """'O:1.9876;O:1.9963' -> '1.988'（3 位小数，与账本其它 li_o_ang 一致）。无给体 -> ''。"""
+    values = []
+    for part in (contacts or "").split(";"):
+        part = part.strip()
+        if ":" not in part:
+            continue
+        symbol, _, distance = part.partition(":")
+        if symbol.strip() not in ("O", "N"):
+            continue
+        try:
+            values.append(float(distance))
+        except ValueError:
+            continue
+    return "%.3f" % min(values) if values else ""
+
+
+def li_o_contacts_from_geometry(path):
+    """从 xyz 算 Li 到每个 O/N 的距离，返回 'O:1.9876;O:1.9963' 样式；读不到 -> ''。"""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            lines = handle.read().splitlines()
+    except OSError:
+        return ""
+    try:
+        n_atoms = int(lines[0].strip())
+    except (ValueError, IndexError):
+        return ""
+    atoms = []
+    for line in lines[2:2 + n_atoms]:
+        parts = line.split()
+        if len(parts) < 4:
+            return ""
+        try:
+            atoms.append((parts[0], float(parts[1]), float(parts[2]), float(parts[3])))
+        except ValueError:
+            return ""
+    lithium = [atom for atom in atoms if atom[0] == "Li"]
+    if len(lithium) != 1:
+        return ""
+    _, lx, ly, lz = lithium[0]
+    contacts = []
+    for symbol, x, y, z in atoms:
+        if symbol not in ("O", "N"):
+            continue
+        contacts.append("%s:%.4f" % (symbol, ((x - lx) ** 2 + (y - ly) ** 2 + (z - lz) ** 2) ** 0.5))
+    return ";".join(contacts)
+
+
+#: record_id -> 该腿的派生几何（只登记需要派生的位置）
+DERIVED_LI_O_GEOMETRY = {
+    "C17|LiM_plus": "work/wp2prod/TMP/LiM_plus/anfreq_rescue/geom.xyz",
+}
+
+# 列表就绪后应用派生（必须在这里：WP2_PRODUCTION_LEDGER 在上面才定义完）
+for _record in WP2_PRODUCTION_LEDGER:
+    _geometry = DERIVED_LI_O_GEOMETRY.get(_record.get("record_id"))
+    if _geometry is None:
+        continue
+    _value = li_o_min_from_donor_contacts(li_o_contacts_from_geometry(REPO / _geometry))
+    if not _value:
+        # fail-closed + 大声：干净克隆里 work/ 不存在时留空并说明原因，不静默降级。
+        print("WARNING: li_o_ang derivation failed for %s (geometry=%s, exists=%s); "
+              "recording UNKNOWN (empty), never the old constant"
+              % (_record["record_id"], _geometry,
+                 (REPO / _geometry).is_file()), file=sys.stderr)
+    _record["li_o_ang"] = _value
+'''
+
+
 def literal(rows):
     lines = ["WP2_PRODUCTION_LEDGER = ["]
     for row in rows:
+        if row.get("record_id") == "C17|LiM_plus":
+            # 该格由 T18A_DERIVATION_BLOCK 从几何派生；字面量必须为空（防回退 1.769）
+            row = dict(row, li_o_ang="")
         lines.append("    %s," % json.dumps(row, ensure_ascii=False, sort_keys=False))
     lines.append("]")
-    return "\n".join(lines) + "\n"
+    return "\n".join(lines) + "\n" + T18A_DERIVATION_BLOCK
 
 
 #: build_final_report() 内的 §3 证据分层标题——D7 阶段段插在它之前

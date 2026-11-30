@@ -379,6 +379,9 @@ def test_config_registers_batch_and_gate_status() -> None:
 KNOWN_NOT_VERIFIED_CHECKS = {
     "wp2_production_states_terminated_without_imaginary":
         "WP0-B/OD-2：60 条规范日志无 Opt 段 ⇒ 三态 UNKNOWN ⇒ 该腿只能登记 NOT_VERIFIED",
+    "wp2_production_legs_use_frozen_protocol_tier":
+        "t30/F6：58/60 条生产腿的 Opt 等级是 legacy TightOpt，只有 2 条 VeryTightOpt；"
+        "TightOpt 不得过验收门 ⇒ 该项必须为 false，直到补到 VeryTightOpt 证据",
 }
 
 
@@ -398,14 +401,19 @@ def test_all_acceptance_rows_pass() -> None:
 
 
 def test_the_known_not_verified_acceptance_row_is_the_wp0b_one() -> None:
-    """白名单本身也要被钉住：它必须仍然是那条 WP0-B 缺口，而不是被悄悄替换。"""
+    """白名单本身也要被钉住：它必须仍然是那两条已登记的缺口，而不是被悄悄替换。"""
     rows = _read_csv(REPO_ROOT / "outputs" / "week39" / "wp2_acceptance.csv")
     by_id = {row["check_id"]: row for row in rows}
+    detail_markers = {
+        # 仍在 false 时，detail 必须写明 fail-closed 口径/证据缺口
+        "wp2_production_states_terminated_without_imaginary": "UNKNOWN",
+        "wp2_production_legs_use_frozen_protocol_tier": "levels=",
+    }
     for check_id in KNOWN_NOT_VERIFIED_CHECKS:
         assert check_id in by_id, check_id
-        # 允许将来补到 Opt 证据后变成 true；但若仍为 false，其 detail 必须写明 fail-closed 口径
+        # 允许将来补到证据后变成 true；但若仍为 false，其 detail 必须写明原因
         if by_id[check_id]["ok"] != "true":
-            assert "UNKNOWN" in by_id[check_id]["detail"]
+            assert detail_markers[check_id] in by_id[check_id]["detail"], check_id
 
 
 def test_generator_declares_its_scipy_environment_requirement() -> None:
