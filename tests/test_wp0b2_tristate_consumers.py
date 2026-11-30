@@ -210,8 +210,21 @@ def test_state_machine_json_lists_the_two_new_reason_codes_and_producers():
                    "scripts/production/analysis/build_compute_provenance.py",
                    "scripts/build_physics_completion_batch.py"):
         assert script in producers, script
-    # 模块导出的三态集合与 JSON 的 states 必须一致
-    assert set(qc.TRISTATE) == set(machine["states"].keys())
+    # 全部合法状态与 JSON 一致；TRISTATE 保留给旧三态读端。
+    assert set(qc.STATES) == set(machine["states"].keys())
+    assert qc.TRISTATE == ("PASS", "FAIL", "UNKNOWN")
+
+
+def test_wp2_explicit_status_cannot_be_overridden_by_legacy_true():
+    from wp2_progress import _strict, _frozen_accepted
+
+    base = {"status": "computed", "terminated": "true", "imaginary_modes": "0",
+            "opt_converged": "true"}
+    for check in (_strict, _frozen_accepted):
+        assert check(base) is True  # 未提供新字段的历史读路径保持兼容。
+        for status in ("UNKNOWN", "FAIL", qc.STRICT_TABLE_UNMET, None, "", "true", True):
+            assert check(dict(base, opt_converged_status=status)) is False, status
+        assert check(dict(base, opt_converged_status="PASS", opt_converged="false")) is True
 
 
 def test_is_pass_still_rejects_everything_but_pass():

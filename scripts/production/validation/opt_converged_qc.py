@@ -39,14 +39,15 @@
 """
 from __future__ import annotations
 
+import math
 import re
 
 TRISTATE = ("PASS", "FAIL", "UNKNOWN")
 
 #: 第四态（2026-11-28）：ORCA 已报收敛，但冻结五判据至少一条未过。
 #: 它**不是**通过——`is_pass()` 只认 "PASS"。存在理由：WP3 pilot 实测气相腿在 ~1e-6 Eh 振荡
-#: 而 ORCA 仍判收敛，冻结的 ΔE 2e-7 低于该体系 SCF 噪声，属**规格不可达**而非计算失败；
-#: 把"已收敛但未过更严表格"如实单列，既不改判据，也不把它说成失败。
+#: 而 ORCA 仍判收敛。这里只记录冻结表未达标的观测，不据此推断 SCF 噪声或规格不可达；
+#: 把"已收敛但未过更严表格"如实单列，不改判据，也不升级为 PASS。
 STRICT_TABLE_UNMET = "CONVERGED_HURRAY_STRICT_TABLE_UNMET"
 
 #: 全部合法状态（TRISTATE 保留给仍按三态写的调用方，向后兼容）
@@ -282,6 +283,24 @@ def strict_table_thresholds():
     return dict(VERY_TIGHT_THRESHOLDS)
 
 
+def _finite_number(value):
+    """解析有限实数；布尔、容器和不可解析输入不是测量证据。"""
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _count(value, minimum=0):
+    number = _finite_number(value)
+    if number is None or not number.is_integer() or number < minimum:
+        return None
+    return int(number)
+
+
 def evaluate_strict_table(measured, thresholds=None):
     """五项逐条比对冻结表格，返回 ``{status, reason, unmet, evaluated, missing}``。
 
@@ -295,15 +314,18 @@ def evaluate_strict_table(measured, thresholds=None):
 
     **只做判定，不改任何冻结阈值、不把结果写回任何冻结表。**
     """
-    limits = thresholds or strict_table_thresholds()
+    limits = strict_table_thresholds() if thresholds is None else thresholds
     unmet, evaluated, missing = [], [], []
     for key, threshold_key, unit in STRICT_TABLE_ITEMS:
         value = measured.get(key) if hasattr(measured, "get") else None
-        if value is None or value == "":
+        value = _finite_number(value)
+        threshold = _finite_number(limits.get(threshold_key)) if hasattr(limits, "get") else None
+        if value is None:
             missing.append(key)
             continue
-        value = float(value)
-        threshold = float(limits[threshold_key])
+        if threshold is None or threshold <= 0:
+            missing.append("thresholds." + threshold_key)
+            continue
         evaluated.append({"item": key, "measured": value, "threshold": threshold, "unit": unit})
         if abs(value) > threshold:
             unmet.append({"item": key, "measured": value, "threshold": threshold,
@@ -346,7 +368,7 @@ def evaluate_hurray_strict_table(leg, thresholds=None):
 
     **不改任何冻结阈值、不写任何冻结表。**
     """
-    limits = thresholds or strict_table_thresholds()
+    limits = strict_table_thresholds() if thresholds is None else thresholds
     missing, failures = [], []
 
     def _get(mapping, key):
@@ -354,7 +376,7 @@ def evaluate_hurray_strict_table(leg, thresholds=None):
 
     # 1) 三个收敛标记是否齐备；缺 → UNKNOWN（无从判定）
     marker_missing = [key for key in ("hurray", "optimization_run_done", "max_cycle_warning")
-                      if _get(leg, key) is None]
+                      if type(_get(leg, key)) is not bool]
     if marker_missing:
         return {"status": "UNKNOWN", "reason": HURRAY_FIELDS_MISSING, "unmet": [],
                 "failures": [], "missing": marker_missing, "strict_table_unmet_flag": False}
@@ -372,26 +394,33 @@ def evaluate_hurray_strict_table(leg, thresholds=None):
     imaginary = _get(leg, "imaginary_modes")
     gibbs = _get(leg, "gibbs_eh")
     connectivity = _get(leg, "connectivity_ok")
+    n_atoms = _count(n_atoms, minimum=1)
+    mode_count = _count(mode_count, minimum=1)
+    imaginary = _count(imaginary)
+    gibbs = _finite_number(gibbs)
     for name, value in (("n_atoms", n_atoms), ("frequency.mode_count", mode_count),
-                        ("imaginary_modes", imaginary), ("gibbs_eh", gibbs),
-                        ("connectivity_ok", connectivity)):
+                        ("imaginary_modes", imaginary), ("gibbs_eh", gibbs)):
         if value is None:
             missing.append(name)
+    if type(connectivity) is not bool:
+        missing.append("connectivity_ok")
     criteria = _get(leg, "criteria") or {}
     for name in HURRAY_CRITERIA:
-        if name not in criteria:
+        entry = _get(criteria, name)
+        if not hasattr(entry, "get"):
             missing.append("criteria.%s" % name)
+            continue
+        if _finite_number(entry.get("value")) is None:
+            missing.append("criteria.%s.value" % name)
     if missing:
         return {"status": "UNKNOWN", "reason": HURRAY_FIELDS_MISSING, "unmet": [],
                 "failures": [], "missing": missing, "strict_table_unmet_flag": False}
 
     # 4) 硬项
-    if int(mode_count) != 3 * int(n_atoms):
-        failures.append("mode_count != 3N (%s vs %s)" % (mode_count, 3 * int(n_atoms)))
-    if int(imaginary) != 0:
+    if mode_count != 3 * n_atoms:
+        failures.append("mode_count != 3N (%s vs %s)" % (mode_count, 3 * n_atoms))
+    if imaginary != 0:
         failures.append("imaginary_modes=%s" % imaginary)
-    if gibbs in (None, ""):
-        failures.append("gibbs_eh missing")
     if connectivity is not True:
         failures.append("connectivity_ok != True")
     if failures:
@@ -402,9 +431,10 @@ def evaluate_hurray_strict_table(leg, thresholds=None):
     relaxed = []
     for name in HURRAY_CRITERIA:
         entry = criteria.get(name) or {}
-        reported = entry.get("tolerance")
-        frozen = float(limits[CRITERIA_THRESHOLD_KEYS[name]])
-        if reported is None or abs(float(reported) - frozen) > max(1e-12, 1e-9 * frozen):
+        reported = _finite_number(entry.get("tolerance"))
+        frozen = _finite_number(_get(limits, CRITERIA_THRESHOLD_KEYS[name]))
+        if (reported is None or frozen is None or reported <= 0 or frozen <= 0
+                or abs(reported - frozen) > max(1e-12, 1e-9 * frozen)):
             relaxed.append("%s tolerance %r vs frozen %r" % (name, reported, frozen))
     if relaxed:
         return {"status": "FAIL", "reason": THRESHOLD_RELAXED, "unmet": [],

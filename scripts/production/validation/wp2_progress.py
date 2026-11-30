@@ -37,6 +37,13 @@ def _opt_pass(value):
     return opt_converged_qc.is_pass_compatible(value)
 
 
+def _row_opt_pass(row):
+    """显式判决优先；只有没有新字段的历史记录才走 legacy 兼容读路径。"""
+    if "opt_converged_status" in row:
+        return opt_converged_qc.is_pass(row["opt_converged_status"])
+    return _opt_pass(row.get("opt_converged"))
+
+
 STATES = ("M", "M_plus", "LiM_plus", "LiM_2plus", "M_tzvpd")
 MAIN_STATES = STATES[:4]
 METADATA = Path("data/metadata/physics_completion_set.csv")
@@ -59,7 +66,7 @@ def main_molecules(repo: Path):
 def _strict(row):
     return (row.get("status") == "computed"
             and str(row.get("terminated", "")).lower() == "true"
-            and _opt_pass(row.get("opt_converged"))
+            and _row_opt_pass(row)
             and str(row.get("imaginary_modes", "")) == "0")
 
 
@@ -72,9 +79,9 @@ def _frozen_accepted(row):
     if row.get("status") != "computed" or str(row.get("imaginary_modes", "")) != "0":
         return False
     # WP0-B：原来这里是（对同名字段）row.get("opt_converged", "true")，
-    # 缺键即"真"——fail-open。现在缺键 ⇒ 不通过；判定本身走 _opt_pass。
+    # 缺键即"真"——fail-open。现在缺键 ⇒ 不通过；显式判决优先于 legacy。
     return (row.get("terminated", "true").lower() == "true"
-            and _opt_pass(row.get("opt_converged")))
+            and _row_opt_pass(row))
 
 
 def _aggregate_hash(items):

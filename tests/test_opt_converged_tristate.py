@@ -311,3 +311,92 @@ def test_wp3_pilot_artifact_states_are_reproduced_by_the_evaluator():
     assert counts.get(qc.STRICT_TABLE_UNMET, 0) == 2
     assert counts.get("PASS", 0) == 0
     assert counts.get("FAIL", 0) == 2
+
+
+def _valid_hurray_leg():
+    """不依赖生产产物的最小有效输入；变异测试不得靠缺失产物跳过。"""
+    limits = qc.strict_table_thresholds()
+    return {
+        "hurray": True, "optimization_run_done": True, "max_cycle_warning": False,
+        "n_atoms": 2, "imaginary_modes": 0, "gibbs_eh": -10.0,
+        "connectivity_ok": True, "frequency": {"mode_count": 6},
+        "criteria": {name: {"value": 0.0,
+                            "tolerance": limits[qc.CRITERIA_THRESHOLD_KEYS[name]],
+                            "converged": True} for name in qc.HURRAY_CRITERIA},
+    }
+
+
+def test_strict_table_rejects_invalid_measurements():
+    for key in WITHIN_FROZEN_TABLE:
+        for bad in (float("nan"), float("inf"), -float("inf"), True, [], {}, "bad", None):
+            verdict = qc.evaluate_strict_table(dict(WITHIN_FROZEN_TABLE, **{key: bad}))
+            assert verdict["status"] == "UNKNOWN", (key, bad, verdict)
+
+
+def test_strict_table_rejects_invalid_or_missing_limits():
+    for key in qc.strict_table_thresholds():
+        for bad in (float("nan"), float("inf"), True, -1, 0, [], "bad", None):
+            limits = qc.strict_table_thresholds()
+            limits[key] = bad
+            assert qc.evaluate_strict_table(WITHIN_FROZEN_TABLE, limits)["status"] == "UNKNOWN"
+    assert qc.evaluate_strict_table(WITHIN_FROZEN_TABLE, {})["status"] == "UNKNOWN"
+
+
+def test_hurray_markers_require_real_booleans():
+    for key in ("hurray", "optimization_run_done", "max_cycle_warning"):
+        for bad in ("false", "true", 0, 1, [], None):
+            leg = _valid_hurray_leg()
+            leg[key] = bad
+            assert qc.evaluate_hurray_strict_table(leg)["status"] == "UNKNOWN", (key, bad)
+
+
+def test_hurray_rejects_invalid_thermochemistry_and_counts():
+    for key, bad_values in {
+        "gibbs_eh": (float("nan"), float("inf"), True, [], "bad"),
+        "n_atoms": (0, -2, 2.1, float("nan"), True, []),
+        "imaginary_modes": (-1, 0.5, float("nan"), False, []),
+    }.items():
+        for bad in bad_values:
+            leg = _valid_hurray_leg()
+            leg[key] = bad
+            assert qc.evaluate_hurray_strict_table(leg)["status"] == "UNKNOWN", (key, bad)
+    for bad in (-6, 6.1, float("inf"), True, []):
+        leg = _valid_hurray_leg()
+        leg["frequency"]["mode_count"] = bad
+        assert qc.evaluate_hurray_strict_table(leg)["status"] == "UNKNOWN", bad
+
+
+def test_hurray_rejects_invalid_or_missing_criterion_values():
+    for name in qc.HURRAY_CRITERIA:
+        for bad in (float("nan"), float("inf"), True, [], {}, "bad", None):
+            leg = _valid_hurray_leg()
+            leg["criteria"][name]["value"] = bad
+            assert qc.evaluate_hurray_strict_table(leg)["status"] == "UNKNOWN", (name, bad)
+        leg = _valid_hurray_leg()
+        del leg["criteria"][name]["value"]
+        assert qc.evaluate_hurray_strict_table(leg)["status"] == "UNKNOWN"
+
+
+def test_hurray_rejects_invalid_reported_and_frozen_tolerances():
+    for name in qc.HURRAY_CRITERIA:
+        for bad in (float("nan"), float("inf"), True, -1, 0, [], "bad", None):
+            leg = _valid_hurray_leg()
+            leg["criteria"][name]["tolerance"] = bad
+            assert qc.evaluate_hurray_strict_table(leg)["status"] != "PASS", (name, bad)
+            limits = qc.strict_table_thresholds()
+            limits[qc.CRITERIA_THRESHOLD_KEYS[name]] = bad
+            assert qc.evaluate_hurray_strict_table(_valid_hurray_leg(), limits)["status"] != "PASS"
+    assert qc.evaluate_hurray_strict_table(_valid_hurray_leg(), {})["status"] != "PASS"
+
+
+def test_hurray_preserves_hard_failures_and_allowed_unmet_state():
+    for key, value in (("connectivity_ok", False), ("imaginary_modes", 1)):
+        leg = _valid_hurray_leg()
+        leg[key] = value
+        assert qc.evaluate_hurray_strict_table(leg)["status"] == "FAIL"
+    leg = _valid_hurray_leg()
+    assert qc.evaluate_hurray_strict_table(leg)["status"] == "PASS"
+    leg["criteria"]["Energy change"]["value"] = 1e-6
+    assert qc.evaluate_hurray_strict_table(leg)["status"] == qc.STRICT_TABLE_UNMET
+    leg["criteria"]["RMS gradient"]["value"] = 1e-3
+    assert qc.evaluate_hurray_strict_table(leg)["status"] == "FAIL"
