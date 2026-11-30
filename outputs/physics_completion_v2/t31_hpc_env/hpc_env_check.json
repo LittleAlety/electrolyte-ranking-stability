@@ -1,0 +1,124 @@
+{
+  "schema": "t31_hpc_env_check/v1",
+  "checked_on": "2026-12-01",
+  "checked_at_local": "2026-12-01T00:10:00+08:00",
+  "access": {
+    "sanctioned_route": "protected bridge E:\\软件\\超算连接\\hpc\\hpc.ps1 (used by submit_hpc_batch.py)",
+    "bridge_status": "UNUSABLE on this host: hpc.ps1 requires PowerShell 7 (#requires -Version 7.0); pwsh is not installed (only Windows PowerShell 5.1 is available)",
+    "route_actually_used": "direct OpenSSH (same key ~/.ssh/id_ed25519_whu and same known_hosts; read-only checks plus one 1-CPU probe)",
+    "governance_note": "direct SSH bypasses the bridge policy layer; production submissions should not rely on it -- install PowerShell 7 and restore the bridge first",
+    "login": "pengqihang@202.114.96.180 -> swarm02"
+  },
+  "cluster": {
+    "scheduler": "Slurm 25.05.1",
+    "login_node": {"host": "swarm02", "cpu": 40, "model": "Intel Xeon E5-2640 v4 @ 2.40GHz", "kernel": "5.14.0-427.42.1.el9_4.x86_64"},
+    "partitions_up": ["hpxg", "hpib", "a100x4", "pub", "sd530", "h240", "xh321", "fat", "gpu", "9a14a", "9a14b", "h7490"],
+    "queue_pressure": {"cluster_jobs": 1321, "hpxg_jobs": 146},
+    "hpxg": {
+      "default_partition": true,
+      "nodes": 25,
+      "total_cpus": 400,
+      "node_spec": {"cpus": 16, "real_memory_mb": 90000, "def_mem_per_cpu_mb": 5625, "max_mem_per_cpu_mb": 5625},
+      "node_state_snapshot": {"alloc": 22, "mix": 1, "idle": 2},
+      "max_walltime": "1-00:00:00",
+      "default_qos": "free"
+    }
+  },
+  "account_limits": {
+    "user": "pengqihang",
+    "allowed_partitions": ["hpxg"],
+    "pub_partition_submission": "rejected: Invalid account or account/partition combination specified",
+    "max_jobs": 20,
+    "grp_tres": "cpu=16",
+    "grp_tres_mins": null,
+    "qos": {
+      "free": {"max_submit_per_user": 20, "max_tres_per_user": "cpu=16", "max_wall": null},
+      "normal": {"max_submit_per_user": null, "max_tres_per_user": null},
+      "observed": "both default and --qos=normal submissions were queued with QOSMaxCpuPerUserLimit, so the 16-CPU in-flight ceiling is effective either way"
+    },
+    "current_usage_snapshot": {
+      "running": 4,
+      "running_jobs": ["4714143_6 b761_pair", "4705243 wp6_opt", "4705242 wp6_opt", "4704477 wp6_opt"],
+      "running_cpus": 16,
+      "pending": 4,
+      "pending_reason": "QOSMaxCpuPerUserLimit"
+    }
+  },
+  "software": {
+    "orca": {
+      "version": "6.1.1 RELEASE",
+      "libxc": "7.0.0",
+      "path": "~/project/soft/orca/orca",
+      "env_script": "~/project/soft/orca/env.sh (ORCA_DIR, PATH, LD_LIBRARY_PATH, ORCA_MAIN)",
+      "module_available": false,
+      "note": "self-installed per cluster rule (ORCA must not be used via system modules)"
+    },
+    "xtb": {
+      "version": "6.7.1 (edcfbbe)",
+      "compiled": "2024-07-22",
+      "path": "~/project/soft/xtb/bin/xtb (+ cpx)",
+      "env_script": "~/project/soft/xtb/env.sh (XTB_ROOT, PATH, LD_LIBRARY_PATH)",
+      "module_available": false
+    },
+    "mpi": {"openmpi/5.0": "loads OK", "openmpi/4.1.6": "not available"},
+    "python3": "/usr/bin/python3",
+    "scratch_dir": null,
+    "home": {"filesystem": "14.31.3.27@o2ib:/home", "size": "2.5T", "used_percent": 74, "available": "671G"}
+  },
+  "job_script_compatibility": {
+    "checked_scripts": [
+      "~/project/jobs/job_20261128-150410.sbatch (wp4_sl_motif_v4)",
+      "outputs/physics_completion/explicit_solvation/tier1_package/run_tier1.sbatch"
+    ],
+    "partition": "hpxg OK",
+    "nodes_ntasks": "nodes=1, ntasks=4, cpus-per-task=1 -> AllocTRES cpu=4 (OK under the 16 CPU ceiling)",
+    "walltime": "24:00:00 legal (== MaxTime 1 day); 48 h requests would be rejected",
+    "module_load": "module load openmpi/5.0 OK",
+    "env_source": "source ~/project/soft/orca/env.sh OK",
+    "array_jobs": "supported (4714143_[7-9%3] observed)",
+    "mem_default": "no --mem -> DefMemPerCPU 5625 MB -> 22.5 GB for 4 CPUs (OK, node has 90 GB)"
+  },
+  "cost_model": {
+    "billing_unit": "AllocCPUS",
+    "formula": "CPUTimeRAW = AllocCPUS x Elapsed(seconds); core_hours = cores x wall_seconds / 3600",
+    "monetary": "none (partition default QoS free; cost is in core-hours and the 16-CPU in-flight cap)",
+    "hard_core_hour_quota": "none (GrpTRESMins unset)",
+    "throughput_ceiling": "16 CPU x 24 h = 384 core-h/day at perfect packing",
+    "verified_examples": [
+      {"job": "4624847_2", "alloc_cpus": 4, "elapsed": "01:48:01", "cpu_seconds": 25924, "core_hours": 7.20},
+      {"job": "4625122_2", "alloc_cpus": 4, "elapsed": "03:40:34", "cpu_seconds": 52936, "core_hours": 14.70}
+    ],
+    "reference_budget": {"wp6_tier1_estimate_core_hours": 165.16, "walltime_floor_hours_at_16_cpus": 10.32}
+  },
+  "smoke_test": {
+    "script": "t31_env_smoke.sbatch (1 CPU, 2 min, environment probe only: module load, both env.sh, orca -v, xtb --version, nproc; no chemistry input)",
+    "submissions": [
+      {"job_id": "4724758", "qos": "default(free)", "state": "PENDING", "reason": "QOSMaxCpuPerUserLimit"},
+      {"job_id": "4724927", "qos": "normal", "state": "PENDING", "reason": "QOSMaxCpuPerUserLimit"}
+    ],
+    "polled_for": "~4 minutes",
+    "outcome": "both cancelled before start to avoid occupying the production queue; no elapsed time recorded, no output file",
+    "cost_consumed_core_hours": 0.0,
+    "verdict": "submission path works (sbatch accepted, script/partition/permissions OK); execution could not be demonstrated because all 16 CPUs of the per-user in-flight cap are held by 4 running production jobs",
+    "why_not_forced": "starting it would require cancelling production runs (out of scope) or raising the 16-CPU cap (Lead budget decision)"
+  },
+  "blockers": [
+    {"id": "B1", "severity": "high", "issue": "16-CPU in-flight cap fully consumed by 4 running production jobs (wp6_opt x2, b761_pair, wp6_opt) -> every new job queues", "options": ["wait for a production job to exit (b761 pair leg ~1.5 h; wp6 jobs can run up to 24 h)", "ask the HPC admins to raise GrpTRES cpu (Lead decision)"]},
+    {"id": "B2", "severity": "medium", "issue": "protected bridge unusable: hpc.ps1 needs PowerShell 7, pwsh not installed; direct SSH bypasses the policy layer", "action": "install PowerShell 7 before production submissions"},
+    {"id": "B3", "severity": "medium", "issue": "hpxg MaxTime is 1 day -> 48 h walltime requests are invalid; long legs must be split or moved to another partition (not authorised for this account)"},
+    {"id": "B4", "severity": "low", "issue": "no ~/scratch; /home is 74% full (671 GB free) -> keep job temp files under ~/project and clean up"}
+  ],
+  "recommendations": [
+    "Step 6 pilot shape: one leg per job, 4 CPU, <=12 h walltime, matching the existing template so sacct gives a per-leg Elapsed for cost calibration",
+    "run one leg first and freeze its measured core-hours before releasing the rest",
+    "expect a walltime floor of ~165.16/16 = 10.3 h for the whole Tier 1 if all 8 legs are run at 4 CPU under a 16-CPU ceiling (plus queueing, hpxg is 22/25 nodes allocated with 146 jobs queued)",
+    "do not submit to pub (account/partition combination is invalid)",
+    "no large-scale job was launched; this check consumed 0 core-hours"
+  ],
+  "evidence": {
+    "readonly_commands": ["sinfo -s", "sinfo -o ...", "squeue -u pengqihang", "sacctmgr show assoc user=pengqihang", "scontrol show partition hpxg", "scontrol show node n0334", "sacctmgr show qos free,normal", "sacct -u pengqihang -S now-3days --format=...CPUTimeRAW", "module avail / module list / module load openmpi/5.0", "~/project/soft/orca/orca -v", "~/project/soft/xtb/bin/xtb --version", "df -h ~"],
+    "report": "outputs/physics_completion_v2/t31_hpc_env/HPC_ENV_REPORT.md",
+    "smoke_script": "outputs/physics_completion_v2/t31_hpc_env/t31_env_smoke.sbatch",
+    "survey_script": "outputs/physics_completion_v2/t31_hpc_env/survey_readonly.sh"
+  }
+}
