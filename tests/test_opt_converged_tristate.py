@@ -122,6 +122,38 @@ def test_segments_with_no_opt_anywhere_are_unknown():
     assert verdict["reason"] == "OPT_SECTION_MISSING"
 
 
+def test_legacy_pass_word_is_never_upgraded():
+    """t30/F1：legacy 声称词 'pass' 不得被大写后命中 PASS。"""
+    assert qc.coerce_status("pass") == "UNKNOWN"
+    assert qc.qc_fields({"opt_converged": "pass"})[0] == "UNKNOWN"
+    assert qc.qc_fields({"opt_converged": "PASS"})[0] == "UNKNOWN"
+
+
+def test_explicit_pass_requires_evidence():
+    """t30/F7：显式 PASS 必须绑定 log path / sha256 / marker。"""
+    assert qc.qc_fields({"opt_converged_status": "PASS"}) == ("UNKNOWN", "EVIDENCE_MISSING")
+    evidence = {"opt_converged_status": "PASS",
+                "opt_converged_log_path": "x.log",
+                "opt_converged_log_sha256": "deadbeef",
+                "opt_converged_marker": "THE OPTIMIZATION HAS CONVERGED"}
+    assert qc.qc_fields(evidence)[0] == "PASS"
+
+
+def test_segment_failure_is_not_masked_by_earlier_pass():
+    """t30/F8：后段 FAIL 不得被前段 PASS 掩盖。"""
+    verdict = qc.classify_segments([("local_opt", ORCA_CONVERGED),
+                                    ("hpc_retry", ORCA_FAILED)])
+    assert verdict["status"] == "FAIL"
+
+
+def test_is_pass_and_coerce_status_agree_on_whitespace():
+    """t30/F9：两个函数对同一值的规范化必须一致。"""
+    assert qc.is_pass("PASS ") is True
+    assert qc.coerce_status("PASS ") == "PASS"
+    assert qc.is_pass("pass") is False
+    assert qc.coerce_status("pass") == "UNKNOWN"
+
+
 def test_wp2_progress_missing_key_is_not_a_pass():
     """旧代码 `row.get("opt_converged", "true")` 缺键即真；现在必须不通过。"""
     from wp2_progress import _frozen_accepted, _strict
@@ -318,6 +350,7 @@ def _valid_hurray_leg():
     limits = qc.strict_table_thresholds()
     return {
         "hurray": True, "optimization_run_done": True, "max_cycle_warning": False,
+        "orca_terminated_normally": True, "scf_converged": True,
         "n_atoms": 2, "imaginary_modes": 0, "gibbs_eh": -10.0,
         "connectivity_ok": True, "frequency": {"mode_count": 6},
         "criteria": {name: {"value": 0.0,
@@ -343,11 +376,39 @@ def test_strict_table_rejects_invalid_or_missing_limits():
 
 
 def test_hurray_markers_require_real_booleans():
-    for key in ("hurray", "optimization_run_done", "max_cycle_warning"):
+    for key in ("hurray", "optimization_run_done", "max_cycle_warning",
+                "orca_terminated_normally", "scf_converged"):
         for bad in ("false", "true", 0, 1, [], None):
             leg = _valid_hurray_leg()
             leg[key] = bad
             assert qc.evaluate_hurray_strict_table(leg)["status"] == "UNKNOWN", (key, bad)
+
+
+def test_hurray_leg_with_abnormal_termination_is_fail():
+    """t30/F5：异常终止的第四态不得进入 Tier 1。"""
+    leg = _valid_hurray_leg()
+    leg["orca_terminated_normally"] = False
+    verdict = qc.evaluate_hurray_strict_table(leg)
+    assert verdict["status"] == "FAIL"
+    assert verdict["reason"] == qc.HURRAY_ABNORMAL_TERMINATION
+
+
+def test_hurray_leg_with_unconverged_scf_is_fail():
+    """t30/F5：SCF 未收敛的第四态不得进入 Tier 1。"""
+    leg = _valid_hurray_leg()
+    leg["scf_converged"] = False
+    verdict = qc.evaluate_hurray_strict_table(leg)
+    assert verdict["status"] == "FAIL"
+    assert verdict["reason"] == qc.HURRAY_SCF_NOT_CONVERGED
+
+
+def test_hurray_leg_with_missing_termination_or_scf_is_unknown():
+    for key in ("orca_terminated_normally", "scf_converged"):
+        leg = _valid_hurray_leg()
+        leg.pop(key)
+        verdict = qc.evaluate_hurray_strict_table(leg)
+        assert verdict["status"] == "UNKNOWN", key
+        assert verdict["reason"] == qc.HURRAY_FIELDS_MISSING
 
 
 def test_hurray_rejects_invalid_thermochemistry_and_counts():

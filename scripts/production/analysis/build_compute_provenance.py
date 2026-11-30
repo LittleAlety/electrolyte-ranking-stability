@@ -98,7 +98,8 @@ EXTRA_STATE = "M_tzvpd"
 
 LEG_FIELDS = ("leg_id", "mol_id", "name", "state", "manifest_job_id", "classification",
               "input_on_disk", "raw_output_on_disk", "log_terminated", "final_geometry_on_disk",
-              "registered_job_state", "payload_on_disk", "imaginary_modes", "qc_accepted",
+              "registered_job_state", "payload_on_disk", "imaginary_modes",
+              "qc_accepted_historical", "qc_accepted_basis",
               "duplicate_work_risk", "note")
 
 
@@ -628,7 +629,9 @@ def leg_reconciliation(rows, root=None):
                 "registered_job_state": job_state,
                 "payload_on_disk": "true" if (payload is not None and payload.is_file()) else "false",
                 "imaginary_modes": imaginary,
-                "qc_accepted": "true" if qc_accepted else "false",
+                "qc_accepted_historical": "true" if qc_accepted else "false",
+                "qc_accepted_basis": ("legacy_claim+terminated+imaginary; historical read, "
+                                      "NOT an acceptance gate"),
                 "duplicate_work_risk": "true" if risk else "false",
                 "note": ("a finished raw output exists on disk but the manifest has no computed job row "
                          "for this leg; re-running it would duplicate work") if risk else "",
@@ -914,7 +917,7 @@ def acceptance(rows, mapping, cache, pools, legs):
             for entry in csv.DictReader(handle):
                 ledger_legs.add("%s|%s" % (entry.get("name", ""), entry.get("state", "")))
     computed_legs = [row for row in legs if row["classification"] == "computed"]
-    qc_rejected = [row for row in computed_legs if row["qc_accepted"] == "false"]
+    qc_rejected = [row for row in computed_legs if row["qc_accepted_historical"] == "false"]
     folded_rejects = [row["leg_id"] for row in qc_rejected if row["leg_id"] in ledger_legs]
     checks.append({
         "check_id": "qc_rejected_legs_are_named_and_kept_out_of_the_ledger",
@@ -1050,13 +1053,14 @@ def build():
         "`duplicate_work_risk=true` 是本表唯一的告警：磁盘上已有正常结束的原始输出、",
         "清单里却没有对应的 computed 作业行，重新排队就等于重复计算。",
         "",
-        "| 腿 | 分类 | 磁盘原始输出 | 正常结束 | QC 接受 | 重复风险 |",
+        "| 腿 | 分类 | 磁盘原始输出 | 正常结束 | QC 接受（历史，非验收门） | 重复风险 |",
         "| --- | --- | --- | --- | --- | --- |",
     ]
     for row in legs:
         md.append("| %s | %s | %s | %s | %s | %s |" % (row["leg_id"], row["classification"],
                                                        row["raw_output_on_disk"], row["log_terminated"],
-                                                       row["qc_accepted"], row["duplicate_work_risk"]))
+                                                       row["qc_accepted_historical"],
+                                                       row["duplicate_work_risk"]))
     failed_jobs = [row for row in rows if row["job_state"] == "failed"]
     if failed_jobs:
         md += [

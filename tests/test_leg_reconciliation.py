@@ -117,7 +117,9 @@ def test_shipped_reconciliation_matches_the_delivered_ledger():
     # 「跑完」（作业层 computed）与「通过 QC 能进主极小集合」是两件事：跑完但有虚频的腿必须具名，
     # 且不得出现在交付账本里。交付账本对齐的是 qc_accepted 集合，不是 computed 集合。
     computed = {row["leg_id"] for row in legs if row["classification"] == "computed"}
-    accepted = {row["leg_id"] for row in legs if row["qc_accepted"] == "true"}
+    # t30/F10：列名改为 qc_accepted_historical（历史读，非验收门）；兼容旧产物。
+    accepted = {row["leg_id"] for row in legs
+                if row.get("qc_accepted_historical", row.get("qc_accepted")) == "true"}
     rejected = sorted(computed - accepted)
     assert all(_leg(legs, leg)["imaginary_modes"] for leg in rejected), rejected
     # reconciliation 的设计范围只有四分子 20 腿；生产账本还包含其余主集分子，

@@ -60,6 +60,8 @@ HURRAY_HARD_ITEM_FAILED = "HURRAY_HARD_ITEM_FAILED"
 HURRAY_UNMET_OUTSIDE_ALLOWED_SET = "HURRAY_UNMET_OUTSIDE_ALLOWED_SET"
 HURRAY_MARKER_MISSING = "HURRAY_MARKER_MISSING"
 HURRAY_FIELDS_MISSING = "HURRAY_FIELDS_MISSING"
+HURRAY_ABNORMAL_TERMINATION = "HURRAY_ABNORMAL_TERMINATION"
+HURRAY_SCF_NOT_CONVERGED = "HURRAY_SCF_NOT_CONVERGED"
 THRESHOLD_RELAXED = "THRESHOLD_RELAXED"
 STRICT_TABLE_MET = "STRICT_TABLE_MET"
 STRICT_TABLE_NOT_EVALUATED = "STRICT_TABLE_NOT_EVALUATED"
@@ -183,8 +185,8 @@ def classify_segments(segments):
     只看拼接后的整体会把"本地段收敛、HPC 段只做频率"误判成 UNKNOWN，
     所以分段判、再合并：
 
-    - 任一段 FAIL（且没有别的段 PASS）⇒ FAIL；
-    - 任一段 PASS ⇒ PASS（并记录是哪一段给的证据）；
+    - 任一段 FAIL ⇒ FAIL（**后面的失败不会被前面的 PASS 掩盖**）；
+    - 没有 FAIL 且任一段 PASS ⇒ PASS（并记录是哪一段给的证据）；
     - 全都没有 Opt 段 ⇒ UNKNOWN / OPT_SECTION_MISSING。
 
     返回 ``{status, reason, marker, segment, per_segment}``。
@@ -198,15 +200,15 @@ def classify_segments(segments):
             "reason": verdict["reason"],
             "marker": verdict["marker"],
         })
-    passed = [s for s in per_segment if s["status"] == "PASS"]
     failed = [s for s in per_segment if s["status"] == "FAIL"]
-    if passed:
-        first = passed[0]
-        return {"status": "PASS", "reason": first["reason"], "marker": first["marker"],
-                "segment": first["segment"], "per_segment": per_segment}
+    passed = [s for s in per_segment if s["status"] == "PASS"]
     if failed:
         first = failed[0]
         return {"status": "FAIL", "reason": first["reason"], "marker": first["marker"],
+                "segment": first["segment"], "per_segment": per_segment}
+    if passed:
+        first = passed[0]
+        return {"status": "PASS", "reason": first["reason"], "marker": first["marker"],
                 "segment": first["segment"], "per_segment": per_segment}
     reasons = {s["reason"] for s in per_segment}
     reason = ("OPT_SECTION_MISSING" if reasons <= {"OPT_SECTION_MISSING", "EMPTY_LOG"}
@@ -218,10 +220,11 @@ def classify_segments(segments):
 def is_pass(value):
     """验收门唯一的"通过"判定：**只有** ``"PASS"`` 才算。
 
-    ``"true"`` / ``True`` / ``""`` / ``None`` / ``"UNKNOWN"`` 一律 ``False``。
-    这是本模块最容易被"顺手放宽"的地方，别改。
+    ``"true"`` / ``True`` / ``""`` / ``None`` / ``"UNKNOWN"`` / 小写 ``"pass"``
+    一律 ``False``。只容忍首尾空白（与 :func:`coerce_status` 同一规范化），
+    **不做大小写折叠**；这是本模块最容易被"顺手放宽"的地方，别改。
     """
-    return isinstance(value, str) and value == "PASS"
+    return canonical_status(value) == "PASS"
 
 
 def is_pass_compatible(value):
@@ -250,21 +253,52 @@ def legacy_claim(value):
     return LEGACY_MAP.get(key, "UNRECOGNISED: %r" % value)
 
 
-def coerce_status(value):
-    """把任意来源（状态字符串 / legacy 布尔 / 缺省）折成合法状态，**不含通过性判断**。
+#: PASS 必须绑定的证据键（config states.PASS.evidence_required：log path / sha256 / marker）。
+#: 没有这三项的显式 PASS 只能降级为 UNKNOWN / EVIDENCE_MISSING。
+PASS_EVIDENCE_KEYS = ("opt_converged_log_path", "opt_converged_log_sha256",
+                      "opt_converged_marker")
 
-    legacy ``"true"`` 折成 ``UNKNOWN`` 而**不是** ``PASS``：那是一句声称，
-    没有日志支撑就不许升级。这一点与 ``is_pass`` 一致。
-    ``CONVERGED_HURRAY_STRICT_TABLE_UNMET`` 原样保留（它本身就是一个状态，不折叠）。
+
+def canonical_status(value):
+    """只去掉首尾空白，**不做大小写折叠**；规范 token 是大写。"""
+    return value.strip() if isinstance(value, str) else ""
+
+
+def legacy_status(value):
+    """legacy 声称值 → 状态：``false``/``fail`` ⇒ FAIL，其余 ⇒ UNKNOWN。
+
+    **绝不对 legacy 声称返回 PASS**：``true``/``pass`` 只是旧写入端的断言，
+    没有日志证据就不许升级。与 :func:`is_pass` 的"只有 PASS 通过"一致。
     """
-    if isinstance(value, str):
-        upper = value.strip().upper()
-        if upper in STATES:
-            return upper
-        if upper in ("TRUE",):
-            return "UNKNOWN"
-        if upper in ("FALSE",):
-            return "FAIL"
+    if legacy_claim(value) == "CLAIMED_FALSE":
+        return "FAIL"
+    return "UNKNOWN"
+
+
+def has_pass_evidence(row):
+    """显式 PASS 是否绑定了 config 要求的三项证据。"""
+    if not hasattr(row, "get"):
+        return False
+    return all(isinstance(row.get(key), str) and row.get(key).strip()
+               for key in PASS_EVIDENCE_KEYS)
+
+
+def coerce_status(value):
+    """把任意来源折成合法状态；**legacy 声称词永不升级为 PASS**。
+
+    - 显式规范 token（``PASS``/``FAIL``/``UNKNOWN``/第四态）原样返回；
+    - legacy ``"true"``/``"pass"``/``"True"`` ⇒ ``UNKNOWN``（声称不是结论）；
+    - legacy ``"false"``/``"fail"`` ⇒ ``FAIL``；
+    - 其它 ⇒ ``UNKNOWN``。
+    """
+    text = canonical_status(value)
+    if text in STATES:
+        return text
+    upper = text.upper()
+    if upper in ("TRUE", "PASS"):
+        return "UNKNOWN"
+    if upper in ("FALSE", "FAIL"):
+        return "FAIL"
     return "UNKNOWN"
 
 
@@ -374,8 +408,9 @@ def evaluate_hurray_strict_table(leg, thresholds=None):
     def _get(mapping, key):
         return mapping.get(key) if hasattr(mapping, "get") else None
 
-    # 1) 三个收敛标记是否齐备；缺 → UNKNOWN（无从判定）
-    marker_missing = [key for key in ("hurray", "optimization_run_done", "max_cycle_warning")
+    # 1) 三个收敛标记 + 正常终止/SCF 是否齐备；缺 → UNKNOWN（无从判定）
+    marker_missing = [key for key in ("hurray", "optimization_run_done", "max_cycle_warning",
+                                      "orca_terminated_normally", "scf_converged")
                       if type(_get(leg, key)) is not bool]
     if marker_missing:
         return {"status": "UNKNOWN", "reason": HURRAY_FIELDS_MISSING, "unmet": [],
@@ -386,6 +421,16 @@ def evaluate_hurray_strict_table(leg, thresholds=None):
         failures.append("hurray/optimization_run_done/max_cycle_warning")
         return {"status": "FAIL", "reason": HURRAY_MARKER_MISSING, "unmet": [],
                 "failures": failures, "missing": [], "strict_table_unmet_flag": False}
+    # 2b) 第四态可进 Tier 1（按裁决），因此必须同时具备正常终止与 SCF 收敛证据；
+    #     任一为 False ⇒ FAIL（不能让异常终止/未收敛 SCF 的腿混进 Tier 1）
+    if not leg["orca_terminated_normally"]:
+        return {"status": "FAIL", "reason": HURRAY_ABNORMAL_TERMINATION, "unmet": [],
+                "failures": ["orca_terminated_normally is False"], "missing": [],
+                "strict_table_unmet_flag": False}
+    if not leg["scf_converged"]:
+        return {"status": "FAIL", "reason": HURRAY_SCF_NOT_CONVERGED, "unmet": [],
+                "failures": ["scf_converged is False"], "missing": [],
+                "strict_table_unmet_flag": False}
 
     # 3) 硬项字段齐备性
     frequency = _get(leg, "frequency") or {}
@@ -464,27 +509,31 @@ def evaluate_hurray_strict_table(leg, thresholds=None):
 def qc_fields(row):
     """从一行记录**派生**三态：``(status, reason)``，缺键 fail-closed。
 
-    优先级（WP0-B / t14 第 3 项）：
+    优先级（WP0-B / t14 第 3 项，t26 F1/F7 加固）：
     1. 行里已有显式三态 ``opt_converged_status`` → 采用（reason 缺失时补
-       ``FIELD_MISSING``）；
-    2. 否则读 legacy ``opt_converged``，用 :func:`coerce_status` 折算
-       （``true`` → **UNKNOWN**、``false`` → **FAIL**）；
+       ``FIELD_MISSING``）；**显式 ``PASS`` 必须绑定 log path / sha256 / marker
+       三项证据，否则降级为 ``UNKNOWN / EVIDENCE_MISSING``**；
+    2. 否则读 legacy ``opt_converged``，走 :func:`legacy_status`
+       （``true``/``pass`` → **UNKNOWN**、``false``/``fail`` → **FAIL**）；
     3. 两者都缺 → ``UNKNOWN / FIELD_MISSING``。
 
     **绝不**返回 ``PASS`` 以外的"通过"值，也**绝不**把缺键写成 ``true``/``false``
     —— 那正是本轮要修掉的 fail-open 形态。
     """
     status = row.get("opt_converged_status") if hasattr(row, "get") else None
-    if isinstance(status, str) and status.strip().upper() in STATES:
-        status = status.strip().upper()
-        reason = row.get("opt_converged_reason") or "FIELD_MISSING"
-        return status, reason
+    if isinstance(status, str) and status.strip():
+        canon = canonical_status(status)
+        if canon in STATES:
+            if canon == "PASS" and not has_pass_evidence(row):
+                return "UNKNOWN", "EVIDENCE_MISSING"
+            reason = row.get("opt_converged_reason") or "FIELD_MISSING"
+            return canon, reason
     legacy = row.get("opt_converged") if hasattr(row, "get") else None
     if legacy is None or str(legacy).strip() == "":
         return "UNKNOWN", "FIELD_MISSING"
     reason = (row.get("opt_converged_reason")
               or "DERIVED_FROM_LEGACY_CLAIM")
-    return coerce_status(str(legacy)), reason
+    return legacy_status(str(legacy)), reason
 
 
 def qc_row(row):

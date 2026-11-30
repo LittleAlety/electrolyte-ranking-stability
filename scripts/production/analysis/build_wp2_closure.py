@@ -28,6 +28,7 @@ import sys as _reorg_sys
 
 _reorg_sys.path.insert(0, str(_ReorgPath(__file__).resolve().parents[1]))
 import _paths  # noqa: F401,E402  (仓库根 + scripts/production/* 注册到 sys.path)
+from opt_converged_qc import protocol_tier  # noqa: E402  (F6: 验收门要求冻结协议层级)
 
 import argparse
 import csv
@@ -480,6 +481,48 @@ def ladder_summary(rows, data):
 ACC_FIELDS = ("check_id", "description", "ok", "detail")
 
 
+def produced_qc_ok(state_rows):
+    """F2/F4/F6 gate：显式 PASS + terminated=true + imaginary_modes == "0" + 冻结协议层级。
+
+    返回 ``(ok, counts)``。空产出集合**不是**通过（F4：all([]) 真空通过）。
+    """
+    produced = [row for row in state_rows
+                if row.get("register_status") == "produced_single_conformer"]
+    imag_missing = sum(1 for row in produced
+                       if str(row.get("imaginary_modes", "")).strip() == "")
+    imag_nonzero = sum(1 for row in produced
+                       if str(row.get("imaginary_modes", "")).strip() not in ("", "0"))
+    tier_bad = sum(1 for row in produced
+                   if protocol_tier(row.get("level", "")) != "FROZEN_STANDARD")
+    ok = bool(produced) and all(
+        row.get("opt_converged_status", "") == "PASS"
+        and row.get("terminated") == "true"
+        and row.get("imaginary_modes") == "0"
+        and protocol_tier(row.get("level", "")) == "FROZEN_STANDARD"
+        for row in produced)
+    return ok, {"produced": len(produced), "imag_missing": imag_missing,
+                "imag_nonzero": imag_nonzero, "tier_bad": tier_bad}
+
+
+def li_identity_ok(state_rows):
+    """F6：Li 态身份标签必须落在 {bound, dissociated} 且与 Li-O 距离一致。"""
+    li_rows = [row for row in state_rows
+               if row.get("state") in ("LiM_plus", "LiM_2plus")
+               and row.get("register_status") == "produced_single_conformer"]
+
+    def _ok(row):
+        if not row.get("nonli_components"):
+            return False
+        try:
+            distance = float(row.get("li_o_ang"))
+        except (TypeError, ValueError):
+            return False
+        label = row.get("identity_label")
+        return label in ("bound", "dissociated") and ((label == "bound") == (distance < 2.45))
+
+    return bool(li_rows) and all(_ok(row) for row in li_rows), len(li_rows)
+
+
 def acceptance(state_rows, label_rows, ladder_rows, summary, data):
     production = data["production"]
     rows = []
@@ -508,22 +551,18 @@ def acceptance(state_rows, label_rows, ladder_rows, summary, data):
     # WP0-B fail-closed：只认三态 PASS。旧写法 `row["opt_converged"] == "true"` 会把
     # 硬编码的常量当成收敛证据（R3-C08）；这里改成读 opt_converged_status，
     # 缺失或 UNKNOWN 一律不算通过。
-    qc_ok = all(row.get("opt_converged_status", "") == "PASS"
-                and row["terminated"] == "true"
-                and row["imaginary_modes"] in ("", "0")
-                for row in state_rows if row["register_status"] == "produced_single_conformer")
+    # t30/F2：空 imaginary_modes 不再当 0（必须显式 "0"）；t30/F4：零产物不得真空通过；
+    # t30/F6：门同时要求冻结协议层级（VeryTightOpt），TightOpt 腿不得过门。
+    qc_ok, qc_counts = produced_qc_ok(state_rows)
     rows.append({
         "check_id": "produced_states_pass_geometry_and_frequency_qc",
-        "description": "已产出态：几何收敛、ORCA 正常结束、无虚频",
+        "description": "已产出态：几何收敛、ORCA 正常结束、无虚频、冻结协议层级（VeryTightOpt）",
         "ok": str(qc_ok).lower(),
-        "detail": "produced=%d" % registered,
+        "detail": "produced=%d; imaginary_modes missing=%d non_zero=%d; non_frozen_tier=%d"
+                  % (qc_counts["produced"], qc_counts["imag_missing"],
+                     qc_counts["imag_nonzero"], qc_counts["tier_bad"]),
     })
-    li_ok = all(row["li_o_ang"] and row["nonli_components"] and row["identity_label"]
-                for row in state_rows
-                if row["state"] in ("LiM_plus", "LiM_2plus")
-                and row["register_status"] == "produced_single_conformer")
-    n_li = sum(1 for row in state_rows if row["state"] in ("LiM_plus", "LiM_2plus")
-               and row["register_status"] == "produced_single_conformer")
+    li_ok, n_li = li_identity_ok(state_rows)
     rows.append({
         "check_id": "li_states_carry_connectivity_and_identity_qc",
         "description": "Li 配位态：Li-O 最近距离、非 Li 片段数、电子身份标签齐备",

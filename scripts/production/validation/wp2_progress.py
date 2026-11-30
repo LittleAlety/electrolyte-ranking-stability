@@ -80,7 +80,11 @@ def _frozen_accepted(row):
         return False
     # WP0-B：原来这里是（对同名字段）row.get("opt_converged", "true")，
     # 缺键即"真"——fail-open。现在缺键 ⇒ 不通过；显式判决优先于 legacy。
-    return (row.get("terminated", "true").lower() == "true"
+    # t30/F3：terminated 也不许缺键默认成真；必须显式 "true" 才算正常结束。
+    terminated = row.get("terminated")
+    if terminated is None or str(terminated).strip() == "":
+        return False
+    return (str(terminated).lower() == "true"
             and _row_opt_pass(row))
 
 

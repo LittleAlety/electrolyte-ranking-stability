@@ -54,19 +54,80 @@ def test_qc_fields_maps_a_legacy_false_claim_to_fail():
 
 
 def test_qc_fields_prefers_an_explicit_tristate():
-    assert qc.qc_fields({"opt_converged_status": "pass",
-                         "opt_converged_reason": "x"}) == ("PASS", "x")
-    assert qc.qc_fields({"opt_converged_status": "PASS"}) == ("PASS", "FIELD_MISSING")
+    evidence = {"opt_converged_log_path": "x.log",
+                "opt_converged_log_sha256": "deadbeef",
+                "opt_converged_marker": "THE OPTIMIZATION HAS CONVERGED"}
+    assert qc.qc_fields(dict(evidence, opt_converged_status="PASS",
+                             opt_converged_reason="x")) == ("PASS", "x")
+    # 小写 'pass' 不是规范 token；没有证据的 PASS 也不得升级（t30/F1/F7）。
+    assert qc.qc_fields({"opt_converged_status": "pass"}) == ("UNKNOWN", "FIELD_MISSING")
+    assert qc.qc_fields({"opt_converged_status": "PASS"}) == ("UNKNOWN", "EVIDENCE_MISSING")
 
 
 def test_qc_row_derives_the_legacy_claim_column_consistently():
-    assert qc.qc_row({"opt_converged_status": "PASS"})["opt_converged"] == "true"
+    evidence = {"opt_converged_log_path": "x.log",
+                "opt_converged_log_sha256": "deadbeef",
+                "opt_converged_marker": "THE OPTIMIZATION HAS CONVERGED"}
+    assert qc.qc_row(dict(evidence, opt_converged_status="PASS"))["opt_converged"] == "true"
     assert qc.qc_row({"opt_converged_status": "FAIL"})["opt_converged"] == "false"
     assert qc.qc_row({"opt_converged": "true"})["opt_converged"] == ""
     assert qc.qc_row({})["opt_converged"] == ""
+    # t30/F7：无证据的显式 PASS 只能落成 UNKNOWN，legacy 列留空
+    assert qc.qc_row({"opt_converged_status": "PASS"})["opt_converged"] == ""
     for row in ({}, {"opt_converged": "true"}, {"opt_converged_status": "PASS"}):
         fields = qc.qc_row(row)
         assert fields["opt_converged_status"] in TRI
+
+
+def test_frozen_accepted_requires_explicit_terminated():
+    """t30/F3：terminated 缺键不得默认成真。"""
+    from wp2_progress import _frozen_accepted
+
+    base = {"status": "computed", "imaginary_modes": "0", "opt_converged_status": "PASS"}
+    assert _frozen_accepted(dict(base)) is False
+    assert _frozen_accepted(dict(base, terminated="true")) is True
+    assert _frozen_accepted(dict(base, terminated="false")) is False
+
+
+def test_closure_gate_rejects_empty_set_empty_imaginary_and_unfrozen_tier():
+    """t30/F2/F4/F6：空集、空虚频、非冻结层级都不得通过产出门。"""
+    import build_wp2_closure as closure
+
+    base = {"register_status": "produced_single_conformer", "state": "M",
+            "terminated": "true", "opt_converged_status": "PASS",
+            "imaginary_modes": "0", "level": "VeryTightOpt"}
+    assert closure.produced_qc_ok([dict(base)])[0] is True
+    assert closure.produced_qc_ok([])[0] is False                          # F4
+    assert closure.produced_qc_ok([dict(base, imaginary_modes="")])[0] is False  # F2
+    assert closure.produced_qc_ok([dict(base, level="TightOpt")])[0] is False    # F6
+    assert closure.produced_qc_ok([dict(base, terminated="")])[0] is False
+
+
+def test_closure_li_identity_requires_label_and_distance_consistency():
+    """t30/F6：身份标签必须与 Li-O 距离一致，不能只要求非空。"""
+    import build_wp2_closure as closure
+
+    def row(**kw):
+        payload = {"state": "LiM_plus", "register_status": "produced_single_conformer",
+                   "identity_label": "bound", "li_o_ang": "1.9", "nonli_components": "1"}
+        payload.update(kw)
+        return payload
+
+    assert closure.li_identity_ok([row()])[0] is True
+    assert closure.li_identity_ok([row(identity_label="")])[0] is False
+    assert closure.li_identity_ok([row(identity_label="bound", li_o_ang="2.5")])[0] is False
+    assert closure.li_identity_ok([row(nonli_components="")])[0] is False
+    assert closure.li_identity_ok([])[0] is False
+
+
+def test_emit_checks_guard_empty_set_and_require_frozen_tier():
+    """t30/F4/F6：生成器验收门也必须有非空守卫与冻结层级要求。"""
+    import emit_wp2
+
+    block = emit_wp2.CHECKS_BLOCK
+    assert "len(all_production) > 0" in block
+    assert "wp2_production_legs_use_frozen_protocol_tier" in block
+    assert 'protocol_tier(r.get("level", "")) == "FROZEN_STANDARD"' in block
 
 
 # --------------------------------------------------------------------------- #
