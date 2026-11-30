@@ -1,0 +1,168 @@
+{
+  "schema": "t26_qc_audit/v1",
+  "audit_utc": "2026-11-30",
+  "head_commit": "0c7a231",
+  "scope": {
+    "primary": "scripts/production/validation/opt_converged_qc.py",
+    "tests": ["tests/test_opt_converged_tristate.py", "tests/test_wp0b2_tristate_consumers.py"],
+    "consumers": [
+      "scripts/production/ingest/emit_wp2.py",
+      "scripts/production/analysis/build_wp2_closure.py",
+      "scripts/production/validation/wp2_progress.py",
+      "scripts/production/analysis/build_compute_provenance.py",
+      "scripts/production/ingest/import_hpc_numfreq.py",
+      "scripts/production/ingest/import_hpc_opt_numfreq.py",
+      "scripts/production/jobs/run_wp2_production.py",
+      "scripts/production/jobs/run_wp2_extra.py"
+    ]
+  },
+  "measured": {
+    "tests_passed": 68,
+    "test_files": {"test_opt_converged_tristate.py": 44, "test_wp0b2_tristate_consumers.py": 24},
+    "legacy_opt_converged_values_in_outputs": {"true": 2063, "": 244, "True": 74},
+    "legacy_pass_word_present": false,
+    "production_ledger_rows": 60,
+    "production_ledger_rows_with_terminated_column": 0,
+    "protocol_tier_call_sites_outside_audits": 0,
+    "wp3_pilot_states": {"PASS": 0, "CONVERGED_HURRAY_STRICT_TABLE_UNMET": 2, "FAIL": 2}
+  },
+  "verdict": "three-state direction correct and fail-closed; the acceptance chain still cannot claim 'geometry convergence is not full scientific acceptance' structurally. The equation currently fails only because every production leg has opt status UNKNOWN; once Opt evidence lands, F2/F4/F6 would let it hold silently.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "HIGH",
+      "kind": "fail-open (state coercion)",
+      "title": "legacy claim word 'pass' is coerced to PASS",
+      "evidence": "coerce_status('pass') -> 'PASS'; qc_fields({'opt_converged':'pass'}) -> ('PASS','DERIVED_FROM_LEGACY_CLAIM'); qc_row rewrites legacy column to 'true'",
+      "contradicts": "LEGACY_MAP maps 'pass' to CLAIMED_TRUE_UNVERIFIED; module docstring says legacy is a claim, not a verdict",
+      "impact": "any source table carrying legacy opt_converged='pass' emits status=PASS with no log evidence and satisfies build_wp2_closure.qc_ok and the generator acceptance check",
+      "latent": true,
+      "evidence_path": "outputs/physics_completion_v2/wp0b_opt_qc/t26_audit/repro_probe.py [F1]",
+      "recommendation": "route legacy columns through legacy_claim() (true/pass -> UNKNOWN, false/fail -> FAIL); only an explicit status column may yield a state; add regression test test_legacy_pass_word_is_never_upgraded"
+    },
+    {
+      "id": "F2",
+      "severity": "HIGH",
+      "kind": "fail-open (acceptance gate)",
+      "title": "build_wp2_closure accepts an empty imaginary_modes as zero imaginary modes",
+      "evidence": "build_wp2_closure.py:513 `row[\"imaginary_modes\"] in (\"\", \"0\")`; {'opt_converged_status':'PASS','terminated':'true','imaginary_modes':''} -> qc_ok=True; emit_wp2.py requires exact '0'",
+      "impact": "a leg with an unknown frequency check is scored as passing the frequency QC; the two gates disagree about the same field",
+      "evidence_path": "outputs/physics_completion_v2/wp0b_opt_qc/t26_audit/repro_probe.py [F2]",
+      "recommendation": "require imaginary_modes == '0'; distinguish missing vs nonzero in the detail; add a test"
+    },
+    {
+      "id": "F3",
+      "severity": "HIGH",
+      "kind": "fail-open (read path, already tracked)",
+      "title": "wp2_progress._frozen_accepted treats a missing terminated field as normal termination",
+      "evidence": "wp2_progress.py:83 row.get('terminated','true'); _frozen_accepted({status:computed, imaginary_modes:0, opt_converged_status:PASS}) -> True; production_ledger.csv has 60 rows and 0 columns named terminated",
+      "impact": "once a row gets opt_converged_status=PASS it is counted as frozen-accepted with no termination evidence; currently masked because no ledger row carries an opt status either",
+      "tracked_by": "config/qc_state_machine_v1.json terminated_field_plan (t14 migration item)",
+      "evidence_path": "outputs/physics_completion_v2/wp0b_opt_qc/t26_audit/repro_probe.py [F3]",
+      "recommendation": "follow the documented plan: shadow-judge terminated_status from canonical logs first, then flip the read path; until then require an explicit terminated value"
+    },
+    {
+      "id": "F4",
+      "severity": "HIGH",
+      "kind": "vacuous pass",
+      "title": "all(...) over an empty produced set is True in both acceptance gates",
+      "evidence": "emit_wp2.CHECKS_BLOCK and build_wp2_closure qc_ok use ok = all(... for r in produced_rows); all([]) == True; a wrong ledger path or zero registered rows yields ok=true with detail produced=0",
+      "impact": "zero samples read as a green check -- the most dangerous failure mode for an acceptance gate",
+      "evidence_path": "outputs/physics_completion_v2/wp0b_opt_qc/t26_audit/repro_probe.py [F4]",
+      "recommendation": "ok = bool(produced_rows) and all(...), or require produced == expected; add a test that an empty set fails"
+    },
+    {
+      "id": "F5",
+      "severity": "MEDIUM",
+      "kind": "semantic scope (Tier-1 eligibility)",
+      "title": "CONVERGED_HURRAY_STRICT_TABLE_UNMET ignores abnormal termination and SCF convergence",
+      "evidence": "evaluate_hurray_strict_table reads hurray/optimization_run_done/max_cycle_warning plus hard items, but never orca_terminated_normally or scf_converged (0 grep hits); pilot leg with either set to False still returns the state",
+      "impact": "the state may enter Tier 1 by ruling, so a leg with abnormal termination or unconverged SCF could be carried forward as Tier-1 eligible",
+      "evidence_path": "outputs/physics_completion_v2/wp0b_opt_qc/t26_audit/repro_probe.py [F5]",
+      "recommendation": "add orca_terminated_normally is True and scf_converged is True to condition 1; emit HURRAY_ABNORMAL_TERMINATION / HURRAY_SCF_NOT_CONVERGED; add two tests"
+    },
+    {
+      "id": "F6",
+      "severity": "MEDIUM",
+      "kind": "acceptance-chain scope",
+      "title": "acceptance gates do not require the frozen protocol tier or identity correctness",
+      "evidence": "protocol_tier() is called only from audit scripts (build_wp0b_opt_qc_audit, build_geometry_source_attribution); emit_wp2/build_wp2_closure/wp2_progress gates do not call it; build_wp2_closure identity check only requires identity_label to be non-empty",
+      "impact": "a TightOpt (LEGACY_PILOT) leg with terminated + PASS + zero imaginary would pass the production acceptance gate; identity QC is advisory only",
+      "evidence_path": "outputs/physics_completion_v2/wp0b_opt_qc/t26_audit/repro_probe.py [F6]",
+      "recommendation": "add protocol_tier(level) == FROZEN_STANDARD (or an explicit exemption list) and an identity_status requirement; this is a definition change and needs Lead authorization"
+    },
+    {
+      "id": "F7",
+      "severity": "MEDIUM",
+      "kind": "evidence binding",
+      "title": "qc_fields accepts an explicit status of PASS without any evidence",
+      "evidence": "qc_fields returns row['opt_converged_status'] when it is a known state; no check of canonical log path / sha256 / matched marker, although config states.PASS.evidence_required demands all three",
+      "impact": "the same class of defect as the original hardcoded 'true', one level up: a producer can assert PASS and no consumer can tell",
+      "evidence_path": "scripts/production/validation/opt_converged_qc.py:464-487",
+      "recommendation": "require evidence keys for PASS, otherwise downgrade to UNKNOWN / EVIDENCE_MISSING; add a test"
+    },
+    {
+      "id": "F8",
+      "severity": "LOW",
+      "kind": "ordering semantics",
+      "title": "classify_segments lets an earlier PASS mask a later FAIL",
+      "evidence": "classify_segments([('local_opt','THE OPTIMIZATION HAS CONVERGED'),('hpc_retry','GEOMETRY OPTIMIZATION DID NOT CONVERGE')]) -> PASS; within a single text classify() returns FAIL",
+      "impact": "no live impact (importers append an AnFreq-only HPC segment), but the public contract is broader and the two APIs disagree on precedence",
+      "evidence_path": "outputs/physics_completion_v2/wp0b_opt_qc/t26_audit/repro_probe.py [F8]",
+      "recommendation": "verdict = last segment that has a verdict, or PASS only if no later segment fails"
+    },
+    {
+      "id": "F9",
+      "severity": "LOW",
+      "kind": "string normalization inconsistency",
+      "title": "coerce_status strips/case-folds while is_pass is exact",
+      "evidence": "coerce_status('PASS ') == 'PASS' but is_pass('PASS ') is False",
+      "impact": "safe in the gate direction, but two functions disagree about the same value",
+      "recommendation": "normalize once at the writer, or document that is_pass expects the canonical token"
+    },
+    {
+      "id": "F10",
+      "severity": "LOW",
+      "kind": "artifact semantics",
+      "title": "build_compute_provenance publishes a qc_accepted column built from legacy claims",
+      "evidence": "qc_accepted uses is_pass_compatible (accepts legacy 'true') plus terminated/imaginary; docstring says it is a historical read, not a gate, but the column name invites acceptance reading and it carries no SCF/tier/identity",
+      "recommendation": "rename to qc_accepted_historical and add a basis column"
+    },
+    {
+      "id": "F11",
+      "severity": "INFO",
+      "kind": "test coverage",
+      "title": "68 tests pass; eight gaps map one-to-one onto F1-F8",
+      "gaps": [
+        "no coerce_status('pass') case (F1)",
+        "no imaginary_modes='' acceptance case (F2)",
+        "all _frozen_accepted cases pass terminated='true' explicitly (F3)",
+        "no empty-produced-set case (F4)",
+        "no termination/SCF case for the fourth state (F5)",
+        "no tier/identity requirement in gate tests (F6)",
+        "no evidence-binding case for PASS (F7)",
+        "no segment-order case (F8)"
+      ]
+    }
+  ],
+  "disposition": {
+    "holds": [
+      "UNKNOWN never passes an acceptance gate",
+      "FAIL outranks PASS",
+      "empty log / unreadable file / no Opt section -> UNKNOWN",
+      "the 60 production legs are all UNKNOWN, so the production acceptance check is false by design (75 checks / 1 failed)"
+    ],
+    "does_not_hold": [
+      "the acceptance chain structurally prevents 'ordinary optimization convergence = scientific acceptance' (F2, F4, F6)",
+      "the Tier-1-eligible fourth state is safe against abnormal termination / unconverged SCF (F5)",
+      "no fail-open remains in state coercion and the terminated read path (F1, F3)"
+    ]
+  },
+  "recommended_order": [
+    "1) fix F1, F2, F4 (code + tests only, no frozen table touched)",
+    "2) block Tier 1 for the fourth state until F5 is fixed, or add the termination/SCF conditions first",
+    "3) migrate F3 via the documented shadow-judgment plan (terminated_field_plan)",
+    "4) F6 (tier + identity in the gate) is a definition change and needs Lead authorization",
+    "5) F7/F8/F9/F10 as read-path hardening"
+  ]
+}
