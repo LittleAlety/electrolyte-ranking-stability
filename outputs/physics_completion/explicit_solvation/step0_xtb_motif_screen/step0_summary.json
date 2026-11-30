@@ -1,0 +1,71 @@
+{
+  "schema": "t33-step0-summary/1",
+  "task": "t33",
+  "origin": "t11 Step 0 (lead authorisation 2026-11-26)",
+  "question": "does DME displace M from Li+ in [Li-M-DME]+, i.e. does Li(DME)2 + free M form?",
+  "engine": "GFN2-xTB",
+  "engine_version": "6.7.1pre",
+  "hpc": "none (all local)",
+  "cost": {
+    "wall_seconds_full_rerun": 58.6,
+    "threads": 1,
+    "core_hours_estimate": 0.016,
+    "cap_core_hours": 0.5,
+    "utilisation_pct": 3
+  },
+  "scope": {
+    "n_molecules": 12,
+    "n_legs_per_molecule": 3,
+    "n_legs": 36,
+    "contact_cutoff_ang": 2.6,
+    "same_minimum_tolerance_ev": 0.1
+  },
+  "answers": {
+    "dme_displaces_M": false,
+    "li_dme2_plus_free_M_observed": 0,
+    "proton_transfer_legs": 0,
+    "invalid_proton_transfer_legs": 0,
+    "single_minimum_count": 10,
+    "per_molecule_verdict": {
+      "DMC": {"verdict": "SINGLE_MINIMUM_M_BOUND", "delta_E_B_minus_A_ev": 0.0017},
+      "EMC": {"verdict": "SINGLE_MINIMUM_M_BOUND", "delta_E_B_minus_A_ev": 0.0010},
+      "DEC": {"verdict": "SINGLE_MINIMUM_M_BOUND", "delta_E_B_minus_A_ev": -0.0319},
+      "EC": {"verdict": "SINGLE_MINIMUM_M_BOUND", "delta_E_B_minus_A_ev": 0.0045},
+      "PC": {"verdict": "M_REBINDS_BUT_HIGHER", "delta_E_B_minus_A_ev": 0.2794, "note": "worse conformer reached from the B start; both minima are M-bound"},
+      "DME": {"verdict": "SINGLE_MINIMUM_M_BOUND", "delta_E_B_minus_A_ev": -0.0034},
+      "DOL": {"verdict": "SINGLE_MINIMUM_M_BOUND", "delta_E_B_minus_A_ev": 0.0164},
+      "GBL": {"verdict": "SINGLE_MINIMUM_M_BOUND", "delta_E_B_minus_A_ev": 0.0014},
+      "SL": {"verdict": "SINGLE_MINIMUM_M_BOUND", "delta_E_B_minus_A_ev": 0.0154},
+      "DMSO": {"verdict": "SINGLE_MINIMUM_M_BOUND", "delta_E_B_minus_A_ev": -0.0166},
+      "AN": {"verdict": "SINGLE_MINIMUM_M_BOUND", "delta_E_B_minus_A_ev": -0.0301},
+      "TMP": {"verdict": "M_REBINDS_LOWER_CONFORMER", "delta_E_B_minus_A_ev": -0.1496, "note": "A start was not the best conformer; both minima are M-bound"}
+    },
+    "displaced_is_lower_minimum_count": 0
+  },
+  "motif_list_1to1": {
+    "source": "frozen production geometries work/wp2prod/<NAME>/LiM_plus/<NAME>_LiM_plus_opt.xyz (NOT xTB approximations)",
+    "monodentate": ["DMC", "EMC", "DEC", "EC", "PC", "GBL", "DMSO", "TMP", "AN"],
+    "bidentate": ["DME", "DOL", "SL"],
+    "donor_classes": "carbonyl O= (C-O <=1.30 A), sulfinyl/sulfonyl/phosphoryl O= (S/P-O <=1.60 A), ether O-, nitrile N"
+  },
+  "tier1_alternative_design_needed": false,
+  "tier1_alternative_design_if_ever_needed": [
+    "demote the displaced molecule from probe to a motif_switch case reported separately",
+    "fill its Tier-1 slot from Tier 2 with strong/chelating donors",
+    "if displacement is widespread, promote coordination competition to an independent sub-question rather than forcing an 8-leg set"
+  ],
+  "reproduce": "python scripts/production/validation/build_wp6_step0_motif_screen.py --check",
+  "reproduce_result_2026_12_01": "4/4 products [ OK ], exit 0, 58.6 s (the check really re-runs the 36 legs and compares bytes)",
+  "canonical_artifacts": {
+    "motifs": "../wp6_step0_1to1_motifs.csv",
+    "screen": "../wp6_step0_dme_screen.csv",
+    "report": "../wp6_step0_report.md",
+    "status": "../wp6_step0_status.json",
+    "geometries": "../wp6_step0_structures/ (36 converged xyz)",
+    "generator": "scripts/production/validation/build_wp6_step0_motif_screen.py",
+    "scratch_outside_repo": "_local/wp6_step0_scratch/"
+  },
+  "prior_artefact_note": "this screen was already delivered under t11 (commit b14cc61, 2026-11-26); t33 renders the same evidence at the requested path with a clear pointer instead of duplicating the 36 geometries",
+  "caveat": "LOCAL-MINIMUM SCREEN (2 A starts + 1 B start per molecule, retried on proton transfer), NOT a global or conformational search. 'DME does not displace M' means: from these reasonable starts M never fell off and the displaced state is higher in energy. It does not mean displacement is impossible in any conformation.",
+  "certification_rule": "S_LiR has no method axis, so every C2 statement stays provisional and may not enter the certified-inversion count"
+}
