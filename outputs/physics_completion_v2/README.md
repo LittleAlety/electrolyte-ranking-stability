@@ -13,14 +13,14 @@
 
 ## 2. 与 v1 的关系
 
-- v1 = 生产批次（`outputs/physics_completion/`，447 文件 / 40.2 MB，见 docs/65 §1）。
+- v1 = 生产批次（`outputs/physics_completion/`，**454 个 git 跟踪文件** / 40.2 MB，见 docs/65 §1）。
 - v2 = 对 v1 的**逐条核对与裁决**，不是"v2 取代 v1"。机制化对照见
   `a00_v1_3/v1_v2_baseline_reconciliation.csv`：22 行，`agrees_with_authoritative` = yes 17 /
   no 4 / partial 1；`conflict_class` = CONSISTENT 17 / STALE_*（见该 CSV）。
 - 四条被撤回的主张在 `a02_claim_reconciliation/claim_matrix.csv` 与
   `science_claim_correction_matrix.csv` 中逐条记录（原文保留 + 推翻理由）。
 
-## 3. 目录索引（12 个子包 + 顶层审计报告）
+## 3. 目录索引（13 个子包 + 顶层审计报告）
 
 | 子包 | 职责（一句话） | 当前入口 |
 |---|---|---|
@@ -30,6 +30,7 @@
 | `a00_v2_recheck_20261128_codex/` | 同一重核的第一版（历史，保留不删；生成器原在 `work/`，迁移见 §7） | 保留 |
 | `a02_claim_reconciliation/` | 26 条主张逐条裁决 + T1 头条改写件 + 旧/新结论对照 | `claim_matrix.csv`、`t1_headline_correction.md` |
 | `a03_cost_audit/` | 成本审计（只读）：逐作业/逐类核时、缺口单列 | `cost_audit.csv` |
+| `final_verdict_v2/` | FINAL_VERDICT 的 **append-only 取代版**（T1 头条改为方法轴不可估；旧值留在 `superseded_v1`）+ 新旧对照与审计追踪（t35） | `FINAL_VERDICT_v2.json`、`v1_vs_v2_compare.csv` |
 | `t27_navigation_audit/` | 文档导航审计（只读）：断链/重复/快捷方式指向 | `shortcuts.json`、`AUDIT_t27_20261130.md` |
 | `t31_hpc_env/` | WHU-HPC 环境检查（只读）：分区/限额/软件/计费/探针 | `hpc_env_check.json`、`HPC_ENV_REPORT.md` |
 | `wp0b_opt_qc/` | `opt_converged` 三态重判（60 腿全 UNKNOWN）；strict-table 审计 | `opt_converged_tristate_audit.csv`、`wp0b_summary.json` |

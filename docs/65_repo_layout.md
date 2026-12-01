@@ -33,7 +33,8 @@
 | `.toolchain/`、`.venv/`、`.mamba/` | 本机工具链与运行环境（**不入库**）：`.toolchain/xtb/xtb-6.7.1/bin/xtb.exe`、`.venv/`（收口链用的解释器）、`.mamba/`；ORCA 在仓库外 `E:\orca_6_1_1\orca.exe`（定位见 `src/electrolyte_ranking/toolchain.py`）。骨架测试按 `startswith(".")` 跳过点目录，因此本行是人读登记 | 否 |
 
 顶层文件：`README.md`（由 `scripts/build_github_readme.py` 确定性生成的项目入口，**不要手改**）、
-`计划.md`（研究计划 v1）、`FINAL_CONCLUSIONS.md`、`pyproject.toml`、
+`计划.md`（研究计划 v1）、`FINAL_CONCLUSIONS.md`、`资料导航.md`（`docs/资料分类导航/` 的根目录入口指针，
+原件不移动）、`pyproject.toml`、
 `.gitattributes`（`* text=auto eol=lf`）、`.gitignore`、`.env.example`。
 
 仓库外同级目录：`成果输出（part1）/`、`成果输出（part2）/`（交付镜像；其入库副本见上表 `deliverables/`）、
@@ -48,6 +49,8 @@
 - 一次性对账交付：`evidence18_reconciliation_20261114_codex/`（2026-11-14 的 72 位置证据矩阵
   `EVIDENCE72_RECONCILED_20261114.xlsx` + 检查转储 `.inspect.ndjson` + `evidence72_preview.png` /
   `sources_preview.png` 两张 preview；是当时的交付快照，不参与后续生产链）。
+- 研究协调层：`research_master/`（t29 计划对账、t30 优先执行与 t32 首轮交付报告；纯文档层，
+  不产生电子结构数据、不改冻结表）。
 - 新阶段批次：`physics_completion/`，其下 24 个子包：
   `acl_change_ledger/`、`active_learning/`、`anchor/`、`candidates/`、`closure/`、`compliance/`、
   `cost/`、`definition/`、`ensembles/`、`explicit_ligand/`、`explicit_solvation/`、`free_states/`、
@@ -58,10 +61,11 @@
   `candidates/` 是 **WP2（t7）** 的 cheap pool / core 集产物目录（含 README、manifest、P0 表）；
   `explicit_solvation/` 是 **WP6（t11）** 的 C2 执行包（选择/设计/预注册判据/预算，REQUEST-ONLY）；
   `acl_change_ledger/` 是 Windows 文件权限变更台账（范围 / 备份 sha256 / 回滚命令）。
-- 审计层：`physics_completion_v2/`，其下 **12 个子包 + 1 份顶层审计**（口径见该目录 `README.md`）：
+- 审计层：`physics_completion_v2/`，其下 **13 个子包 + 1 份顶层审计**（口径见该目录 `README.md`）：
   `a00_v1_3/`、`a00_v2/`、`a00_v2_recheck_20261128_codex/`、
   `a00_v2_recheck_20261128_codex_v2/`（当前权威入口，`FINAL_SHA256_MANIFEST.json` 28/28）、
-  `a02_claim_reconciliation/`、`a03_cost_audit/`、`t27_navigation_audit/`、`t31_hpc_env/`、
+  `a02_claim_reconciliation/`、`a03_cost_audit/`、`final_verdict_v2/`（t35 的 FINAL_VERDICT 取代版）、
+  `t27_navigation_audit/`、`t31_hpc_env/`、
   `wp0b_opt_qc/`、`wp0c_dec_adiabatic/`、`wp0d_hold_adjudication/`、`wp0e_label_discrepancy/`，
   与顶层 `AUDIT_t25_20261130.md`。该目录**是 v1 之上的审计/对账/主张修正层，不产生新物理数据、
   不替换 v1**；`CHEMICAL_IDENTITY_AUDIT=PASS` / `EVIDENCE_RECORD_AUDIT=HOLD` / Gate 1 =
@@ -321,6 +325,8 @@ week36 与 week44 只存在于 part2 镜像。
 | `validation/build_wp6_microsolvation_package.py` | **WP6（t11）显式微溶剂化执行包（REQUEST-ONLY）**：按 WP5 A2 轴逐 pair 状态选出 12 分子三档（2 个 provisional 配位翻转参与者 / 11 个 UNRESOLVED 参与者 / 家族覆盖），把新量 `S_LiR = G_ens(LiMR_2plus) − G_ens(LiMR_plus)` 定义成与既有 `S_Li` **同构**，预注册「翻转在 C2 是否存活」判据与 QC 清单，列出两条预注册风险（DME 可能把 M 挤掉 → 先做 motif 筛），并按既有 LiM 腿的**实测** core-h 外推 24 腿预算；**不提交任何 DFT**（`submitted_jobs = 0`） | `ensembles/production_ensemble_labels.csv` + `active_learning/wp5_v3/independent_uncertainty_pairs.csv` + `cost/production_cost_ledger.csv` + 方法冻结 → `outputs/physics_completion/explicit_solvation/**` |
 | `validation/build_wp6_step0_motif_screen.py` | **WP6（t11）Step 0 motif 筛（本地 GFN2-xTB，无 HPC）**：回答「DME 会不会把 M 从 Li 上挤掉」——1:1 motif 与给体身份取自**冻结生产几何**（零计算；C=O / S=O / P=O 终端双键按键长判别，不当成阴离子 O），再用双向括号优化 [Li·M·DME]⁺（A：生产几何 + DME 落在 Li⁺ 球面；B：Li 先占 DME、M 放远），按 **A/B 能量差**而非只看接触判定位移；检出质子迁移（这些分子没有可解离质子）的腿自动换更远/反向起点重试，仍不可用则标 `INVALID_PROTON_TRANSFER` | `work/wp2prod/<NAME>/LiM_plus/*_opt.xyz` → `outputs/physics_completion/explicit_solvation/wp6_step0_{1to1_motifs.csv,dme_screen.csv,report.md,status.json}` + `wp6_step0_structures/**`（xTB scratch 落仓外 `_local/`，不入库） |
 | `validation/build_wp6_tier1_package.py` | **WP6（t11）Tier 1 HPC 执行包（4 分子 × 2 态 = 8 腿）**：`LiMR_plus` 取 **Step 0 中能量最低的 [Li·M·DME]⁺ xTB 几何**作 DFT 起点，`LiMR_2plus` 复用同一骨架改电荷/多重度（无二价阳离子几何，由 DFT 优化松弛——不得读作已收敛的二价态）；按冻结生产方法写 `job.inp`（wB97X-D4/def2-TZVPD/Opt VeryTightOpt AnFreq/SMD/TightSCF/SlowConv、`%pal nprocs 4`）、逐腿 `inputs.sha256`、array joblist 与 wave1/wave2/dications 三份 sbatch（4 核/腿，在飞 ≤16 CPU）。**多重度不是自由选项**：二价阳离子电子数为奇数，必须是 doublet，singlet 会被 ORCA 直接拒绝（`multiplicity (1) is odd and number of electrons (N) is odd -> impossible`）；`check_parity()` 现在拒绝构造 `N-(M-1)` 为奇数的腿 | Step 0 产物 + `wp6_budget_request.json` → `outputs/physics_completion/explicit_solvation/tier1_package/**`（含 `tier1_submission_record.json` 提交取证） |
+| `validation/build_a00_v2_recheck.py` | **A00-v2 recheck 生成器（t25 缺口 #3 → t37 从 `work/` 迁入）**：源文件留在 `work/a00_v2_recheck_20261128_codex/build_recheck.py` 不删；迁入版只把仓库根改为 `parents[3]` 并新增 `--check`：只读校验既有 **28/28 artifact rows** 与 18 行 `DELIVERY_SHA256.csv`，`code_bindings` 的合法漂移（t26/t30 改了被 pin 的 QC 源码）单列为 warning；**不重跑生成、不改任何旧 pin、不写盘** | `evidence/source_snapshots/snapshot_20261124/**` + `outputs/physics_completion_v2/a00_v2/**` → 既有 `outputs/physics_completion_v2/a00_v2_recheck_20261128_codex_v2/**`（immutable，已存在即拒绝重建） |
+| `validation/finalize_a00_v2_recheck.py` | **A00-v2 最终绑定器（同上迁移）**：复核 `INDEPENDENT_REVIEW.json`、交付清单、频率解析与基线锚点后写 `FINAL_SHA256_MANIFEST.json`；目标已存在即 `FileExistsError`；`--check` 复用 build 的只读校验（28/28 + 交付清单），默认行为保持不变 | 既有 recheck 产物 → `FINAL_SHA256_MANIFEST.json`（immutable） |
 | `ensembles/build_48_recovery_decisions.py` | 从**冻结隔离证据**派生 48 态恢复路径（零计算），只给路径与依据，不晋级 | 隔离证据 → 恢复路径表 |
 | `ensembles/finalize_bounded_recovery_findings.py` | 对固定的本地来源发现做分类，**不把任何候选晋级** | 本地来源发现 → 分类结论 |
 | `ensembles/finish_bounded_recovery_inventory.py` | 把固定清单里**未标注**的本地日志与归档成员一次性补全（只补登记，不改判定） | 固定清单 → 补全后的清单 |
