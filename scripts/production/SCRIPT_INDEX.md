@@ -75,7 +75,7 @@
 | `import_hpc_opt_numfreq.py` | Validate and import a SELF-CONTAINED HPC Opt+NumFreq leg. |
 | `wp1_audit_src.txt` | — |
 
-## `validation/`（42 个文件）
+## `validation/`（44 个文件）
 
 | 文件 | 一句话职责 |
 | --- | --- |
@@ -121,6 +121,8 @@
 | `build_wp6_microsolvation_package.py` | — |
 | `build_wp6_step0_motif_screen.py` | — |
 | `build_wp6_tier1_package.py` | — |
+| `build_a00_v2_recheck.py` | Append-only A00 recheck. No production table, raw file or old pin is rewritten. |
+| `finalize_a00_v2_recheck.py` | Bind final A00 artifacts after separate review; do not modify previous pins. |
 
 ## `ensembles/`（27 个文件）
 
