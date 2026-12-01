@@ -5,6 +5,8 @@
 | 文件 | 内容 |
 |---|---|
 | [`step0_report.md`](step0_report.md) | **正式报告**：方法、三个问题的答案、成本、可复现、范围限定 |
+| [`T40_ACCEPTANCE.md`](T40_ACCEPTANCE.md) | **验收清单**：t40 的 11 条要求逐条对照 + 可复核证据位置 + 12 分子结论 + 三条限定 |
+| [`RUN_LOG_t40.md`](RUN_LOG_t40.md) | t40 的实际执行记录（命令、时间戳、62.6 s / ≈0.0174 core-h、复跑输出） |
 | [`motif_screen_summary.csv`](motif_screen_summary.csv) | **12 分子 motif 结果**（1:1 配位数/齿型/给体/给体类别 + DME 筛判定 + 是否位移） |
 | [`motif_list_12molecules.csv`](motif_list_12molecules.csv) | 12 分子 1:1 motif 明细（来自冻结生产几何） |
 | [`dme_displacement_screen.csv`](dme_displacement_screen.csv) | 36 条腿的逐腿明细（判定、给体距离、能量、质子迁移、B 起点变体） |
