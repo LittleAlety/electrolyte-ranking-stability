@@ -85,13 +85,16 @@ python scripts/production/validation/build_a00_v2_recheck.py --check
 
 | # | 缺口 | 状态 |
 |---|---|---|
-| 1 | `FINAL_VERDICT.json` 仍是 `2.906 < 3.851` 的不可比算子；改写件未落到 verdict 文件 | **未完成**；需 Lead 在"逐字节版本化快照 + T1 勘误注记"与"26 条主张全文重写"之间择一（见 t34 报告） |
+| 1 | `FINAL_VERDICT.json` 仍是 `2.906 < 3.851` 的不可比算子；改写件未落到 verdict 文件 | **已修（t35）**：`final_verdict_v2/FINAL_VERDICT_v2.json` 为 append-only 取代版（T1 改 `TOP2_STABLE_THIRD_SEAT_NOT_ESTIMABLE_ON_METHOD_AXIS`，旧值留在 `superseded_v1`；附 26 条主张登记与审计追踪）；v1 原位未改，`--check` 逐字节复算通过 |
 | 2 | `a00_v2` SHA 清单 2 处不符 | **本次已修**：新增 `SHA256SUMS_20261201.txt`（13/13 匹配）+ `SHA256SUMS_CHANGE_LOG.md`（保留旧 pin 对比） |
 | 3 | `a00_v2_recheck_*` 生成器不在仓库内（`work/a00_v2_recheck_20261128_codex/finalize_recheck.py` 等） | **未完成**；迁移方案：复制 4 个脚本到 `scripts/production/validation/`、按 t20 登记 registry/docs/SCRIPT_INDEX、补测试 |
 | 4 | 无顶层 README / 未在 docs/65 §1 登记 | **本次已修**：本文件 + `docs/65_repo_layout.md` §1 `outputs/` 子目录条目 |
 
 ## 8. 变更记录
 
+- 2026-12-01（t35）：新建 `final_verdict_v2/`（`FINAL_VERDICT_v2.json` + `v1_vs_v2_compare.csv` +
+  `AUDIT_FINAL_VERDICT_V2.md` + `SHA256SUMS.txt` + 生成器 `build_final_verdict_v2.py`），
+  修 #1（T1 取代落地、v1 未改，`--check` 4 文件逐字节可复算）；README §7 的 #1 状态同步更新。
 - 2026-12-01（t34）：创建本 README；新增 `a00_v2/SHA256SUMS_20261201.txt` 与
   `a00_v2/SHA256SUMS_CHANGE_LOG.md`（修 #2、#4）；#1/#3 见 §7 与 t34 报告。
 - 2026-11-30（t25）：对 v2 全量审计，产出 `AUDIT_t25_20261130.md`（4 缺口）。
