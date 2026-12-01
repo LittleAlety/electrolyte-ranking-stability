@@ -58,6 +58,14 @@
   `candidates/` 是 **WP2（t7）** 的 cheap pool / core 集产物目录（含 README、manifest、P0 表）；
   `explicit_solvation/` 是 **WP6（t11）** 的 C2 执行包（选择/设计/预注册判据/预算，REQUEST-ONLY）；
   `acl_change_ledger/` 是 Windows 文件权限变更台账（范围 / 备份 sha256 / 回滚命令）。
+- 审计层：`physics_completion_v2/`，其下 **12 个子包 + 1 份顶层审计**（口径见该目录 `README.md`）：
+  `a00_v1_3/`、`a00_v2/`、`a00_v2_recheck_20261128_codex/`、
+  `a00_v2_recheck_20261128_codex_v2/`（当前权威入口，`FINAL_SHA256_MANIFEST.json` 28/28）、
+  `a02_claim_reconciliation/`、`a03_cost_audit/`、`t27_navigation_audit/`、`t31_hpc_env/`、
+  `wp0b_opt_qc/`、`wp0c_dec_adiabatic/`、`wp0d_hold_adjudication/`、`wp0e_label_discrepancy/`，
+  与顶层 `AUDIT_t25_20261130.md`。该目录**是 v1 之上的审计/对账/主张修正层，不产生新物理数据、
+  不替换 v1**；`CHEMICAL_IDENTITY_AUDIT=PASS` / `EVIDENCE_RECORD_AUDIT=HOLD` / Gate 1 =
+  `NOT CLOSABLE` / C26 = `CLOSED` 四项状态不得由该层文件升级。
 - 历史试算暂存：`_tools/`、`_weekNN_scratch/`、`_wp2_scratch/`（被 `.gitignore` 的 `outputs/_*/`
   忽略；`_wp2_scratch/` 是 WP2 P0 层的逐分子 xTB 记录缓存）。
 
