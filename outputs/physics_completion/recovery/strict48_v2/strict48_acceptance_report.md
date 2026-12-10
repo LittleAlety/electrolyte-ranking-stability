@@ -1,7 +1,7 @@
 # WP2-STRICT-48 验收报告
 
-生成时间：2026-12-10T15:36:02.598092+00:00
-仓库提交：`0aed7d2`
+生成时间：2026-12-10T21:54:18.884366+00:00
+仓库提交：`a3ce718`
 
 ## 结论
 
@@ -21,8 +21,8 @@
 | temperature_298_15 | ✅ | 0 rows off: [] |
 | boltzmann_weight_sums_to_1 | ✅ | 0 states off: [] |
 | protocol_single_valued | ✅ | protocols={('wB97X-D4 def2-TZVPD', '1.3')} |
-| target_DMC_M_plus_resolved | ❌ | acceptance=provisional coverage=review_unresolved verdict=unresolved route=unresolved_qc |
-| target_DMC_LiM_2plus_resolved | ❌ | acceptance=provisional coverage=review_unresolved verdict=unresolved route=unresolved_qc |
+| target_DMC_M_plus_resolved | ❌ | acceptance=provisional coverage=review_pending verdict=pending route=pending |
+| target_DMC_LiM_2plus_resolved | ❌ | acceptance=provisional coverage=review_pending verdict=pending route=pending |
 | target_EC_LiM_2plus_resolved | ✅ | acceptance=accepted coverage=resolved_by_review verdict=resolved route=multi_basin_coverage |
 | dol_lim_2plus_still_accepted | ✅ | DOL|LiM_2plus acceptance=accepted |
 | historical_failures_still_recorded | ✅ | 14 states still carry n_qc_failed>0 (history must not be cleared to manufacture 48/48) |
@@ -31,8 +31,8 @@
 
 | 状态 | acceptance | coverage | route | verdict | review_id | n_members |
 |---|---|---|---|---|---|---|
-| DMC|M_plus | provisional | review_unresolved | unresolved_qc | unresolved |  | 1 |
-| DMC|LiM_2plus | provisional | review_unresolved | unresolved_qc | unresolved |  | 1 |
+| DMC|M_plus | provisional | review_pending | pending | pending |  | 1 |
+| DMC|LiM_2plus | provisional | review_pending | pending | pending |  | 1 |
 | EC|LiM_2plus | accepted | resolved_by_review | multi_basin_coverage | resolved | coverage_review_v3_strict_basin_guard_20261103|strict_recovery_v1|EC|LiM_2plus | 2 |
 
 ## 状态分布
