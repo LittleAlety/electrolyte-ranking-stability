@@ -197,15 +197,33 @@ def test_computed_new_members_column_also_resolves_coverage(tmp_path):
     assert labels[TARGET]["coverage_status"] in ("resolved_by_review", "review_resolved")
 
 
-def test_naming_the_primary_is_rejected_by_the_anti_cheat(tmp_path):
-    """A reproduction of a NON-kept structure certifies nothing.
+def test_anti_cheat_rejects_a_claim_outside_the_kept_pool():
+    """Unit-level: acceptance_decision must not certify an unverifiable claim.
 
-    Naming the primary as ``kept_pool_evidence`` must leave the state ``limited``
-    -- otherwise any state could be "resolved" by pointing at itself.
+    The integration test cannot isolate this any more (the real ledger now reads
+    48/48 and `_stage` copies the real coverage_reviews.csv, so a pre-existing
+    resolved row short-circuits the check).  The rule itself is a pure function,
+    so pin it directly:
+
+      * a claim naming a member that is NOT in kept_keys -> not resolved;
+      * the same review with a claim that IS in kept_keys -> resolved.
     """
     agg = _load()
-    prim = _primary()
-    labels = _run(agg, _stage(tmp_path, prim, evidence_field="primary"))
-    lab = labels[TARGET]
-    # naming the primary must NOT earn resolved_by_review
-    assert lab["coverage_status"] != "resolved_by_review", lab["coverage_status"]
+    kept = {"DMC|M_plus|primary"}
+    # review_id is what the function reports back when a claim verifies
+    outside = {"verdict": "resolved", "review_id": "r_out",
+               "kept_pool_evidence": "DMC|M_plus|SOMETHING_ELSE"}
+    inside = {"verdict": "resolved", "review_id": "r_in",
+              "kept_pool_evidence": "DMC|M_plus|primary"}
+
+    acc_out, _, res_out, rid_out = agg.acceptance_decision(
+        unresolved=0, n_limited=2, cov=outside, kept_keys=kept)
+    acc_in, _, res_in, rid_in = agg.acceptance_decision(
+        unresolved=0, n_limited=2, cov=inside, kept_keys=kept)
+
+    assert res_out is False and rid_out == "", (res_out, rid_out)
+    assert res_in is True and rid_in != "", (res_in, rid_in)
+    # and unresolved always wins, regardless of evidence
+    acc_u, _, _, _ = agg.acceptance_decision(
+        unresolved=1, n_limited=2, cov=inside, kept_keys=kept)
+    assert acc_u == "provisional"

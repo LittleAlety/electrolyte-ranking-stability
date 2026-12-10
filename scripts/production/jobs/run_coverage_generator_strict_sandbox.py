@@ -87,6 +87,9 @@ def main():
     gen.WEIGHTS = ens / "production_ensemble_weights.csv"
     gen.MANIFEST = rec / "strict_recovery_v1_manifest.csv"
     gen.OUT_CSV = rec / "coverage_reviews.csv"  # absent: no prior verdict reuse
+    # the reviewer reads dedup through a module constant; point it at the sandbox
+    # copy or it would consult the REAL ledger and break the isolation
+    gen.DEDUP_CSV = ens / "production_ensemble_dedup.csv"
     gen._rejected_probe_members = lambda: rejected
     rows = gen.build_rows()
     assert len(rows) == 8
