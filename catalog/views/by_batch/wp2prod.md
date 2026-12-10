@@ -2,4 +2,4 @@
 
 | 分子 | 态 | 角色 | 状态 | 别名 |
 |---|---|---|---|---|
-| TMP | LiM_plus | primary | ready | `tmp-liplus-wp2prod` |
+| TMP | LiM_plus | primary | ready | `tmp-liplus-m1-prod` |

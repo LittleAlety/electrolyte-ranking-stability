@@ -2,4 +2,4 @@
 
 | 分子 | 态 | 别名 | 可靠性 |
 |---|---|---|---|
-| DMC | LiM_2plus | `dmc-li2p-dmcvt` | C |
+| DMC | LiM_2plus | `dmc-li2p-m1-dmcvt` | C |

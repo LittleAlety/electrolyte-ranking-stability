@@ -2,4 +2,4 @@
 
 | 分子 | 态 | 别名 | 可靠性 |
 |---|---|---|---|
-| EC | LiM_2plus | `ec-li2p-ecstrict` | C |
+| EC | LiM_2plus | `ec-li2p-m1-ec2-s` | C |

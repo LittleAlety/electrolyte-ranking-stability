@@ -14,6 +14,65 @@
 | **按批次找**（某次 HPC 包的全部腿） | `views/by_batch/hpc_strict48_v2_dmc_repro_20261210.md` |
 | **审计**（要复杂编号/哈希/路径） | `index.csv` 的 `raw_ref` / `ledger_ref` / `job_id` |
 
+## 统一代号规范（2026-12-10）
+
+所有计算单元的 `calc_key` / `alias` 一律按 **`{分子}-{态}-{方法码}-{批次码}`** 命名：
+
+```
+DMC-M_plus-M2-R1-R4        ← calc_key（正式）
+dmc-mplus-m2-r1-r4         ← alias（人读）
+```
+
+### 方法码（`methods.csv`）
+
+| 码 | 含义 |
+|---|---|
+| `M1` | DFT `wB97X-D4/def2-TZVPD/SMD(MeCN)` 标准生产（Normal Opt） |
+| `M2` | 同上的 **VeryTight** 严格 tier |
+| `X1` | GFN2-xTB 初筛 |
+
+### 批次码（`batches.csv`）
+
+结构化前缀 + 序号，**不再用随手缩写**：
+
+| 前缀 | 含义 | 例 |
+|---|---|---|
+| `PREP` | 生产前准备（anfreq cohort） | `PREP-1` |
+| `PROD` | 生产主腿 | `PROD` |
+| `R1` / `R2` | round-1 / round-2 扩展 | `R1-018-035`、`R1-R4`（reopt4）、`R1-C4`（continuation4） |
+| `REC1` | strict_recovery_v1 | `REC1-0`、`REC1-B2`、`REC1-R` |
+| `TORS` | 扭转探针 | `TORS-1`、`TORS-2F` |
+| `DLEC` | DOL/EC 恢复批次 | `DLEC-0`、`DLEC-R` |
+| `EC2` | EC 第二战役 | `EC2`、`EC2-S` |
+| `S48` | WP2-STRICT-48 | `S48-EC`、`S48-DMC` |
+| `DMCVT` | DMC LiM²⁺ VT-SCF 诊断 | `DMCVT` |
+
+后缀：`-R{n}` = reopt 第 n 次，`-C{n}` = continuation 第 n 次，`-B2` = batch 2，`-{a}-{b}` = 任务区间。
+
+### 图例文件
+
+- `catalog/methods.csv` —— 方法码 ↔ 完整方法键 + 单元数
+- `catalog/batches.csv` —— 批次码 ↔ 原包名 + 单元数
+
+**规则**：`calc_key` 全局唯一；若同一 (分子,态,方法,批次) 有多条腿，用 `#seed.attempt` 区分（如 `DMC-M_plus-M2-R1-R4#28.0`）。
+
+## 阶段统一代号（E / WPA / WPB）——解决 weekN 与 wpN 撞车
+
+**`weekN` 和 `wpN` 是同一层（阶段/工作包），但仓库里有两代 WP，编号会撞。**
+统一规则：世代用 `E{era}`，旧 WP 用 `WPA{n}`，新 WP 用 `WPB{n}`，**不要裸写 "WP3"**。
+
+| 世代码 | 周范围 | WP 代号 | 内容 |
+|---|---|---|---|
+| `E1` | week1–week23 | — | 计划 v1：代理量→决策稳定性 |
+| `E2` | week24–week27 | — | 主协变对齐 + 论文 v6 前段 |
+| `E2` | week28–week34 | **WPA1–WPA7** | 评审实施方案（**旧** WP，`src/electrolyte_ranking/wp*.py`） |
+| `E2` | week35 | — | 论文 v6 收尾 |
+| `E3` | week37–week43 | **WPB0–WPB6** | physics_completion_v1（**当前** WP，`scripts/production/`） |
+| `E4` | week44 | — | 结题提交包（仅 part2 镜像） |
+
+**易混对照**：裸写 ~~WP3~~ → 旧是 `WPA3`（week30）／新是 `WPB3`（week40）；~~WP2~~ → `WPA2`（week29）／`WPB2`（week39）。
+完整表见 `catalog/stages.csv`（生成器从 `STAGES` 常量输出）。
+
 ## 文件
 
 | 文件 | 作用 |

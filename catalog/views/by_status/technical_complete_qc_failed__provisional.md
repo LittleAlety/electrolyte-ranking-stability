@@ -2,7 +2,7 @@
 
 | 分子 | 态 | 别名 | 可靠性 |
 |---|---|---|---|
-| EC | LiM_2plus | `ec-li2p-r1reopt5` | C |
-| EC | LiM_2plus | `ec-li2p-dolecreopt` | C |
-| EC | LiM_2plus | `ec-li2p-ecv2` | C |
-| EC | LiM_2plus | `ec-li2p-ecv2-0` | C |
+| EC | LiM_2plus | `ec-li2p-m2-r1-r5` | C |
+| EC | LiM_2plus | `ec-li2p-m2-dlec-r` | C |
+| EC | LiM_2plus | `ec-li2p-m2-ec2` | C |
+| EC | LiM_2plus | `ec-li2p-m2-ec2-0` | C |

@@ -38,7 +38,35 @@ LABELS = ENS / "production_ensemble_labels.csv"
 JOBMAN = PROV / "job_archive_manifest.csv"
 COVERAGE = REC / "coverage_reviews.csv"
 
+#: 阶段统一代号：E=世代(era)，WPA/WPB=两代 WP，week=时间轴。
+#: 解决"week1..week43 与 wp1..wp6 同级但编号撞车"的歧义：
+#: 旧的 WP1..WP7 与新的 WP0..WP6 是**两代**，裸写 "WP3" 有歧义，统一用 WPA3 / WPB3。
+STAGES = [
+    ("E1", "week1-week23",     "",            "",            "计划 v1：代理量→决策稳定性（早期 stage）"),
+    ("E2", "week24-week27",    "",            "",            "主协变对齐 + 论文 v6 前段"),
+    ("E2", "week28-week34",    "A",           "WPA1-WPA7",   "评审实施方案（旧 WP 体系）"),
+    ("E2", "week35",           "",            "",            "论文 v6 收尾"),
+    ("E3", "week37-week43",    "B",           "WPB0-WPB6",   "physics_completion_v1（当前 WP 体系）"),
+    ("E4", "week44",           "",            "",            "结题提交包（仅 part2 镜像）"),
+]
+
 STATE_SHORT = {"M": "m", "M_plus": "mplus", "LiM_plus": "liplus", "LiM_2plus": "li2p"}
+
+METHOD_CODES = [
+    (r"wb97x.?d4.*verytight", "M2"),   # 严格 tier
+    (r"wb97x.?d4", "M1"),              # 标准生产 DFT
+    (r"xtb|gfn2", "X1"),               # GFN2 初筛
+]
+
+def method_code(method: str, opt_tier: str) -> str:
+    blob = ((method or "") + " " + (opt_tier or "")).lower()
+    for pat, code in METHOD_CODES:
+        if re.search(pat, blob):
+            return code
+    return "MX"
+
+
+
 
 BATCH_PATTERNS = [
     # 最具体在前
@@ -92,6 +120,49 @@ def method_key(method: str, opt_tier: str) -> str:
     return slug or "unknown_method"
 
 
+BATCH_CODES = [
+    (r"strict48_v2_ec_reopt", "S48-EC"),
+    (r"strict48_v2_dmc_repro", "S48-DMC"),
+    (r"strict48_v2", "S48"),
+    (r"strict_recovery_v1_reopt", "REC1-R"),
+    (r"strict_recovery_v1_b2", "REC1-B2"),
+    (r"strict_recovery_v1", "REC1-0"),
+    (r"torsion_probe_v1_batch2_fragmentfix", "TORS-2F"),
+    (r"torsion_probe_v1_reopt", "TORS-1R"),
+    (r"torsion_probe_v1", "TORS-1"),
+    (r"torsion_probe_v2", "TORS-2"),
+    (r"dol_ec_recovery_v1_reopt", "DLEC-R"),
+    (r"dol_ec_recovery_v1", "DLEC-0"),
+    (r"ec_recovery_v2", "EC2"),
+    (r"ec_strict_convergence", "EC2-S"),
+    (r"anfreq_cohort", "PREP-1"),
+    (r"wp2prod", "PROD"),
+    (r"dmc_lim2plus", "DMCVT"),
+    (r"r1_reopt(\d+)", "R1-R{g1}"),
+    (r"r1_continuation(\d+)", "R1-C{g1}"),
+    (r"r1_(\d+-\d+)", "R1-{g1}"),
+    (r"r2_audit_li_emc", "R2-ALEMC"),
+    (r"r2_audit_li", "R2-AL"),
+    (r"r2_audit", "R2-A"),
+    (r"r2_reopt(\d+)", "R2-R{g1}"),
+    (r"production_ensemble_r1", "R1-0"),
+    (r"r2_reopt", "R2-R"),
+]
+
+def batch_code(*paths: str) -> str:
+    for p in paths:
+        if not p:
+            continue
+        for pat, code in BATCH_CODES:
+            m = re.search(pat, p)
+            if m:
+                out = code
+                for g in range(1, (m.lastindex or 0) + 1):
+                    out = out.replace("{g%d}" % g, m.group(g) or "")
+                return out
+    return "UNK"
+
+
 def batch_short(*paths: str) -> str:
     for p in paths:
         if not p:
@@ -123,17 +194,19 @@ def build_records() -> list[dict]:
         if not name or not state:
             continue
         mk = method_key(r.get("method", ""), r.get("opt_tier", ""))
+        mc = method_code(r.get("method", ""), r.get("opt_tier", ""))
         bs = batch_short(r.get("log_path", ""), r.get("task_relpath", ""), r.get("note", ""))
+        bc = batch_code(r.get("log_path", ""), r.get("task_relpath", ""), r.get("note", ""))
         role = r.get("member_role", "") or "extra"
         seed = r.get("seed", "") or "primary"
         attempt = r.get("attempt", "") or "0"
-        # calc_key: stable logical name; disambiguate multi-member states by seed/attempt
-        base = f"pc1_{name}_{state}_{mk.split('_dft')[0] if False else mk}_{bs}"
+        # 统一代号：{分子}-{态}-{方法码}-{批次码}
+        base = f"{name}-{state}-{mc}-{bc}"
         calc_key = base
         if calc_key in seen:
-            calc_key = f"{base}__{seed}_{attempt}"
+            calc_key = f"{base}#{seed}.{attempt}"
         seen.add(calc_key)
-        alias = f"{name.lower()}-{STATE_SHORT.get(state, state.lower())}-{bs}"
+        alias = f"{name.lower()}-{STATE_SHORT.get(state, state.lower())}-{mc.lower()}-{bc.lower()}"
         if alias in {x.get("alias") for x in recs}:
             alias = f"{alias}-{attempt}"
 
@@ -151,7 +224,9 @@ def build_records() -> list[dict]:
             "molecule": name,
             "state": state,
             "method_key": mk,
+            "method_code": mc,
             "batch_or_package": bs,
+            "batch_code": bc,
             "job_id": job_id,
             "role": role,
             "status": r.get("status", ""),
@@ -224,9 +299,10 @@ def main() -> int:
         print("REFUSING: no records built (structure ledger missing?)")
         return 2
     CAT.mkdir(parents=True, exist_ok=True)
-    cols = ["calc_key", "alias", "molecule", "state", "method_key",
-            "batch_or_package", "job_id", "role", "status", "failure_class",
-            "acceptance", "reliability", "raw_ref", "derived_ref", "ledger_ref"]
+    cols = ["calc_key", "alias", "molecule", "state", "method_code", "method_key",
+            "batch_code", "batch_or_package", "job_id", "role", "status",
+            "failure_class", "acceptance", "reliability", "raw_ref", "derived_ref",
+            "ledger_ref"]
     with (CAT / "index.csv").open("w", encoding="utf-8", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=cols, lineterminator="\n")
         w.writeheader()
@@ -238,9 +314,30 @@ def main() -> int:
         encoding="utf-8")
     with (CAT / "aliases.csv").open("w", encoding="utf-8", newline="") as fh:
         w = csv.writer(fh, lineterminator="\n")
-        w.writerow(["alias", "calc_key", "molecule", "state", "batch_or_package"])
+        w.writerow(["alias", "calc_key", "molecule", "state",
+                    "method_code", "batch_code", "batch_or_package"])
         for r in recs:
-            w.writerow([r["alias"], r["calc_key"], r["molecule"], r["state"], r["batch_or_package"]])
+            w.writerow([r["alias"], r["calc_key"], r["molecule"], r["state"],
+                        r["method_code"], r["batch_code"], r["batch_or_package"]])
+    # 代号图例（unified code legend）
+    import collections as _c
+    with (CAT / 'batches.csv').open('w', encoding='utf-8', newline='') as fh:
+        w = csv.writer(fh, lineterminator=chr(10))
+        w.writerow(['batch_code', 'batch_or_package', 'n_units', 'note'])
+        cnt = _c.Counter((r['batch_code'], r['batch_or_package']) for r in recs)
+        for (code, raw), n in sorted(cnt.items()):
+            w.writerow([code, raw, n, ''])
+    with (CAT / 'methods.csv').open('w', encoding='utf-8', newline='') as fh:
+        w = csv.writer(fh, lineterminator=chr(10))
+        w.writerow(['method_code', 'method_key', 'n_units'])
+        for (code, key), n in sorted(_c.Counter(
+                (r['method_code'], r['method_key']) for r in recs).items()):
+            w.writerow([code, key, n])
+    with (CAT / 'stages.csv').open('w', encoding='utf-8', newline='') as fh:
+        w = csv.writer(fh, lineterminator=chr(10))
+        w.writerow(['era_code', 'week_range', 'wp_generation', 'wp_codes', 'description'])
+        for row in STAGES:
+            w.writerow(list(row))
     write_views(recs)
     print(f"catalog: {len(recs)} 计算单元, "
           f"{len(list((CAT/'views'/'by_molecule').glob('*.md')))} 个分子页")

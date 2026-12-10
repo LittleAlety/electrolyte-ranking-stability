@@ -2,4 +2,4 @@
 
 | 分子 | 态 | 角色 | 状态 | 别名 |
 |---|---|---|---|---|
-| EC | LiM_2plus | extra | failed | `ec-li2p-ecstrict` |
+| EC | LiM_2plus | extra | failed | `ec-li2p-m1-ec2-s` |
