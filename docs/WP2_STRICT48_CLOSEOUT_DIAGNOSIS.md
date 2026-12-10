@@ -48,19 +48,32 @@ lineage 达到**终态** `limited_rescue_budget_exhausted`，不再声称"救援
 
 已提交：`5065374`（index 0）、`5065375`（index 2）。
 
-### 关卡 B：反作弊要求 `kept_pool_evidence` 指向**复现成员**而非 primary
+### 关卡 B（已关闭）：反作弊不是阻塞
 
-仿真显示 reviewer 现在写的是 `DMC|M_plus|primary`，而聚合器反作弊
-（`acceptance_decision`）要求 claimed 成员 ∈ `kept_keys`。
+用 `work/hpc_wp6_tier1/ens_tools/probe_evidence.py` 对四种证据写法各跑一次
+暂存账本（真实账本未动）：
 
-- `kept_keys` = 去重后保留的成员（这里就是 primary）
-- 所以 `kept_pool_evidence=primary` **本应通过**……
+| kept_pool_evidence | acceptance | coverage | review_id |
+|---|---|---|---|
+| `primary` | provisional | review_resolved | 空 |
+| 复现成员 | provisional | review_resolved | 空 |
+| computed_new_members | provisional | review_resolved | 空 |
+| primary + 复现成员 | provisional | review_resolved | 空 |
 
-但早前 `test_strict48_wiring_end_to_end.py::test_naming_the_primary_is_rejected_by_the_anti_cheat`
-记录的行为是"指向 primary 被拒"。两者矛盾，需要**实测确认**当前代码到底接受哪一种，
-再决定 reviewer 该写什么。
+**四种结果完全相同** ⇒ 反作弊根本没有被触发。
 
-**下一步**：等 reopt 落地后跑真账本，用真实结果判定（不猜）。
+直接调用判定函数确认：
+
+```python
+acceptance_decision(unresolved=1, n_limited=2, cov=resolved, kept_keys={...})
+  -> ('provisional', 'in_progress', False, '')     # 第一分支直接返回
+acceptance_decision(unresolved=0, n_limited=2, cov=resolved, kept_keys={...})
+  -> ('accepted', 'complete', True, '')            # 复核被采纳
+```
+
+**⇒ 唯一阻塞是 `unresolved=1`，与证据写法无关。**
+`acceptance_decision` 的第一分支是 `if unresolved: return "provisional"`，
+复核在该分支下**完全不被使用**。
 
 ## 提交的作业（全部因 QOS 排队）
 
