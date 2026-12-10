@@ -124,7 +124,7 @@
 | `verify_recovery_candidate_sources.py` | Bind existing submission bytes to candidate result attestations, read-only. |
 | `wp2_progress.py` | — |
 
-## `ensembles/`（35 个文件）
+## `ensembles/`（36 个文件）
 
 | 文件 | 一句话职责 |
 | --- | --- |
@@ -143,6 +143,7 @@
 | `build_second_search_preregistration.py` | Second-round search preregistration for the states this batch cannot recover. |
 | `build_strict48_acceptance.py` | — |
 | `build_strict48_baseline.py` | — |
+| `build_strict48_v2_dmc_reopt.py` | — |
 | `build_strict48_v2_dmc_repro.py` | — |
 | `build_strict48_v2_ec_reopt.py` | — |
 | `build_strict_recovery_manifest.py` | strict_recovery_v1: the frozen recovery-batch manifest (registration only). |

@@ -183,7 +183,7 @@ def test_strict48_glob_finds_the_built_packages():
     m = _load("_imp_glob", imp_path)
     found = {p.name for p in m.iter_packages() if "strict48" in p.name}
     # only assert when the packages exist in this checkout
-    expected = {n for n in ("hpc_strict48_v2_ec_reopt_20261210",
-                            "hpc_strict48_v2_dmc_repro_20261210")
-                if (REPO / "work" / n).is_dir()}
+    # derive expectations from disk: any hpc_strict48_v2_* package present must
+    # be discoverable.  Hardcoding the list made every new batch a test edit.
+    expected = {p.name for p in (REPO / "work").glob("hpc_strict48_v2_*") if p.is_dir()}
     assert found == expected, (found, expected)
