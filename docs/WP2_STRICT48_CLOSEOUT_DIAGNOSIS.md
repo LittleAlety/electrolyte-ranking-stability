@@ -75,6 +75,23 @@ acceptance_decision(unresolved=0, n_limited=2, cov=resolved, kept_keys={...})
 `acceptance_decision` 的第一分支是 `if unresolved: return "provisional"`，
 复核在该分支下**完全不被使用**。
 
+### 关卡 A 已用代码验证：第 2 次 attempt 必然清掉 n_rescue
+
+`work/hpc_wp6_tier1/ens_tools/verify_saddle_terminal.py` 直接调用
+`member_next_action` 枚举 attempt 2 的每种可能结果：
+
+| 场景 | disposition | 终态？ |
+|---|---|---|
+| 1 次（当前） | `reopt_from_own_converged_geometry` → `unresolved_qc_failure` | ❌ 非终态 → `n_rescue=1` |
+| 2 次，仍虚频 | `limited_rescue_budget_exhausted` → `rescue_budget_exhausted` | ✅ 终态 |
+| 2 次，差阈值 | `limited_rescue_budget_exhausted` → `rescue_budget_exhausted` | ✅ 终态 |
+| 2 次，完全收敛 | `accept_for_dedup` → `computed` | ✅ 终态 |
+
+`MAX_REAL_ATTEMPTS = 2`。**三种可能结局全部是终态** ⇒ 只要那 2 条
+第 2 次 attempt 落地，`n_unresolved` 必然归零，两态即可 accepted。
+
+这不是放宽阈值：预算规则本来就是"最多两次真实计算，用尽即结案"。
+
 ## 提交的作业（全部因 QOS 排队）
 
 | Job | 内容 | 状态 |
