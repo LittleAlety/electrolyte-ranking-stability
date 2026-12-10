@@ -1,29 +1,29 @@
 # WP2-STRICT-48 验收报告
 
-生成时间：2026-12-10T07:53:36.863791+00:00
-仓库提交：`fe2f629`
+生成时间：2026-12-10T15:36:02.598092+00:00
+仓库提交：`0aed7d2`
 
 ## 结论
 
-**45/48** (未达 48/48，如实记录)；未通过门：6 项
+**46/48** (未达 48/48，如实记录)；未通过门：4 项
 
 ## 验收门
 
 | 门 | 结果 | 详情 |
 |---|---|---|
 | production_ensemble_rows_48 | ✅ | 48 rows (expected 48) |
-| accepted_48 | ❌ | accepted=45; status counts={'accepted': 45, 'limited': 2, 'provisional': 1} |
-| no_provisional | ❌ | provisional=1 |
-| no_limited | ❌ | limited=2 |
+| accepted_48 | ❌ | accepted=46; status counts={'accepted': 46, 'provisional': 2} |
+| no_provisional | ❌ | provisional=2 |
+| no_limited | ✅ | limited=0 |
 | no_unresolved | ✅ | unresolved=0 |
 | no_blocked | ✅ | blocked=0 |
 | ensemble_gibbs_present_for_all | ✅ | 0 rows without g_ensemble_eh: [] |
 | temperature_298_15 | ✅ | 0 rows off: [] |
 | boltzmann_weight_sums_to_1 | ✅ | 0 states off: [] |
 | protocol_single_valued | ✅ | protocols={('wB97X-D4 def2-TZVPD', '1.3')} |
-| target_DMC_M_plus_resolved | ❌ | acceptance=limited coverage=review_unresolved verdict=unresolved route=unresolved_qc |
-| target_DMC_LiM_2plus_resolved | ❌ | acceptance=limited coverage=review_unresolved verdict=unresolved route=unresolved_qc |
-| target_EC_LiM_2plus_resolved | ❌ | acceptance=provisional coverage=review_unresolved verdict=unresolved route=unresolved_qc |
+| target_DMC_M_plus_resolved | ❌ | acceptance=provisional coverage=review_unresolved verdict=unresolved route=unresolved_qc |
+| target_DMC_LiM_2plus_resolved | ❌ | acceptance=provisional coverage=review_unresolved verdict=unresolved route=unresolved_qc |
+| target_EC_LiM_2plus_resolved | ✅ | acceptance=accepted coverage=resolved_by_review verdict=resolved route=multi_basin_coverage |
 | dol_lim_2plus_still_accepted | ✅ | DOL|LiM_2plus acceptance=accepted |
 | historical_failures_still_recorded | ✅ | 14 states still carry n_qc_failed>0 (history must not be cleared to manufacture 48/48) |
 
@@ -31,17 +31,16 @@
 
 | 状态 | acceptance | coverage | route | verdict | review_id | n_members |
 |---|---|---|---|---|---|---|
-| DMC|M_plus | limited | review_unresolved | unresolved_qc | unresolved |  | 1 |
-| DMC|LiM_2plus | limited | review_unresolved | unresolved_qc | unresolved |  | 1 |
-| EC|LiM_2plus | provisional | review_unresolved | unresolved_qc | unresolved |  | 1 |
+| DMC|M_plus | provisional | review_unresolved | unresolved_qc | unresolved |  | 1 |
+| DMC|LiM_2plus | provisional | review_unresolved | unresolved_qc | unresolved |  | 1 |
+| EC|LiM_2plus | accepted | resolved_by_review | multi_basin_coverage | resolved | coverage_review_v3_strict_basin_guard_20261103|strict_recovery_v1|EC|LiM_2plus | 2 |
 
 ## 状态分布
 
 | acceptance_status | 数量 |
 |---|---|
-| accepted | 45 |
-| limited | 2 |
-| provisional | 1 |
+| accepted | 46 |
+| provisional | 2 |
 
 ## 如实的边界
 

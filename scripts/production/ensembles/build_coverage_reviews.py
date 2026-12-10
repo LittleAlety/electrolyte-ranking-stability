@@ -110,6 +110,8 @@ def _probe_starts(name: str, state: str) -> list[str]:
             if r.get("name") != name or r.get("slot") != state:
                 continue
             seed = r.get("seed", "")
+            if not seed:
+                continue        # an empty seed is not a registered start
             # 2026-10-27 ruling: P4/v2-derived starts are recognised by their
             # EXPLICIT source_kind, never by renaming their seeds to look like the
             # old torsion-probe family.
@@ -218,9 +220,14 @@ def _search_scope_documented(search_outcome: str, starts: list) -> bool:
     additionally require that the state has a registered start (so the production
     leg started somewhere defensible) -- the caller checks the production side.
     """
+    # ``released_by_review`` is the manifest's OWN record that a prior review
+    # already released this state (e.g. DOL|LiM_2plus, 2026-10-27 ruling with a
+    # registered start).  Dropping it from the accepted outcomes made a released
+    # state fall back to `known_basin_reproduction` on every re-derivation --
+    # i.e. the review silently retracted its own historical ruling.
     return bool(starts) and search_outcome in (
         "new_minima_found", "no_new_minimum_found",
-        "unused_pool_basin_no_search_needed")
+        "unused_pool_basin_no_search_needed", "released_by_review")
 
 
 def coverage_route(latest_members: list, novelty: dict, *,
