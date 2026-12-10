@@ -48,6 +48,8 @@ import json
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+_reorg_sys.path.insert(0, str(HERE))
+import recovery_roles  # noqa: E402  (single role/source-kind registry)
 REPO = _paths.REPO_ROOT
 
 ENS = REPO / "outputs" / "physics_completion" / "ensembles"
@@ -64,7 +66,11 @@ OUT_CSV = RECOVERY / "coverage_reviews.csv"
 OUT_INDEX = RECOVERY / "coverage_reviews_index.json"
 
 REVIEW_VERSION = "coverage_review_v3_strict_basin_guard_20261103"
+#: Deprecated single-version prefix.  Kept for import compatibility ONLY; use
+#: ``recovery_roles.is_recovery_role`` so later batches are not filtered out.
+#: (A hardcoded "recovery_v1" prefix silently hid every v2 leg from the review.)
 RECOVERY_ROLE_PREFIX = "recovery_v1"
+RECOVERY_ROLE_PREFIXES = ("recovery_v1", "recovery_v2")
 
 FIELDS = [
     "review_id", "batch_id", "name", "state",
@@ -107,8 +113,13 @@ def _probe_starts(name: str, state: str) -> list[str]:
             # 2026-10-27 ruling: P4/v2-derived starts are recognised by their
             # EXPLICIT source_kind, never by renaming their seeds to look like the
             # old torsion-probe family.
-            if (seed.startswith("tors_")
-                    or r.get("source_kind") == "p4v2_screening_v1_start"):
+            #
+            # The predicate lives in recovery_roles so a new start family cannot
+            # be silently invisible here: `strict48_v2_start` (2026-12
+            # WP2-STRICT-48) exists precisely because this inline test used to
+            # know only two families.
+            if recovery_roles.is_recognised_probe_start(seed, r.get("source_kind", "")):
+                recovery_roles.assert_known_source_kind(r.get("source_kind", ""))
                 out.append(seed)
     return out
 
@@ -327,7 +338,8 @@ def build_rows(*, strict_scope: bool = False) -> list[dict]:
                    # `state` made `members` permanently empty, so a computed
                    # recovery leg was never seen and no state could ever resolve
                    if r.get("name") == name and r.get("slot") == state
-                   and str(r.get("member_role", "")).startswith(RECOVERY_ROLE_PREFIX)
+                   and recovery_roles.is_recovery_role(
+                       str(r.get("member_role", "")))
                    and r.get("member_key", "") not in rejected]
         # the FULL qualified evidence set (user ruling C-group): any weighted
         # computed member counts toward coverage, whichever batch supplied it --

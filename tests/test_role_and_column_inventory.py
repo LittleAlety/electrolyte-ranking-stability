@@ -117,12 +117,48 @@ def test_every_role_present_in_the_ledger_is_handled_in_code():
      ["round2_audit_extra", "recovery_v1_start"]),
 ])
 def test_first_class_role_filters_list_every_required_role(module, func, required):
+    """Every required role must still be HANDLED by the function.
+
+    Two legitimate mechanisms satisfy this, and the test now accepts both
+    without weakening the guarantee:
+
+    1. the role appears literally in the function body (historical shape);
+    2. the body delegates to the shared ``recovery_roles`` registry -- in which
+       case the registry itself must provably contain the role.
+
+    Mechanism 2 exists because the per-consumer copies were exactly the defect:
+    ``recovery_v1_start`` was missing from one copy and every recovery leg
+    vanished.  Delegation is only safe if the registry is complete, so that is
+    asserted here rather than trusted.
+    """
     body = _function_body(_source(module), func)
     assert body, "%s not found in %s" % (func, module)
     aliases = {"round2_audit_extra": ("round2_audit_extra", "ROUND2_LEDGER_ROLE")}
-    missing = [role for role in required
-               if not any(a in body for a in aliases.get(role, (role,)))]
+    delegates = ("recovery_roles.is_first_class_extra" in body
+                 or "recovery_roles.is_recovery_role" in body)
+    missing = []
+    for role in required:
+        if any(a in body for a in aliases.get(role, (role,))):
+            continue
+        if delegates and _registry_handles(role):
+            continue
+        missing.append(role)
     assert not missing, "%s() no longer handles %s" % (func, missing)
+
+
+def _registry_handles(role: str) -> bool:
+    """True when the shared registry provably lists ``role`` as handled."""
+    import importlib.machinery
+    import importlib.util
+
+    path = SCRIPTS / "recovery_roles.py"
+    if not path.is_file():
+        return False
+    loader = importlib.machinery.SourceFileLoader("_rr_inventory", str(path))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod.is_first_class_extra(role) or mod.is_recovery_role(role)
 
 
 # --------------------------------------------------------------------------

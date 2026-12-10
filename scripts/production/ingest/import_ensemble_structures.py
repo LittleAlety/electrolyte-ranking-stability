@@ -167,6 +167,10 @@ RECOVERY_PACKAGE_GLOB = "work/hpc_production_ensemble_strict_recovery_v1*"
 #: fragmentfix) -- pinning it to v1 silently dropped a whole later generation,
 #: which is the fifth appearance of "a new naming family must be wired in".
 TORSION_PACKAGE_GLOB = "work/hpc_torsion_probe_v*"
+#: 2026-12 WP2-STRICT-48 batches (EC reopt, DMC reproduction).  Sixth appearance
+#: of the same hazard: a package family that is not globbed here is never
+#: imported, so its finished results sit on disk while every ledger stays put.
+STRICT48_PACKAGE_GLOB = "work/hpc_strict48_v2_*"
 #: The single ledger role the 3->6 ceiling channel may aggregate.
 ROUND2_LEDGER_ROLE = "round2_audit_extra"
 SSH_KEY = str(Path.home() / ".ssh" / "id_ed25519_whu")
@@ -1419,7 +1423,8 @@ def iter_packages():
     module enumerates the recovery batches as well.
     """
     patterns = (PACKAGES,) if isinstance(PACKAGES, str) else tuple(PACKAGES)
-    patterns = patterns + (RECOVERY_PACKAGE_GLOB, TORSION_PACKAGE_GLOB)
+    patterns = patterns + (RECOVERY_PACKAGE_GLOB, TORSION_PACKAGE_GLOB,
+                           STRICT48_PACKAGE_GLOB)
     seen = set()
     for pattern in patterns:
         for p in sorted(REPO.glob(pattern)):
@@ -1627,9 +1632,12 @@ def members_in_flight(exclude: Path, rows: list) -> set:
     # every ledger role that can own an attempt must be listed here -- a missing
     # role makes its members look permanently "in flight" and blocks the next
     # (legitimate) attempt package.  recovery_v1_start was missing exactly so.
+    # The tuple keeps the historical literals (guard test asserts them) and adds
+    # the v2 role so a later recovery batch is not invisible here.
     covered = {(r['member_key'], int(r['attempt'] or 0))
                for r in rows if r.get('member_role') in
-               ('round1_extra', ROUND2_LEDGER_ROLE, 'recovery_v1_start')}
+               ('round1_extra', ROUND2_LEDGER_ROLE, 'recovery_v1_start',
+                'recovery_v2_start')}
     flight = set()
     for pkg in iter_packages():
         if pkg == exclude or not (pkg / 'tasks.txt').is_file():
@@ -2356,6 +2364,15 @@ def _is_round2_package(pkg: Path) -> bool:
     # exactly like the recovery batches (candidate CSV never knew about them)
     if "hpc_torsion_probe" in pkg.name:
         return True
+    # 2026-12 WP2-STRICT-48 batches.  Listed in recovery_roles so a new recovery
+    # family cannot be silently invisible again: an unrecognised package name
+    # means its results land on disk and are never imported.
+    try:
+        import recovery_roles as _rr
+        if _rr.is_recovery_package_name(pkg.name):
+            return True
+    except Exception:
+        pass
     return (pkg.name.endswith("r2_audit") or pkg.name.endswith("r2_audit_li")
             or pkg.name.endswith("r2_audit_li_emc")
             or re.search(r"_r2_reopt\d*$", pkg.name) is not None)
@@ -2456,7 +2473,8 @@ def main(argv=None) -> int:
     # dol_ec_recovery_v1 legs resolve as member_identity_unknown.
     extras = {f"{r['name']}|{r['slot']}|{r['seed']}": r
               for r in cand_rows
-              if r["member_role"] in ("round1_extra", "recovery_v1_start")}
+              if r["member_role"] in ("round1_extra", "recovery_v1_start",
+                                      "recovery_v2_start")}
 
     packages = [p for p in iter_packages() if (p / 'tasks.txt').is_file()]
     if args.fetch:
@@ -2576,7 +2594,8 @@ def main(argv=None) -> int:
     # flagged.  recovery_v1_start was missing exactly so.
     disposition_keys = set(extras) | {
         r['member_key'] for r in extra_rows
-        if r.get('member_role') in (ROUND2_LEDGER_ROLE, 'recovery_v1_start')}
+        if r.get('member_role') in (ROUND2_LEDGER_ROLE, 'recovery_v1_start',
+                                    'recovery_v2_start')}
     for key in sorted(disposition_keys):
         history = [r for r in extra_rows if r['member_key'] == key]
         newest = max(history, key=lambda r: int(r.get('attempt') or 0))

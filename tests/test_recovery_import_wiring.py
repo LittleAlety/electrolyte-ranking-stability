@@ -64,9 +64,34 @@ def test_recovery_packages_are_recognised_as_manifest_member_packages():
 
 
 def test_aggregator_treats_recovery_members_as_first_class():
+    """Behavioural guard, not a source-text literal.
+
+    Before 2026-12 the aggregator kept its own hardcoded tuple
+    ``("round1_extra", "recovery_v1_start")`` in TWO places.  A missing role
+    there silently parks a computed recovery leg at ``limited`` forever
+    (recovery_v1_start was missing once, so the class of defect is real).
+    The tuple now lives in ``recovery_roles`` so every consumer shares it; this
+    test asserts the shared predicate still answers YES for the recovery roles
+    AND that the aggregator actually consults it (rather than a private copy).
+    """
     src = AGG.read_text(encoding="utf-8")
-    assert '"round1_extra", "recovery_v1_start"' in src
-    # and the coverage-review gate is still the only route out of `limited`
+    # 1. the aggregator must go through the registry
+    assert "recovery_roles.is_first_class_extra" in src
+    assert "recovery_roles.assert_known_recovery_role" in src
+    # 2. no private hardcoded copy may survive
+    assert '"round1_extra", "recovery_v1_start"' not in src
+    # 3. the shared predicate keeps every recovery role first-class
+    import importlib.machinery
+    import importlib.util
+    roles_py = AGG.parent / "recovery_roles.py"
+    loader = importlib.machinery.SourceFileLoader("_recovery_roles_test", str(roles_py))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    for role in ("round1_extra", "recovery_v1_start", "recovery_v2_start"):
+        assert mod.is_first_class_extra(role), role
+    assert not mod.is_first_class_extra("round2_audit_extra")
+    # 4. and the coverage-review gate is still the only route out of `limited`
     assert "n_limited and not cov_resolved" in src
 
 

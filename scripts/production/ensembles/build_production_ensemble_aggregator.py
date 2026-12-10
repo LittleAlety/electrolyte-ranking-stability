@@ -64,6 +64,7 @@ import yaml
 
 import run_batch as rb                                # noqa: E402
 import build_production_ensemble_manifest as manifest  # noqa: E402
+import recovery_roles                                 # noqa: E402  (single role registry)
 sys.path.insert(0, str(REPO / "scripts"))
 from build_li_motifs import kabsch_rmsd              # noqa: E402
 
@@ -609,11 +610,21 @@ def load_candidates():
         raise ValueError("registered candidate manifest missing")
     for r in csv.DictReader(CANDIDATES.open(encoding="utf-8")):
         # round1_extra  = the original round-1 extras (and their rescues)
-        # recovery_v1_start = a NEW independent minimum from the 2026-10-21
-        #   strict_recovery_v1 batch.  It is a first-class member: it counts
-        #   toward the state's acceptance AND toward the 3->6 ceiling
-        #   extension.  (Contrast round2_audit_extra, which is ceiling-only.)
-        if r["member_role"] in ("round1_extra", "recovery_v1_start"):
+        # recovery_*_start = a NEW independent minimum from a strict-recovery
+        #   batch.  It is a first-class member: it counts toward the state's
+        #   acceptance AND toward the 3->6 ceiling extension.
+        #   (Contrast round2_audit_extra, which is ceiling-only.)
+        #
+        # The role list now lives in ONE place (recovery_roles).  Every previous
+        # copy of it caused a silent acceptance block: `recovery_v1_start` was
+        # missing from `latest_attempt_per_member`, so a computed recovery leg
+        # was read as "registered, no result yet" and the state stayed `limited`
+        # forever.  Any role this registry does not know is a hard error, not a
+        # silent skip.
+        role = r["member_role"]
+        recovery_roles.assert_known_recovery_role(role)
+        recovery_roles.assert_known_source_kind(r.get("source_kind", ""))
+        if recovery_roles.is_first_class_extra(role):
             regs.setdefault((r["name"], r["slot"]), []).append(r)
     return regs
 
@@ -699,7 +710,8 @@ def latest_attempt_per_member(rows):
         # aggregator reads it as "registered but no result yet" (n_pending) and
         # the state can never leave `limited` -- recovery_v1_start was missing
         # exactly so, which silently blocked the whole acceptance path.
-        if r["member_role"] not in ("round1_extra", "recovery_v1_start"):
+        # The role set is imported from recovery_roles so this cannot drift.
+        if not recovery_roles.is_first_class_extra(r["member_role"]):
             continue
         key = r["member_key"]
         cur = best.get(key)

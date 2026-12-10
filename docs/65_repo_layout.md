@@ -30,9 +30,12 @@
 | `tests/` | pytest 契约：生成器 `--check`、镜像一致性、冻结哈希、脚本索引、骨架覆盖等 | 部分（`test_physics_completion_batch.py` 随 week44 收录） |
 | `work/` | 运行期暂存：队列 stdout、生成器基线缓存、监守单实例锁、ORCA scratch | **否**（`.gitignore` 忽略 `work/*`，仅 3 个文件白名单） |
 | `deliverables/` | **交付镜像入库副本**：`part1/`（Stage 0–24 / week1–week25）与 `part2/`（评审实施方案 WP1–WP7 + physics_completion_v1 批次），各含 9 类「按成果种类」目录 + `README.md` + `进度说明.md` + `SHA256SUMS_新结构.txt` + 路径映射表。与仓库外 `成果输出（part1）/`、`成果输出（part2）/` 内容一致，入库是为了让 GitHub 上可直接浏览交付件 | 是 |
+| `computations/` | **计算分类根目录（2026-12-10 新增）**：每次计算/每个进行中的部分一个批次子文件夹，按 WP 分类：`wp0_definition/`、`wp1_method_audit/`、`wp2_ensemble/`、`wp3_redox/`、`wp4_li_coordination/`、`wp5_ml/`、`wp6_explicit_solvation/`、`recovery/`、`accounting/`、`evidence/`、`_incoming/`（收到未归档的暂存）。每个批次写 `BATCH.md`（方法/基组/溶剂/腿清单/HPC 包名与 job id/结论）；原始 ORCA 文件仍留在 `work/`，此处只记路径。入口见 `00_START_HERE.md` | 是（新） |
+| `archive/` | **归档区（2026-12-10 新增）**：`historical_weeks/`（week1–week35 历史载荷，迁移前仍在 `outputs/weekNN/`）、`deliverables/`（旧交付副本）。迁移为分批进行，未完成前原位置保持不变 | 是（新） |
 | `.toolchain/`、`.venv/`、`.mamba/` | 本机工具链与运行环境（**不入库**）：`.toolchain/xtb/xtb-6.7.1/bin/xtb.exe`、`.venv/`（收口链用的解释器）、`.mamba/`；ORCA 在仓库外 `E:\orca_6_1_1\orca.exe`（定位见 `src/electrolyte_ranking/toolchain.py`）。骨架测试按 `startswith(".")` 跳过点目录，因此本行是人读登记 | 否 |
 
-顶层文件：`README.md`（由 `scripts/build_github_readme.py` 确定性生成的项目入口，**不要手改**）、
+顶层文件：`00_START_HERE.md`（**人读唯一入口**：我要找 X 速查表 + 计算分类规则）、
+`README.md`（由 `scripts/build_github_readme.py` 确定性生成的项目入口，**不要手改**）、
 `计划.md`（研究计划 v1）、`FINAL_CONCLUSIONS.md`、`资料导航.md`（`docs/资料分类导航/` 的根目录入口指针，
 原件不移动）、`pyproject.toml`、
 `.gitattributes`（`* text=auto eol=lf`）、`.gitignore`、`.env.example`。
@@ -115,6 +118,7 @@ week36 与 week44 只存在于 part2 镜像。
 | `66-66` | WP1 生产方法冻结（`66_wp1_production_method_freeze.md`，机器可读件 `config/production_method_freeze_v1.json`） |
 | `67-67` | WP1 还原态三项检查协议登记（`67_wp1_reduction_state_check_protocol.md`；判据与缺口先登记、本轮未计算） |
 | `68-68` | 生成器的规范运行环境 & 两个已知口径缺口（`68_generator_environment_and_known_gaps.md`，t14 收口；与 §8 的 WP2 cheap 层解释器 pin 相互独立） |
+| `69-69` | 仓库布局诊断与重组提案（`69_repo_layout_restructure_proposal.md`；只读诊断 + 三档方案 A/B/C 的量化代价，**未执行任何移动**） |
 
 不带数字前缀的文档（`claim_migration.md`、`gate1_negative_result.md`、
 `physics_completion_final_report.md`、`physics_completion_protocol.md`、
@@ -269,6 +273,15 @@ week36 与 week44 只存在于 part2 镜像。
 | `ensembles/build_strict_recovery_report.py` | **恢复批次结果报告（只报告不改判）**：逐态列出系综状态、覆盖复核 verdict、搜索结论、注册起点数、每条恢复腿的**已用/允许尝试次数**与终局状态；另列「本轮无法恢复的态」与「尝试预算已用尽的腿（保留原因，不再自动重试）」。明确不把失败改写成通过、不清空 n_limited、不放宽阈值 | `recovery/strict_recovery_v1_report.md` + `_index.json` |
 | `ensembles/build_second_search_preregistration.py` | 第二轮搜索方法预注册稿：本批恢复不了的 6 态 + 候选方法变更 + 预注册四要素（不选方法） | `recovery/second_search_preregistration_draft.md` |
 | `ensembles/build_strict_recovery_manifest.py` | strict_recovery_v1 恢复批次登记：14 态、≤2 起点/态、28 腿上限、实测成本依据、停止条件；盆地双拼写规范化 | `recovery/strict_recovery_v1_manifest.{csv,md}` |
+| `ensembles/recovery_roles.py` | **恢复角色/来源类型单一真源（2026-12 WP2-STRICT-48）**：`FIRST_CLASS_EXTRA_ROLES`（round1_extra / recovery_v1_start / recovery_v2_start）、`CEILING_ONLY_EXTRA_ROLES`、`START_SOURCE_KINDS`（枚举自**实际账本**，含 `production_leg:*` 前缀族与 `strict48_v2_start`）、`RECOVERY_PACKAGE_NAME_PATTERNS`＋`is_recovery_package_name`。四个消费者（聚合器 `load_candidates`/`latest_attempt_per_member`、覆盖复核 `_probe_starts`/角色过滤、导入器 role 集合）全部改为引用此模块并 **fail-closed**。历史事故：`recovery_v1_start` 曾从某份私有副本缺失，导致整条验收链静默卡死 | 库模块；`tests/test_recovery_role_registry.py` 守卫 |
+| `ensembles/build_strict48_baseline.py` | **STRICT-48 基线快照（只读）**：记录 git HEAD、48 态计数（45 accepted / 2 limited / 1 provisional）、三目标态、DOL 守卫态、冻结协议/账本/代码 sha256，以及**基线即存在的 8 类既有测试失败**（不许静默） | `recovery/strict48_v2/baseline_snapshot.json` |
+| `ensembles/analyze_strict48_p4_endpoints.py` | **P4 候选端点分析（决策依据）**：用仓库自己的冻结原语 `build_li_motifs.kabsch_rmsd`（**重原子、纯旋转、无反射**）比较各 `xtbopt.xyz` 与生产 primary。结论：6 候选/3 态全部塌回已知极小值（0.052–0.257 Å）⇒ `multi_basin_coverage` 不可用。**方法学教训**：全原子（含氢）口径会得到 0.38/0.63 的假"新盆地" | `recovery/strict48_v2/p4_endpoint_analysis.json` |
+| `ensembles/simulate_strict48_wiring.py` | **端到端接线仿真（暂存账本、不写真实数据）**：注入 `computed` 复现成员 + resolved 复核，验证 `limited → accepted` 会真的发生，并测出反作弊边界（`kept_pool_evidence` 必须指向**复现成员**而非 primary） | `recovery/strict48_v2/wiring_simulation.json` |
+| `ensembles/build_strict48_acceptance.py` | **48/48 验收门（15 项）**：行数/acceptance 分布/Gibbs 可算/298.15 K/权重和=1/协议单一/三目标态 resolved/DOL 守卫/历史失败保留。**未达即 exit 1**，且必须写出实际数值（45/46/47），是门不是格式化器 | `recovery/strict48_v2/strict48_acceptance_report.md` + `_gates.json` |
+| `ensembles/finalize_strict48.py` | **收尾编排（默认 dry-run）**：唯一自洽顺序 `aggregator(pass1) → coverage_reviews → aggregator(pass2) → acceptance_gate`；单趟会让复核晚一个周期（即"算完数字不动"的形态）。需显式 `--apply` 才写账本 | 依次调用上述四个脚本 |
+| `ensembles/build_strict48_v2_ec_reopt.py` | **EC reopt 包生成器**：依据 `member_next_action` 的 `reopt_from_own_converged_geometry`，起点取该腿**自己的收敛几何**（快照 `job.xyz`），不是原始扰动起点；产出 schema-2 包（HOLD / submitted=false）| `work/hpc_strict48_v2_ec_reopt_*/` |
+| `ensembles/build_strict48_v2_dmc_repro.py` | **DMC 复现包生成器**：`single_basin_verified` 所需的真实 DFT 复现腿，起点为 P4 **原始扰动几何**（禁止用塌缩后的 `xtbopt.xyz`）；强制 LF 写入（`inputs.sha256` 被 `sha256sum -c` 消费，CRLF 会让每个数组元素在完整性门即死）| `work/hpc_strict48_v2_dmc_repro_*/` |
+| `release/migrate_layout.py` | **分类迁移工具（默认 dry-run）**：`outputs/physics_completion/<sub>` → `computations/<wp>/<sub>`（24 项全覆盖、无 UNMAPPED），`outputs/week*` → `archive/historical_weeks/`（43 项）。只做物理移动，**不改路径字面量**——那是一个单独的「路径替换 + 跑绿」批次；`--apply` 后仓库会引用失效，故必须先替换再移动 | 移动目录；`--apply` 前打印计划 |
 | `validation/build_frontier_localization.py` | frontier 定域分析：解析 Molden 出 HOMO/LUMO 组成与 frontier_class（阈值先冻结）；缺文件/解析失败如实登记 | `frontier/frontier_localization.csv` |
 | `validation/build_frontier_legs.py` | frontier/电子身份腿清单：73 个计入系综成员、几何按 final_geometry_sha256 精确匹配、单点+Molden 输出（分析独立成步） | `frontier/frontier_legs.csv` |
 | `ensembles/run_strict_recovery_search.py` | 恢复批次独立盆地搜索（本地 GFN2 筛选，Kabsch RMSD 去重，零结果也登记） | `recovery/strict_recovery_v1_search_pool.csv` |

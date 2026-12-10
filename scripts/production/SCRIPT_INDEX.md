@@ -80,54 +80,55 @@
 | 文件 | 一句话职责 |
 | --- | --- |
 | `audit_strict_recovery.py` | — |
+| `build_a00_v2_historical_ledger.py` | — |
+| `build_a00_v2_recheck.py` | Append-only A00 recheck. No production table, raw file or old pin is rewritten. |
+| `build_a00_v2_registries.py` | — |
+| `build_a00_v2_snapshot.py` | — |
+| `build_a03_cost_audit.py` | — |
 | `build_frontier_identity_evidence.py` | Identity evidence-chain assembly (plan v3.1 item 2): pending -> verified. |
 | `build_frontier_legs.py` | Frontier-localization legs: fixed-geometry single points with Molden output. |
 | `build_frontier_localization.py` | Frontier-orbital composition analysis (the step AFTER the single points). |
+| `build_geometry_provenance_reconciliation.py` | — |
+| `build_geometry_source_attribution.py` | — |
+| `build_legacy_replay_repro_disposition.py` | — |
 | `build_probe_routes.py` | Derive the five limited states' probe_route inputs and emit the real routes. |
 | `build_state_identity_qc.py` | — |
 | `build_strict_evidence_matrix.py` | — |
 | `build_torsion_registry.py` | Torsion-freedom registry for the five limited states (v3.1 item 4 preflight). |
-| `check_wp2_anchors.py` | — |
-| `evidence_gate.py` | — |
-| `frontier_fmopop.py` | Parse ORCA 6.1 ``! FMOPop`` output into per-atom frontier populations. |
-| `frontier_lowdin.py` | Löwdin orthogonalised atomic weights for the frontier analysis. |
-| `frontier_spin_qc.py` | Per-spin frontier populations + the three QC statuses (plan v3.1 items 1-2). |
-| `member_next_action.py` | Next-action dispositions for ensemble members: the frozen decision contract. |
-| `orca_derivative_policy.py` | Machine-enforced ORCA derivative policy for WP2 production inputs. |
-| `probe_route.py` | Per-state probe routing for the five limited states (plan v3.1 item 4). |
-| `provenance_hash.py` | Explicit provenance-hash contract: text artifacts are LF-normalised. |
-| `rebuild_strict_isolated.py` | — |
-| `source_metadata_corrections.py` | Append-only source metadata corrections, bound to original evidence bytes. |
-| `strict_readiness.py` | Strict readiness: the final gate must inspect ALL evidence, not count labels. |
-| `strict_readiness_wiring.py` | Derive the strict_readiness evidence flags from real artifacts on disk. |
-| `verify_recovery_candidate_sources.py` | Bind existing submission bytes to candidate result attestations, read-only. |
-| `wp2_progress.py` | — |
-| `build_a00_v2_historical_ledger.py` | — |
-| `build_a00_v2_registries.py` | — |
-| `build_a00_v2_snapshot.py` | — |
-| `build_a03_cost_audit.py` | — |
-| `build_geometry_provenance_reconciliation.py` | — |
-| `build_geometry_source_attribution.py` | — |
-| `build_legacy_replay_repro_disposition.py` | — |
 | `build_wp0b_opt_qc_audit.py` | — |
 | `build_wp0c_thermo_definition_audit.py` | — |
 | `build_wp0d2_change_control.py` | — |
 | `build_wp0d_hold_adjudication.py` | — |
 | `build_wp3f_geometry_backfill.py` | — |
-| `check_commit_scope.py` | — |
-| `opt_converged_qc.py` | — |
-| `verify_a00_v2_snapshot.py` | — |
-| `regen_batch_to_staging.py` | — |
 | `build_wp6_microsolvation_package.py` | — |
 | `build_wp6_step0_motif_screen.py` | — |
 | `build_wp6_tier1_package.py` | — |
-| `build_a00_v2_recheck.py` | Append-only A00 recheck. No production table, raw file or old pin is rewritten. |
+| `check_commit_scope.py` | — |
+| `check_wp2_anchors.py` | — |
+| `evidence_gate.py` | — |
 | `finalize_a00_v2_recheck.py` | Bind final A00 artifacts after separate review; do not modify previous pins. |
+| `frontier_fmopop.py` | Parse ORCA 6.1 ``! FMOPop`` output into per-atom frontier populations. |
+| `frontier_lowdin.py` | Löwdin orthogonalised atomic weights for the frontier analysis. |
+| `frontier_spin_qc.py` | Per-spin frontier populations + the three QC statuses (plan v3.1 items 1-2). |
+| `member_next_action.py` | Next-action dispositions for ensemble members: the frozen decision contract. |
+| `opt_converged_qc.py` | — |
+| `orca_derivative_policy.py` | Machine-enforced ORCA derivative policy for WP2 production inputs. |
+| `probe_route.py` | Per-state probe routing for the five limited states (plan v3.1 item 4). |
+| `provenance_hash.py` | Explicit provenance-hash contract: text artifacts are LF-normalised. |
+| `rebuild_strict_isolated.py` | — |
+| `regen_batch_to_staging.py` | — |
+| `source_metadata_corrections.py` | Append-only source metadata corrections, bound to original evidence bytes. |
+| `strict_readiness.py` | Strict readiness: the final gate must inspect ALL evidence, not count labels. |
+| `strict_readiness_wiring.py` | Derive the strict_readiness evidence flags from real artifacts on disk. |
+| `verify_a00_v2_snapshot.py` | — |
+| `verify_recovery_candidate_sources.py` | Bind existing submission bytes to candidate result attestations, read-only. |
+| `wp2_progress.py` | — |
 
-## `ensembles/`（27 个文件）
+## `ensembles/`（35 个文件）
 
 | 文件 | 一句话职责 |
 | --- | --- |
+| `analyze_strict48_p4_endpoints.py` | — |
 | `build_48_recovery_decisions.py` | — |
 | `build_bgroup_pilot_preregistration.py` | B-group pilot preregistration: production-level coverage diagnosis for AN/DMC M_plus. |
 | `build_coverage_reviews.py` | Coverage reviews: the honest way a `limited` state may become `accepted`. |
@@ -140,6 +141,10 @@
 | `build_sampling_audit_3to6.py` | — |
 | `build_sampling_ceiling_classification.py` | Sampling-audit ceiling classification (plan item ⑤, evidence side only). |
 | `build_second_search_preregistration.py` | Second-round search preregistration for the states this batch cannot recover. |
+| `build_strict48_acceptance.py` | — |
+| `build_strict48_baseline.py` | — |
+| `build_strict48_v2_dmc_repro.py` | — |
+| `build_strict48_v2_ec_reopt.py` | — |
 | `build_strict_recovery_manifest.py` | strict_recovery_v1: the frozen recovery-batch manifest (registration only). |
 | `build_strict_recovery_report.py` | Per-batch outcome report for strict_recovery_v1. |
 | `build_tolerance_preregistration.py` | Sampling-stability tolerance: the PRE-REGISTRATION DRAFT (no number chosen). |
@@ -147,19 +152,23 @@
 | `build_wp2_ensemble_free_energies.py` | — |
 | `build_wp2_sampling.py` | — |
 | `finalize_bounded_recovery_findings.py` | Classify fixed local source findings without promoting any candidate. |
+| `finalize_strict48.py` | — |
 | `finish_bounded_recovery_inventory.py` | Finish the fixed inventory's unlabeled local logs and archive members once. |
+| `recovery_roles.py` | Single source of truth for recovery member roles and start source kinds. |
 | `run_li_motif_round2.py` | — |
 | `run_second_search_emc.py` | Second-round search for EMC\|M_plus under a REGISTERED method change. |
 | `run_strict_recovery_search.py` | strict_recovery_v1 independent basin search (local GFN2 screen). |
 | `scan_bounded_recovery_sources.py` | One bounded local pass over the 37 states' already-listed source families. |
 | `scan_unindexed_recovery_logs.py` | — |
 | `screen_li_motifs.py` | — |
+| `simulate_strict48_wiring.py` | — |
 | `write_recovery_closeout.py` | Write the concrete closeout and one bounded, unsubmitted evidence proposal. |
 
 ## `analysis/`（21 个文件）
 
 | 文件 | 一句话职责 |
 | --- | --- |
+| `analyze_wp5_replay.py` | WP5 v3 -- post-analysis of the A/B active-learning replay (both acquisition versions). |
 | `batch_cost_settlement.py` | — |
 | `build_anchor_condition_audit.py` | — |
 | `build_compute_provenance.py` | — |
@@ -173,16 +182,15 @@
 | `build_recovery_budget_accounting.py` | Recovery-budget accounting and terminal-state report (plan: 资源安排条款). |
 | `build_wp2_closure.py` | — |
 | `build_wp2_cost_scenarios.py` | — |
+| `build_wp5_delta_learning.py` | WP5 v3 -- Delta-learning: direct S_Li prediction vs shift learning. |
 | `build_wp5_target_pool.py` | WP5 tasks A/B: the 12-molecule QC-labelled target pools (v2 input contract). |
+| `build_wp5_uncertainty.py` | WP5 v3 -- independent-source uncertainty, robust inversion, decision metrics. |
 | `run_wp5_AB_replay.py` | WP5 tasks A/B: the blind replay on the 12-molecule QC-labelled pools. |
 | `run_wp5_blind_replay.py` | WP5 candidate-level blind replay: the honest O_3 / R_3 data chain. |
 | `wp5_formal_models.py` | Frozen formal predictors for the WP5 A/B replay (plan v3.1 item 5). |
 | `wp5_replay_contract.py` | Paired-seed and stop-budget helpers for the WP5 blind replay v2. |
-| `analyze_wp5_replay.py` | WP5 v3 -- post-analysis of the A/B active-learning replay (both acquisition versions). |
-| `build_wp5_delta_learning.py` | WP5 v3 -- Delta-learning: direct S_Li prediction vs shift learning. |
-| `build_wp5_uncertainty.py` | WP5 v3 -- independent-source uncertainty, robust inversion, decision metrics. |
 
-## `release/`（6 个文件）
+## `release/`（7 个文件）
 
 | 文件 | 一句话职责 |
 | --- | --- |
@@ -190,5 +198,6 @@
 | `build_physics_completion_deliverables.py` | — |
 | `finalize_wp2.ps1` | — |
 | `make_physics_completion_figures.py` | physics_completion_v1 main figures F59-F64 (plan section 14). |
+| `migrate_layout.py` | — |
 | `refreeze_manifest.py` | Re-freeze a frozen provenance manifest under the explicit hash contract. |
 | `verify_archive.py` | — |

@@ -669,8 +669,17 @@ def p4v2_candidate_rows():
         charge, mult = SLOT_QM[slot]
         rows.append({
             "slot": slot, "mol_id": cand.get("mol_id", ""),
-            "name": name, "member_role": act.get("member_role", "recovery_v1_start"),
-            "seed": entry["seed"], "source_kind": source_kind,
+            "name": name,
+            # Per-entry override first.  merged_activation() is a view over EVERY
+            # batch, and it used to expose only docs[0]'s member_role/source_kind
+            # -- correct only while every batch happened to share the same values.
+            # The 2026-12 strict48 batch is a different source_kind, so resolving
+            # per entry is what keeps batch provenance from being silently
+            # relabelled as the oldest batch's.
+            "member_role": entry.get("member_role")
+            or act.get("member_role", "recovery_v1_start"),
+            "seed": entry["seed"],
+            "source_kind": entry.get("source_kind") or source_kind,
             "geometry": _repo_relative(geom_path),
             "sha256": sha,
             "rel_kcal": "", "denticity": "", "duplicate_of": "",
