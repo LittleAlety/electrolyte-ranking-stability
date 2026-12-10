@@ -60,6 +60,7 @@ STRUCT = ENS / "production_ensemble_structures.csv"
 DISPOS = ENS / "production_ensemble_dispositions.csv"
 WEIGHTS = ENS / "production_ensemble_weights.csv"
 MANIFEST = RECOVERY / "strict_recovery_v1_manifest.csv"
+DEDUP_CSV = ENS / "production_ensemble_dedup.csv"
 SEARCH_INDEX = RECOVERY / "strict_recovery_v1_search_index.json"
 
 OUT_CSV = RECOVERY / "coverage_reviews.csv"
@@ -411,9 +412,10 @@ def build_rows(*, strict_scope: bool = False) -> list[dict]:
         # same state did NOT deduplicate onto it (i.e., it is not merely the
         # new head of an already-registered cluster).
         novelty = {}
-        dedup_dir = REPO / "outputs" / "physics_completion" / "ensembles"
+        # Module-level so a caller (or a simulation) can point the reviewer at a
+        # staged ledger; the real default is unchanged.
         dedup_rows = {}
-        ded = dedup_dir / "production_ensemble_dedup.csv"
+        ded = DEDUP_CSV
         if ded.is_file():
             for d in _read(ded):
                 dedup_rows[d.get("member_key", "")] = d
