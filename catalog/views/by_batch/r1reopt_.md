@@ -1,0 +1,40 @@
+# 批次: r1reopt
+
+| 分子 | 态 | 角色 | 状态 | 别名 |
+|---|---|---|---|---|
+| AN | LiM_plus | round1_extra | computed | `an-liplus-r1reopt` |
+| AN | M_plus | round1_extra | technical_complete_qc_failed | `an-mplus-r1reopt` |
+| DEC | LiM_plus | round1_extra | computed | `dec-liplus-r1reopt` |
+| DEC | M | round1_extra | superseded | `dec-m-r1reopt` |
+| DEC | M | round1_extra | technical_complete_qc_failed | `dec-m-r1reopt-3` |
+| DEC | M_plus | round1_extra | computed | `dec-mplus-r1reopt` |
+| DEC | M_plus | round1_extra | computed | `dec-mplus-r1reopt-3` |
+| DMC | LiM_plus | round1_extra | computed | `dmc-liplus-r1reopt` |
+| DMC | M_plus | round1_extra | technical_complete_qc_failed | `dmc-mplus-r1reopt` |
+| DME | M | round1_extra | computed | `dme-m-r1reopt` |
+| DME | M | round1_extra | computed | `dme-m-r1reopt-2` |
+| DME | M_plus | round1_extra | technical_complete_qc_failed | `dme-mplus-r1reopt` |
+| DME | M_plus | round1_extra | computed | `dme-mplus-r1reopt-3` |
+| DMSO | M_plus | round1_extra | computed | `dmso-mplus-r1reopt` |
+| DOL | LiM_2plus | round1_extra | computed | `dol-li2p-r1reopt` |
+| DOL | LiM_2plus | round1_extra | technical_complete_qc_failed | `dol-li2p-r1reopt-1` |
+| DOL | LiM_plus | round1_extra | computed | `dol-liplus-r1reopt` |
+| DOL | M | round1_extra | computed | `dol-m-r1reopt` |
+| DOL | M_plus | round1_extra | computed | `dol-mplus-r1reopt` |
+| EC | LiM_2plus | round1_extra | technical_complete_qc_failed | `ec-li2p-r1reopt` |
+| EC | M_plus | round1_extra | computed | `ec-mplus-r1reopt` |
+| EMC | LiM_plus | round1_extra | computed | `emc-liplus-r1reopt` |
+| EMC | LiM_plus | round1_extra | computed | `emc-liplus-r1reopt-1` |
+| EMC | M | round1_extra | computed | `emc-m-r1reopt` |
+| EMC | M_plus | round1_extra | computed | `emc-mplus-r1reopt` |
+| EMC | M_plus | round1_extra | technical_complete_qc_failed | `emc-mplus-r1reopt-1` |
+| GBL | LiM_2plus | round1_extra | computed | `gbl-li2p-r1reopt` |
+| GBL | M | round1_extra | computed | `gbl-m-r1reopt` |
+| GBL | M_plus | round1_extra | computed | `gbl-mplus-r1reopt` |
+| PC | LiM_2plus | round1_extra | computed | `pc-li2p-r1reopt` |
+| PC | LiM_plus | round1_extra | computed | `pc-liplus-r1reopt` |
+| PC | M | round1_extra | computed | `pc-m-r1reopt` |
+| SL | LiM_2plus | round1_extra | computed | `sl-li2p-r1reopt` |
+| SL | LiM_plus | round1_extra | computed | `sl-liplus-r1reopt` |
+| SL | M_plus | round1_extra | computed | `sl-mplus-r1reopt` |
+| TMP | M | round1_extra | computed | `tmp-m-r1reopt` |

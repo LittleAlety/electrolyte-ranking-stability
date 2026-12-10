@@ -8,6 +8,8 @@
 
 | 我想找… | 去哪里 |
 |---|---|
+| **查某次计算**（不想背编号） | **`catalog/`——计算通讯录**：`catalog/views/by_molecule/DMC.md`（按分子）／`by_state/`／`by_method/`／`by_status/`／`by_batch/` |
+| **要审计**（复杂编号/哈希/job_id） | `catalog/index.csv` 的 `raw_ref` / `ledger_ref` / `job_id` 列 |
 | **当前生产结果**（48 态系综、WP2/WP6 等） | `computations/`（新分类）或 `outputs/physics_completion/`（历史位置，内容相同） |
 | **某一次具体计算**（哪台机、什么参数、什么时候） | `computations/<类别>/<批次>/`；原始 ORCA 文件在 `work/<包名>/` |
 | **正在跑的计算** | `computations/_incoming/`（收到的结果先落这里）＋ HPC 上 `~/project/electrolyte_wp2/` |

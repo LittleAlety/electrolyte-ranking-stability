@@ -190,11 +190,12 @@
 | `wp5_formal_models.py` | Frozen formal predictors for the WP5 A/B replay (plan v3.1 item 5). |
 | `wp5_replay_contract.py` | Paired-seed and stop-budget helpers for the WP5 blind replay v2. |
 
-## `release/`（7 个文件）
+## `release/`（8 个文件）
 
 | 文件 | 一句话职责 |
 | --- | --- |
 | `archive_raw_outputs.py` | 把 provenance 里登记的原始作业文件打成**独立可复核的 zip 归档**。 |
+| `build_catalog.py` | — |
 | `build_physics_completion_deliverables.py` | — |
 | `finalize_wp2.ps1` | — |
 | `make_physics_completion_figures.py` | physics_completion_v1 main figures F59-F64 (plan section 14). |
