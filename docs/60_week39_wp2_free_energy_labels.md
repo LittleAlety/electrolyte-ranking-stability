@@ -1,4 +1,4 @@
-# Week 39 / WP2 — 固定背景配对自由能标签
+# Week 39 / WPB2 — 固定背景配对自由能标签
 
 **状态**：账本与系综规则已冻结；48 行生产模板中已登记 48/48 个主态的真实 Opt+Freq 账本行（其余行热校正保持为空，缺值不写 0）。已另跑 12 主集自由态 + Li 配位态 pilot（新增计算，方案 15.5/15.6），见下节。
 
@@ -29,7 +29,7 @@
 | pilot_covers_all_twelve_main_molecules | PASS | molecules=12 |
 | pilot_coordination_shift_computed | PASS | 10 interpretable + 2 dissociated(not interpretable); d_ip 0.357-0.897 eV over interpretable |
 | pilot_flags_dissociated_dication_states | PASS | dissociated=[DME,AN] |
-| wp2_production_states_terminated_without_imaginary | FAIL | WP0-B fail-closed：只认 opt_converged_status=PASS（legacy 'true' 折算为 UNKNOWN，不升级）；UNKNOWN/缺失一律不算通过（60 条已生产账本行）。这是 owner 裁决 OD-2 已定案的缺口（60 条规范日志无 Opt 段 ⇒ NOT_VERIFIED），不是回归；补到 Opt 证据后自动转为 true，见 docs/68 §4 |
+| wp2_production_states_terminated_without_imaginary | FAIL | WPB0-B fail-closed：只认 opt_converged_status=PASS（legacy 'true' 折算为 UNKNOWN，不升级）；UNKNOWN/缺失一律不算通过（60 条已生产账本行）。这是 owner 裁决 OD-2 已定案的缺口（60 条规范日志无 Opt 段 ⇒ NOT_VERIFIED），不是回归；补到 Opt 证据后自动转为 true，见 docs/68 §4 |
 | wp2_production_legs_use_frozen_protocol_tier | FAIL | levels=['wB97X-D4 def2-TZVP SMD(acetonitrile) AnFreq (qRRHO=True)', 'wB97X-D4 def2-TZVPD SMD(acetonitrile) AnFreq (qRRHO=True)'] |
 | wp2_production_gibbs_decomposes_from_the_solution_sp | PASS | max |G - (E_SP + G-E(el))| = 1.000e-08 Eh over 60 state(s) |
 | wp2_production_is_a_registered_subset | PASS | states 48/48 over 12/12 molecules; extra legs 12 |

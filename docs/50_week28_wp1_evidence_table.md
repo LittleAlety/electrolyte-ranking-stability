@@ -1,6 +1,6 @@
-# Week 28 / WP1：统一科学证据主表
+# Week 28 / WPA1：统一科学证据主表
 
-**阶段**：下一阶段（评审实施方案）工作包 **WP1**
+**阶段**：下一阶段（评审实施方案）工作包 **WPA1**
 **唯一变量 / 新增计算**：**零新增电子结构计算**。本阶段只做整理、口径冻结与一致性审计，全部数值来自 Week 1–27 的冻结产物。
 **产物目录**：`outputs/week28/`（仓库内）；交付镜像 `..\成果输出（part2）\week28/`（仓库外）
 **生成器**：`scripts/build_week28_evidence_table.py`（确定性；`--check` 逐字节复核）
@@ -23,12 +23,12 @@
 
 ## 1. 为什么先做这一件事
 
-评审把下一阶段定义为 WP1 → WP7，并明确「回到 v2 的材料筛选科学问题，利用现有结果补齐机制、
-决策与信息预算的证据链」，而不是继续第四轮对抗审计。WP1 是其余六个工作包的**共同前提**：
-在证据本身没有被整理成一张可引用、可版本冻结、可机器复核的表之前，WP2 的位移分解、
-WP3 的 state-identity 机制、WP4 的决策可靠性都只能各自重算一遍，必然出现口径漂移。
+评审把下一阶段定义为 WPA1 → WPA7，并明确「回到 v2 的材料筛选科学问题，利用现有结果补齐机制、
+决策与信息预算的证据链」，而不是继续第四轮对抗审计。WPA1 是其余六个工作包的**共同前提**：
+在证据本身没有被整理成一张可引用、可版本冻结、可机器复核的表之前，WPA2 的位移分解、
+WPA3 的 state-identity 机制、WPA4 的决策可靠性都只能各自重算一遍，必然出现口径漂移。
 
-因此 WP1 的验收标准不是「跑出新的结论」，而是：
+因此 WPA1 的验收标准不是「跑出新的结论」，而是：
 **所有主文数字都能追溯到明确的分子、模型、状态与原始计算记录，且不把缺失样本强行补齐。**
 
 ---
@@ -105,7 +105,7 @@ C1/C2 的还原轴只让 `molecule_centered_redox` 进入主 ranking。
    `P2a` 与 `P2eps@10.0`，Week 6 的 `P1_to_P2` 对应 `P1v_to_P2eps10`。该映射已用 `tau_b` 复核。
 5. **信息覆盖度显著不对称。** 廉价层声明覆盖 58 个分子，昂贵层只到 18（`P1v`/`P2a`）
    或 10–12（`P1a`/`C0`/`C1`/`C2`/`P2eps`）。主表把 broad pool 的 P0 也登记进来
-   （40 分子 × 2 轴 = 80 行显式 `missing`），因此 WP4/WP6 的信息预算可以直接从
+   （40 分子 × 2 轴 = 80 行显式 `missing`），因此 WPA4/WPA6 的信息预算可以直接从
    `cost_table` 读覆盖度，不必翻各周目录。
 
 6. **`scope='all'` 的分母随对比变化。** `n_molecules` 是「两个 rung 都有 ok 数值」的分子数，
@@ -219,13 +219,13 @@ C1/C2 的还原轴只让 `molecule_centered_redox` 进入主 ranking。
 
 ---
 
-## 9. 交给 WP2–WP4 的接口
+## 9. 交给 WPA2–WPA4 的接口
 
-- **WP2**（哪些物理改变排序）：直接用 `pairwise_table` / `decision_table` 的两个 scope；
+- **WPA2**（哪些物理改变排序）：直接用 `pairwise_table` / `decision_table` 的两个 scope；
   位移分解用 `pairwise_table.delta_shift_ev`（= `δ_i - δ_j`，差异性响应）。
-- **WP3**（Li⁺ 配位机制）：用 `state_registry` + `property_table.in_primary_ranking`
+- **WPA3**（Li⁺ 配位机制）：用 `state_registry` + `property_table.in_primary_ranking`
   组织 C0/C1/C2 机制案例；`docs/state_identity_protocol.md` 是闸门定义。
-- **WP4**（决策可靠性）：用 `decision_table` 的 Top-k / regret 与 `pairwise_table` 的
+- **WPA4**（决策可靠性）：用 `decision_table` 的 Top-k / regret 与 `pairwise_table` 的
   分辨率列；注意 `structurally_non_testable` 的代数约束。
-- **WP5/WP6**（信息预算）：`cost_table.feature_availability` 是硬约束——预测 C1 时
+- **WPA5/WPA6**（信息预算）：`cost_table.feature_availability` 是硬约束——预测 C1 时
   不得把必须完成 C1 计算后才得到的量当廉价输入。

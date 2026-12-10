@@ -1,4 +1,4 @@
-# WP2 生产系综 v1.4.2 执行与验收记录
+# WPB2 生产系综 v1.4.2 执行与验收记录
 
 更新时间：2026-10-19。本文件记录已落地的机制、实际排产与待完成的科学工作；Slurm 技术完成不等于 QC 或系综 accepted。
 
@@ -6,7 +6,7 @@
 
 - 生产去重按同一拓扑映射对 A/B 几何做正旋转 RMSD、扭转与 Li 给体位点联合比较。纠正旧的 B/B 自比较、直链误判环、预算耗尽默认 unique、浅镜像漏判。映射无法穷尽时阻止正式验收。
 - 单成员也要求规范几何与 SHA256；同一态所有成员在去重前核验冻结电荷、多重度、方法/基组、AnFreq、协议、qRRHO、温度与有限自由能。运行时核验权重归一和 `0 ≤ G_min−G_ens ≤ RT ln N`。
-- 聚合器 `--check` 只读重算并核验索引、来源文件与实际几何。compliance 使用这个检查及冻结48态键集合；无效时 WP2、WP6 和总闸门均不能数 accepted。收口链遇上游失败即停止，pytest 排除三个真实 ORCA/xtB 节点；真实集成测试只在超算进行。
+- 聚合器 `--check` 只读重算并核验索引、来源文件与实际几何。compliance 使用这个检查及冻结48态键集合；无效时 WPB2、WPB6 和总闸门均不能数 accepted。收口链遇上游失败即停止，pytest 排除三个真实 ORCA/xtB 节点；真实集成测试只在超算进行。
 - 新 Slurm 模板为每个 JobID/数组项/重启次数建唯一运行目录。回收通过 whu-hpc 命令桥，保存不可变快照、Slurm 记录、远端逐文件 SHA256 与本地收据。旧 `--fetch` 已禁用；导入器优先验证快照及其输入哈希，第三轮重优化登记为 attempt 3。
 - **2026-10-19 新增（防重复排产）**：`import_ensemble_structures.members_in_flight()` 让「已提交但结果尚未导入」的救援包继续拥有其成员。没有这道门时，`--build-reopt` 会把 3725968/3725969 里的 12 个成员再打一次包，等于同一计算提交两遍并白花成员的唯一救援预算。只有当结构表里出现该成员该 attempt 的行（computed 或新失败）后，成员才重新可用。回归测试 `test_submitted_rescue_package_blocks_a_duplicate_rebuild` 钉死此行为。
 - **2026-10-19 修复（limited 必须说明原因）**：聚合器原来只在 `len(kept)==1` 分支赋 `limitation_reason`，导致 DEC/M、DME/M_plus、EMC/M_plus 这类「2 个成员通过但 1 个预算耗尽」的 limited 态原因列为空——与 bug 无法区分。现改为：`n_limited` 命中即写 `rescue_budget_exhausted`（有界救援梯子用尽＝研究限制，绝不写成"该体系无极小值"）；单成员池写 `single_basin_pool`。回归测试 `test_every_limited_state_carries_a_nonempty_limitation_reason` 钉住「limited 必有非空原因」不变量。
@@ -33,7 +33,7 @@
 4. **配额实测与两次提交**：`reopt5` 首次提交被 `QOSMaxSubmitJobPerUserLimit` 拒绝（当时 12 活跃元素 + 10 > 20，**未创建任何作业**）；等活跃元素降到 6 后重提成功＝**3726156**。`continuation3`（9 项）此刻不能提交：队列 16 元素 + 9 = 25 > 20，等释放后直接 `sbatch ensemble.sbatch`，**不要重新上传**。
 5. 3→6 审计（**round-2 Li 实测值已接入**）：16 个审计态里 `executable` 1（DME/M，池 6）、`executable_partial` **7**（DEC/M_plus、DME/M_plus、DEC/LiM_plus 4、DEC/LiM_2plus 2、DME/LiM_2plus 3、TMP/LiM_plus 5、TMP/LiM_2plus 3）、`sampling_limited` **8**（EMC/M、EMC/M_plus、EMC/LiM_plus、EMC/LiM_2plus、DEC/M、DME/LiM_plus、TMP/M、TMP/M_plus）。旧口径「13 个 sampling_limited、8 个 Li 态都要第二轮搜索」已被第二轮实测取代。用户 2026-10-19 决定：本轮先报告各态 `G_ensemble` 差异、氧化轴/Li 条件轴位移、Top-k 与 regret 变化，**暂不判采样收敛**；1.00 kcal/mol 只是 GFN2 筛选阈值，不得用于生产级验收；独立容差与稳定性判据须在后续评价前冻结。**ceiling 侧仍全部 `not_computed`**：池可用（筛选层）≠ 已登记且 QC 通过的第二轮生产成员，新盆地要转 accepted 必须另跑生产级 ORCA 腿（另一笔成本，需单独决定）。
 6. **2026-10-20 00:10 队列快照**：三个救援包（continuation4 `3727606`、round-2 审计 `3727721`、round-2 跟随 `3728519`）**已全部回收入账**（round-1 extras 无 pending）；`3728918_[0-8]`（9 条 Li 新盆地生产腿）4 跑 5 排；`r2_reopt2`（3 任务：DEC|M_plus|23 严格重优化、DME|M_plus|46 严格重优化、DME|M_plus|13 续算）已建包，按纪律等活跃元素 ≤2 再提交。任一终态即幂等回收 → 导入 → 重聚合 → 整链重跑（本轮实测：导入器重建**字节确定**，两次运行 ledger 与 dispositions 哈希一致）。
-7. QC→去重→系综→采样审计→WP3/WP5→compliance 顺序重建。WP6 仍需 Li 配对≥9/12（现 12/12）和系综 48/48 accepted（现 34/48）。所有 `--check`、归档复算和离线 pytest 通过后才讨论一次性一致性提交；现阶段不提交或推送。
+7. QC→去重→系综→采样审计→WPB3/WPB5→compliance 顺序重建。WPB6 仍需 Li 配对≥9/12（现 12/12）和系综 48/48 accepted（现 34/48）。所有 `--check`、归档复算和离线 pytest 通过后才讨论一次性一致性提交；现阶段不提交或推送。
 
 
 8. **2026-10-20 00:20 队列快照（阶段转换：从「让第二轮腿跑起来」转到「回收验收 + 科学缺口」）**：`3728918_[0-8]`（9 条 Li 新盆地生产腿）**9/9 Slurm COMPLETED、已全部幂等回收、逐文件 SHA256 对账、导入完成**——但结果不是「9 项 QC 通过」：其中 0 项转 `computed`，9 项全部 `technical_complete_qc_failed`（DEC|LiM_plus|c13_c03 max_cycles、DEC|LiM_plus|c23_c03 差 TolE、DME|LiM_2plus|c05_c03 max_cycles、DME|LiM_2plus|c05_c05 差 TolE、TMP|LiM_plus|c27_c07/c27_c08/c48_c05 max_cycles 且**键图漂移**、TMP|LiM_2plus|c48_c00 max_cycles、DEC|LiM_2plus|c03_c03 strict_reopt_required）。`round2_audit_extra` 账本现为 computed 2 / superseded 4 / qc_failed 14 / **pending 3**（pending 正是 EMC 三盆地，已随 **3731149** 提交）。**已建但不得原样提交**：`r2_reopt4`（5 任务）由自动递增构建器产出，其中 DEC|M_plus|23、DME|M_plus|13、DME|M_plus|46 **与 `r2_reopt2` 重复**——只能取它独有的两条 DEC|LiM_plus 腿另建小包，禁止整包提交（重复排产会白花成员的唯一救援预算）。**3→6 ceiling 仍 16/16 `not_computed`**，`plan_overall_complete` 仍关。
@@ -197,7 +197,7 @@
 
 ## 失败处置判定链落地（2026-10-20 夜，用户对照报告建议项 1）
 
-按用户「失败处置、3→6 差异和 WP5 盲回放接成可验收数据链」的方向，第一块已落地——**成员下一步处置从导入器内散落的 if/elif 提炼为冻结判定的纯函数**：
+按用户「失败处置、3→6 差异和 WPB5 盲回放接成可验收数据链」的方向，第一块已落地——**成员下一步处置从导入器内散落的 if/elif 提炼为冻结判定的纯函数**：
 
 * 新脚本 `scripts/wp_production/member_next_action.py`（`next_action(row, attempts)`）：身份漂移（键图/物种/原子序）凌驾一切分支且**永不从漂移帧续算**；`abnormal_termination` 属技术故障**不扣救援预算**；预算按**去重后的 (attempt, log_sha256) 对**计数（重复提交永不双扣），两次即 `limited_rescue_budget_exhausted`——绝不写成「无极小值」；`strict_reopt_required`/`verytight_convergence` → `reopt_from_own_converged_geometry`；`max_cycles_exhausted` → `continuation_only_if_restart_identity_matches`；其余 `manual_review`。
 * 测试先行：`tests/test_member_next_action.py` **10 项**钉死三条不可混淆分支 + 预算按去重对计数（首版确实按行数计数、被自己的测试当场抓出——同 attempt 同 log 的重导记录被当成了两次尝试，已修）+ 漂移凌驾 computed/technical 分支的优先级 + 重复提交拦截。
@@ -209,7 +209,7 @@
 
 用户指令「把所有内容做完再停下，请用多agent团队来提高效率」。三个工作面分工：wp3-rung-rebuild（队友完成）、wp2-gap-triage 与 wp5-blind-replay（两次委派的 subagent 均无声失败——无产物无退出消息，Lead 接手亲自完成）。
 
-### ① WP3 翻转阶梯用最终标签重建（队友完成，质量高）
+### ① WPB3 翻转阶梯用最终标签重建（队友完成，质量高）
 
 * 厘清口径：12 格 = 2 对（EMC|GBL、EMC|SL）× 6 级；computed 8；非 computed 4 = 2×R4(limited) + 2×R4_screen(筛选层另一档)。
 * 修复 build_wp2_closure.py `r4_row` 三处缺口：原只查 M_plus 腿 acceptance（现四腿全查）；provisional 冒充 computed（现单列）；LIMITED note 硬编码 rescue-budget（现带 labels 原文 reason——EMC|M_plus 实为 species_drift_unrecoverable）。配 4 项回归，9/9 绿。
@@ -221,7 +221,7 @@
 * **关键技术发现：池/账本 basin 命名是双拼写**（池 relpath 写 r2_c13/c03，账本写 13/3）——`_basin_key` 规范化后做真集合差，否则未用盆地永远算空、--check 变成鹦鹉学舌。
 * **决策结论：全部 14 态的冻结池盆地已被生产级 DFT 用尽**（unused_basins 全空，与「池耗尽」审计自洽）；排序敏感 4 态（AN/DMC/EMC/TMP 的 M_plus）全部只能「登记限制」——**没有任何态满足「可预注册新起点」的两条件（排序敏感 AND 池有余量）**。产物 `ensembles/remaining_gaps_decision_support.{csv,md,_index.json}`。
 
-### ③ WP5 候选级盲回放（Lead 完成）
+### ③ WPB5 候选级盲回放（Lead 完成）
 
 * 新脚本 `run_wp5_blind_replay.py`（7 测试）：`Acquirer` 结构性拿不到完整标签向量（构造后 `_assert_blind` 自检），`Evaluator` 独占真值且仅在每轮选定后调用；精确 k=3 端点；**端点取池耗尽前最后一轮**（n_T=n_pool 是平凡完美解，不用）；remaining error max/mean；累计 core-hours 用**登记为 ASSUMED_CONSTANT 的 0.6/查询**（非实测，index 显式声明）。
 * 两个被自家测试当场抓出的 bug：str 哈希进程盐破坏跨进程确定性（改 sha256 摘要）；check 与 write 行尾不一致（统一 \n）。
@@ -233,11 +233,11 @@
 * 新增测试 17 项（next_action 10 之外：gap 6 + blind 7 含 wp3 的 9 项回归）全绿；收口链 **40/40 OFFLINE CLOSURE GREEN**（本日第 10 次）。
 * **subagent 委派教训**：wp5 与 gap 两个 subagent 均无声失败（无产物、无退出消息）——复杂工程任务跨进程委派不可靠时，Lead 直接实现更稳；wp3（口径审计型）委派则一次成功。未 commit。
 
-## WP5 v2 升级与收口链接线（2026-10-20 深夜，用户新计划 Round 1-2）
+## WPB5 v2 升级与收口链接线（2026-10-20 深夜，用户新计划 Round 1-2）
 
-用户裁决：三个新产物是**已验证的中间证据**而非核心方案完成——WP5 盲回放仍是旧 C/M/E 池上的方法演示；下一阶段先修口径与接线。按此完成：
+用户裁决：三个新产物是**已验证的中间证据**而非核心方案完成——WPB5 盲回放仍是旧 C/M/E 池上的方法演示；下一阶段先修口径与接线。按此完成：
 
-### ① WP5 v2：四策略 + 配对种子 + 停止预算（Lead 亲自实现）
+### ① WPB5 v2：四策略 + 配对种子 + 停止预算（Lead 亲自实现）
 
 * 新契约层 `wp5_replay_contract.py`（纯函数 7 测试）：`stable_seed`（sha256、task|repeat|purpose 作用域）；`initial_visible`（**配对初始集**——四策略共享同四个初始标签，键只含 task|repeat）；`empirical_stop_budget`（**逐 repeat 逐非耗尽预算点**计数 O_3≥2/3 且 R_3≤0.10，两个相邻点各 ≥16/20 才报；n_T≥n_pool 平凡完美解排除；None=诚实未达）；`descriptive_mean`（均值只作描述统计，两套标签永不互换）。
 * `run_wp5_blind_replay.py` 升级：四基线（新增 `ranking_aware`＝kNN 残差 bootstrap 的 top-3 成员后验熵，拟合只用可见标签）；`pool_label=legacy_method_demo` 全表标注；endpoint 新增 `stop_budget_n_T` / `stop_budget_status` / `mean_is=descriptive_statistic_not_stop_budget` 列。
@@ -251,7 +251,7 @@
 ### ③ 收口链接线 + 基线冻结
 
 * `finalize_wp2.ps1` 40→**46 步**：新增 `gap-decision`、`wp5-blind-replay`、`wp5-target-pool` 三个生成步（排在 closure 后、cost 前）与三个对应 `--check`。**46/46 OFFLINE CLOSURE GREEN**——三个新产物从「有 --check 的孤立脚本」变成「链内执行+链内验证」。
-* `work/baseline_20261020.md` 冻结基线：三产物输入哈希与 --check 状态；并列写明「WP3 阶梯 8/12 computed」「系综 34/48 accepted」「Top-3 未被现有 bound 覆盖」+ RT ln N 仅约束已知成员的口径。
+* `work/baseline_20261020.md` 冻结基线：三产物输入哈希与 --check 状态；并列写明「WPB3 阶梯 8/12 computed」「系综 34/48 accepted」「Top-3 未被现有 bound 覆盖」+ RT ln N 仅约束已知成员的口径。
 * 新增两脚本四处登记完成（计数 54/48 → **56/50**）。
 
 ### 尚未做（本计划剩余项）
@@ -270,7 +270,7 @@
 * 盲性负向测试、配对初始集、跨进程确定性（sha256 种子）全部钉死；`--check` 字节复核过、两次运行哈希一致。
 * 收口链 46→**48 步**（wp5-AB-replay 生成步 + check），**48/48 OFFLINE CLOSURE GREEN**；四处登记完成（计数 → **57/51**）。
 
-**至此 WP5 的 A/B 验收数据链完整**：target_pool（12 分子最终标签）→ A/B 回放（四策略、配对种子、16/20 停止预算、实测成本、盲性）→ `--check` → 收口链内执行。legacy C/M/E demo 与 A/B 验收彻底分层、各自 pool_label 声明。emit_wp2 §9.2 与合规消费者**仍未动**（按计划：下一步可安全接线——A/B 已过门，但接线本身属新的代码改动，留待用户确认后做）。
+**至此 WPB5 的 A/B 验收数据链完整**：target_pool（12 分子最终标签）→ A/B 回放（四策略、配对种子、16/20 停止预算、实测成本、盲性）→ `--check` → 收口链内执行。legacy C/M/E demo 与 A/B 验收彻底分层、各自 pool_label 声明。emit_wp2 §9.2 与合规消费者**仍未动**（按计划：下一步可安全接线——A/B 已过门，但接线本身属新的代码改动，留待用户确认后做）。
 
 ### ⑤ v3.0 五缺口修正（Round 4，用户复核反例后）
 
@@ -287,7 +287,7 @@
 **修正后的诚实结果**（R_3_mean + 联合停止 + 准入过滤三重收紧）：
 * **legacy demo（C/M/E 池）**：旧口径 9 组 pass → **新口径只剩 2 组有停止预算**（M/diversity=14、E/diversity=10），其余 10 组 not_reached——旧 best-in-selected 指标系统性低估 regret，这就是用户反例的实证后果。
 * **A/B 正式回放**：准入过滤后 A 池 6、B 池 5——**全部 8 组无法演示停止规则**：A 池唯一非耗尽预算点对是 (4,5) 而 n=4 20/20 全不达标（交集 0）；B 池 5 分子、非耗尽点只有 n=4 一个，**连两个相邻点都不存在**——按 v3.0 标 `blocked_target_pool`（与 not_reached 是两种不同的诚实表述）。
-* **结论**：以当前 34/48 accepted，**A/B 正式验收在数学上不可能过停止规则**——这正是「系综标签未闭环 → WP5 验收被 blocked」的量化呈现，此前「6/8 组 n_T=7–9」确系受限池上的乐观假象，按用户指示降级为待复核中间证据。
+* **结论**：以当前 34/48 accepted，**A/B 正式验收在数学上不可能过停止规则**——这正是「系综标签未闭环 → WPB5 验收被 blocked」的量化呈现，此前「6/8 组 n_T=7–9」确系受限池上的乐观假象，按用户指示降级为待复核中间证据。
 
 **另发现并修**：gap-decision 生成器的 index 嵌 wall-clock 时间戳导致链内 generation 与 check 永远差一秒——改为输入哈希 provenance（确定性 index）；队友版 `_basin_key` 前导零剥离（c03→3 与账本 bare 3 对齐）。修正后 48/48 OFFLINE CLOSURE GREEN。旧测试 4 项按新契约更新、新反例测试 5 项全绿。
 
@@ -363,7 +363,7 @@
 
 **收口链 63 步全绿**；计数 65 个跟踪文件 / 59 `*.py`。
 
-**尚未完成**：批次 2/3 提交与回收、导入后覆盖复核重判、WP3/WP5 重跑、合规重建、WP6（需 48/48）。
+**尚未完成**：批次 2/3 提交与回收、导入后覆盖复核重判、WPB3/WPB5 重跑、合规重建、WPB6（需 48/48）。
 
 ### ⑩ strict_recovery_v1 批次 1 收官与天花板（2026-10-21 下午）
 
@@ -383,7 +383,7 @@
 
 **状态口径（候选登记之后）**：34 accepted / **8 provisional** / **6 limited**——`provisional` 表示该态有登记过的补救腿在飞（reopt/continue 或批次 2 在跑），`limited` 表示首轮搜索已耗尽。两者都计入「未 accepted 的 14 态」，分母不缩。
 
-**本轮的科学天花板＝42/48（不是 48/48）**：当前 34 accepted + 本轮有注册起点的 8 态 = 42；另 6 态是本轮换方法也解决不了的（首轮搜索无果）：AN/DMC/EMC 的 M_plus（64 起点全塌缩）与 DMC/DOL/EC 的 LiM_2plus（motif 零新盆地）。**故 WP6 闸门（需 48/48）本轮结束后仍 blocked**，`plan_overall_complete` 同样继续 blocked。这 6 态的第二轮换方法预注册稿已备（`recovery/second_search_preregistration_draft.md`），**是否启动由用户裁决**。
+**本轮的科学天花板＝42/48（不是 48/48）**：当前 34 accepted + 本轮有注册起点的 8 态 = 42；另 6 态是本轮换方法也解决不了的（首轮搜索无果）：AN/DMC/EMC 的 M_plus（64 起点全塌缩）与 DMC/DOL/EC 的 LiM_2plus（motif 零新盆地）。**故 WPB6 闸门（需 48/48）本轮结束后仍 blocked**，`plan_overall_complete` 同样继续 blocked。这 6 态的第二轮换方法预注册稿已备（`recovery/second_search_preregistration_draft.md`），**是否启动由用户裁决**。
 
 **成本**（实测，非估算）：批次 1 四腿 ≈ 33 core-hours（3.1 / 5.3 / 12.2 / 12.2）；恢复批次累计 ≈ 55 core-hours = 恢复包 600 的 9%；风险储备 300 未动用。按首批实测，28 腿全跑完约 120–200 core-hours，**预算充足**。
 
@@ -407,7 +407,7 @@
 
 ### ⑪ 三项用户裁决的落地与一次自我纠错（2026-10-21 傍晚）
 
-**用户裁决（本轮回传）**：① 只对 `EMC|M_plus` 做换方法搜索；② 3→6 容差按依据 B 冻结为 **0.10 kcal/mol**；③ 接受 WP5 的 B 任务全池 free 标签前置成本口径。
+**用户裁决（本轮回传）**：① 只对 `EMC|M_plus` 做换方法搜索；② 3→6 容差按依据 B 冻结为 **0.10 kcal/mol**；③ 接受 WPB5 的 B 任务全池 free 标签前置成本口径。
 
 **②的落地**：敏感性表显示 `0.05–0.25` 区间内三态显著性判定完全一致，故 0.10 不改变任何已有结论；稿内明确「依据是事先声明的实用分辨率，不是把观测差异倒推成阈值」。冻结发生在评价新批次之前。
 
@@ -436,7 +436,7 @@
 | 漂移类 | EMC\|M_plus | 2 | `species_drift_unrecoverable` | **否（已实测排除）** |
 | 真单盆地 | AN\|M_plus、DMC\|M_plus、DMC/EC/DOL 的 LiM_2plus | 1 | `rescue_budget_exhausted` | 未知，需更高描述层级才可能找到第二盆地 |
 
-**后果**：WP3 的 R4 阶梯那 2 对（EMC vs GBL、EMC vs SL）**永久停在 limited**，**R4 上限就是 8/12 computed**——这是化学结论，不是预算或方法问题。
+**后果**：WPB3 的 R4 阶梯那 2 对（EMC vs GBL、EMC vs SL）**永久停在 limited**，**R4 上限就是 8/12 computed**——这是化学结论，不是预算或方法问题。
 
 **工程状态**：计数 68 个跟踪文件 / 62 `*.py`；收口链 69 步全绿；全量 pytest 全绿（排除 4 个预存 ORCA fake-binary 环境失败）。
 
@@ -465,7 +465,7 @@
 | 15 | `build_coverage_reviews.py` 用 `r.get("state")` 过滤，而结构表该列名为 `slot` | `members` 永远为空——这就是 `unresolved` 判定在整个项目史上一次都没出现过的原因 | 改读 `r.get("slot")` |
 | 机制 | 覆盖复核文件只给尚未 accepted 的态发行 | 态被 accepted 后其复核行消失，聚合器找不到复核又把它落回 `limited`——**振荡而非不动点** | 作用域扩为「未 accepted 的态 ∪ 已有复核行的态」，行持久化 |
 
-**⑤ 由此的口径变更**：多个工具原先硬编码「14 个非 accepted 态」「28 条登记腿」。这两个数是**上限（CAP）而非期望计数**——开放态集合只随恢复成功而缩小，故断言改为上界、计数改为派生。原先钉死恢复前分布的测试（14 开放态、WP5 池 A=6/B=5）改为断言不变量：「经复核释放的 accepted 态必须带 review id 且保留历史 n_limited」（`test_no_state_leaves_limited_without_a_resolved_review`）、「B 是 A 的子集」（`test_acceptance_pools_are_the_qc_complete_subset`，现 A≥6/B≥5）、「缺口表恰好覆盖开放态」（`test_every_non_accepted_state_is_covered_exactly_once`，计数从标签文件派生）。`build_strict_recovery_manifest.py` 的 `MAX_LEGS=28` 注释同步写明是冻结预算上限。相关测试 20 项实测全绿。
+**⑤ 由此的口径变更**：多个工具原先硬编码「14 个非 accepted 态」「28 条登记腿」。这两个数是**上限（CAP）而非期望计数**——开放态集合只随恢复成功而缩小，故断言改为上界、计数改为派生。原先钉死恢复前分布的测试（14 开放态、WPB5 池 A=6/B=5）改为断言不变量：「经复核释放的 accepted 态必须带 review id 且保留历史 n_limited」（`test_no_state_leaves_limited_without_a_resolved_review`）、「B 是 A 的子集」（`test_acceptance_pools_are_the_qc_complete_subset`，现 A≥6/B≥5）、「缺口表恰好覆盖开放态」（`test_every_non_accepted_state_is_covered_exactly_once`，计数从标签文件派生）。`build_strict_recovery_manifest.py` 的 `MAX_LEGS=28` 注释同步写明是冻结预算上限。相关测试 20 项实测全绿。
 
 **当前状态**：accepted **36** / provisional **6** / limited **6**（分母 48）；覆盖复核 **2 resolved + 6 pending + 6 search_exhausted**；收口链 69 步全绿；全量 pytest 全绿（排除 4 个预存 ORCA fake-binary 环境失败）。
 
@@ -564,7 +564,7 @@ manifest 新增 `released` 列，5 个放行态以**冻结证据行**保留（st
 4 个被旧守卫错误阻塞的态全部解锁；其中两个的差异大到显著——**旧守卫不只是技术问题，它在掩盖
 真实的科学信号**。
 
-**④ WP5 目标池随放行态扩大后的诚实结果**：SL 放行后 B 池 6→7 分子。停止规则（同批 ≥16 repeat
+**④ WPB5 目标池随放行态扩大后的诚实结果**：SL 放行后 B 池 6→7 分子。停止规则（同批 ≥16 repeat
 在两个非耗尽相邻点同时成功）在 7 分子池上更难满足：B/uncertainty 与 ranking_aware 达到 n_T=5
 停止，**B/random 与 diversity 没有达到**——按计划第五优先级的口径，这是**有效结论**而非失败
 （「AL 不优于随机、没有达到停止预算，均可作为有效结论」）。
@@ -633,16 +633,16 @@ TMP/M_plus c10 在途）。若 c10 通过，TMP/M_plus 可达 n_unique>=2 → 43
 wait_existing_job）——修：只看 extras/恢复角色；**#30** grep UKS 误判波函数——修：由
 多重度声明。
 
-**第 5 项（WP5 正式模型）**：`wp5_formal_models.py`——ridge_std/krr_rbf/gpr_rbf 三个
+**第 5 项（WPB5 正式模型）**：`wp5_formal_models.py`——ridge_std/krr_rbf/gpr_rbf 三个
 **真实可执行**模型（超参冻结 gamma=1/7、lambda=1e-3、noise=1e-2，无逐回放调参；纯函数
 无偷看——标准化只用可见行；model_contract 记录执行内容）。**旧 kNN 邻近均值不再冒充
 模型契约**。子集声明 A=10/B=9/frozen=12 机械推导在契约索引。
 
-**第 6 项（同轮重建）**：链内固定顺序已实现（成员QC→复核→系综→3→6→WP3→WP5→成本合规）。
+**第 6 项（同轮重建）**：链内固定顺序已实现（成员QC→复核→系综→3→6→WPB3→WPB5→成本合规）。
 
 **第 7 项（完整严格闸门）**：strict_readiness 六项证据全绿，**唯一剩余缺口 =
 ensemble_not_48_accepted（43/48）**。48/48 只是必要条件之一——闸门还查身份、采样、
-WP3/WP5 证据与成本溯源。
+WPB3/WPB5 证据与成本溯源。
 
 **待用户授权**：4 个 draft_torsion_probe 态的扫描点/预算/停止条件逐态预注册后提交；
 DOL 环构象探针另行登记。

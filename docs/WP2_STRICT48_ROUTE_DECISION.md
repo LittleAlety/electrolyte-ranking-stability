@@ -1,4 +1,4 @@
-# WP2-STRICT-48 路线判定：P4 候选塌缩分析与 single_basin_verified
+# WPB2-STRICT-48 路线判定：P4 候选塌缩分析与 single_basin_verified
 
 日期：2026-12-10
 状态：**D1 结论**（未提交任何 HPC 作业）

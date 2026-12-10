@@ -1,4 +1,4 @@
-# physics_completion_v1 科学协议（WP0 登记）
+# physics_completion_v1 科学协议（WPB0 登记）
 
 > 本协议把仓库外的《电解液排序稳定性：物理证据补强与决策预算研究执行方案》登记为可追溯的新批次。
 > 它**不**改写旧定义（`config/scientific_definitions.yaml` 原样保留，append-only），**不**运行新的电子结构计算，

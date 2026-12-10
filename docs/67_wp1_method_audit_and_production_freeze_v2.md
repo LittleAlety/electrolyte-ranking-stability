@@ -1,11 +1,11 @@
-# WP1 方法审计与生产协议冻结（v2）
+# WPB1 方法审计与生产协议冻结（v2）
 
 **审计 ID：** `wp1_method_audit_2026` · **批次：** `physics_completion_v1`
-**日期：** 2026-11-26 · **审计员：** WP1 method auditor
+**日期：** 2026-11-26 · **审计员：** WPB1 method auditor
 **权威方案：** `核心文件/ranking-electrolyte-materials-v2.1.md`、`核心文件/电解液排序稳定性-综合核心方案-v3.0.md` §7 / §12 / §15
 **机器可读登记：** `config/production_method_freeze_v1.json`（冻结协议，未改动）+ `outputs/physics_completion/method_audit/wp1_audit_2026/audit_registry.json`（本次审计证据登记）
 
-> 本文档是 WP1 的交付：用可复核的数值证据说明「为什么选 wB97X-D4 / def2-TZVPD / SMD 乙腈」，并登记审计限制。它**不是**按结果反推出来的方法选择——生产方法在 2026-10-17 已冻结（`production_method_freeze_v1.json`，schema 1.3），本审计是对该冻结的独立 benchmark 与再确认；审计没有改变方法，只登记证据与限制。选择依据明令禁止使用「翻转更多 / 更好看的 Top-k / 目标名单」。
+> 本文档是 WPB1 的交付：用可复核的数值证据说明「为什么选 wB97X-D4 / def2-TZVPD / SMD 乙腈」，并登记审计限制。它**不是**按结果反推出来的方法选择——生产方法在 2026-10-17 已冻结（`production_method_freeze_v1.json`，schema 1.3），本审计是对该冻结的独立 benchmark 与再确认；审计没有改变方法，只登记证据与限制。选择依据明令禁止使用「翻转更多 / 更好看的 Top-k / 目标名单」。
 
 ---
 
@@ -22,7 +22,7 @@
 | PC 边界带 | **method 轴已闭合（差分带 0.002129 eV）、geometry 轴未估 ⇒ 仍 UNRESOLVED（原因已变）**；绝对带 0.388 eV 只作绝对量声明；几何轴补测「最小版 0.4–0.8 CH / 对照版 0.7–1.2 CH」ESTIMATE，待批（见 §9.1） | `pc_method_band/` |
 | 外部可比（气相） | 8 个实验 IP 锚点 + 2 个实验 EA 锚点；wB97X-D4 气相 IP 的 MAE **0.494 eV**、bias +0.493 eV；PBE0 气相对照未算（限制） | `anchor_gas_comparison.csv` |
 | 溶液外部验证 | **tier 1 = 0**；tier 2 = 14（单系列趋势）；tier 3 = 73；只作同系列相对趋势，登记 `validation_limitation` | `anchor_solution_tier.csv` |
-| 成本 | 冻结审计 **10.951 core-hours**（= 128 SP 8.885 + 32 弛豫腿 1.950 + EMC Li 几何 0.115）；与 A03 成本审计登记的 WP1 10.951 CH 一致 | `cost_ledger.csv` |
+| 成本 | 冻结审计 **10.951 core-hours**（= 128 SP 8.885 + 32 弛豫腿 1.950 + EMC Li 几何 0.115）；与 A03 成本审计登记的 WPB1 10.951 CH 一致 | `cost_ledger.csv` |
 | 失败/救援/重试 | 冻结矩阵 **0 / 0 / 0**；补充作业失败单列（见 §11） | `supplement_metrics.json` |
 | r2SCAN-3c | 只作候选起点/廉价与几何层；本次 benchmark 偏差与排序相关性见 §7；**不写成既定目标标签方法** | `supplement_r2scan3c.csv` |
 
@@ -32,7 +32,7 @@
 
 ### 1.1 分子集与家族覆盖
 
-冻结矩阵的 8 分子口径沿用 v3.0 §5.1 的方法审计集；为满足 WP1 的家族覆盖要求，补充 **DMSO（亚砜，完整四态）** 与 **FEC（氟化环状碳酸酯，氧化轴 + 阴离子）**；并按 Lead 2026-11-26 追加（来源 WP4 决策 4），把 **PC（C05，Top-3/4 边界分子）** 加入队列（4 主态 × S2/S4 = 8 单点）。审计口径为 **10 个完整四态分子（8 冻结 + DMSO + PC）+ 1 个部分分子（FEC）**。
+冻结矩阵的 8 分子口径沿用 v3.0 §5.1 的方法审计集；为满足 WPB1 的家族覆盖要求，补充 **DMSO（亚砜，完整四态）** 与 **FEC（氟化环状碳酸酯，氧化轴 + 阴离子）**；并按 Lead 2026-11-26 追加（来源 WPB4 决策 4），把 **PC（C05，Top-3/4 边界分子）** 加入队列（4 主态 × S2/S4 = 8 单点）。审计口径为 **10 个完整四态分子（8 冻结 + DMSO + PC）+ 1 个部分分子（FEC）**。
 
 | 家族 | 分子 | 审计状态 | 说明 |
 | --- | --- | --- | --- |
@@ -98,7 +98,7 @@
 引用规则：凡写「中位」必须用 **0.350660** / **0.024803**；**0.369492 / 0.027111 只能写成「DME / GBL 的逐分子泛函/基组效应」**。逐分子表（§4）与 `method_effects.csv` 不受影响。
 
 - **原始日志位置：** 冻结矩阵原始 ORCA 日志在 `work/audit/`（体积大，未复制入交付层）；补充作业原始日志在 `work/wp1_audit_20261126/new_runs/<job>/`，每作业的 `result.json` 与 `log` 均已登记。
-- **成本交叉核对：** 本次算得 128 SP 8.885222 CH + 32 弛豫腿 1.950444 CH + EMC Li 几何 opt 0.115436 CH = **10.951102 CH**，与 `outputs/physics_completion_v2/a03_cost_audit` 登记的 WP1 共享成本 **10.951 CH** 一致（差 0.0001，四舍五入）。
+- **成本交叉核对：** 本次算得 128 SP 8.885222 CH + 32 弛豫腿 1.950444 CH + EMC Li 几何 opt 0.115436 CH = **10.951102 CH**，与 `outputs/physics_completion_v2/a03_cost_audit` 登记的 WPB1 共享成本 **10.951 CH** 一致（差 0.0001，四舍五入）。
 
 ---
 
@@ -222,7 +222,7 @@ r2SCAN-3c 只作为候选起点，用同一 SMD 几何、同一状态的 M/M⁺ 
 | 几何来源效应（DMC，S2） | IP_a(r2SCAN-3c 冻结阳离子几何) = 8.258 eV；IP_a(wB97X-D4/def2-TZVP 重新弛豫阳离子) = 8.237 eV；**几何来源效应 = −0.022 eV**（远小于泛函效应 0.456 eV） |
 | 弛豫是否改变排序 | 竖直排序 AN>DMC>TMP>EC>EMC>GBL>SL>DME；绝热排序 AN>EC>DMC>TMP>SL>GBL>EMC>DME（S2）——EC 上移、EMC 下移 |
 
-**结论：** 「vertical」与「adiabatic」是两个不同物理量，不可混称；冻结文档中「DEC|M 的 adiabatic 声明不成立」的修正方向与此一致（见 WP0-C）。本审计的绝热腿是「r2SCAN-3c 冻结几何上的方法敏感性」，不是「各方法自洽弛豫的 P1a 热力学」——这条限制在 §13 明列。
+**结论：** 「vertical」与「adiabatic」是两个不同物理量，不可混称；冻结文档中「DEC|M 的 adiabatic 声明不成立」的修正方向与此一致（见 WPB0-C）。本审计的绝热腿是「r2SCAN-3c 冻结几何上的方法敏感性」，不是「各方法自洽弛豫的 P1a 热力学」——这条限制在 §13 明列。
 
 ---
 
@@ -245,7 +245,7 @@ r2SCAN-3c 只作为候选起点，用同一 SMD 几何、同一状态的 M/M⁺ 
 
 ### 9.1 PC 边界分子方法带（Lead 追加 2026-11-26）
 
-WP4 的 Top-3/4 边界在 Li 轴上是 EC vs PC（间距约 0.194–0.199 eV，gox_li_ens），PC 不在原 8 分子审计内。按 Lead 追加补 PC 的 4 主态 × S2/S4 = 8 单点（授权文件 `pc_method_band/authorization.json`，估计 0.544 CH；实测见 §11）。几何：PC 无 r2SCAN-3c 审计几何，按「不重算几何」使用现有生产几何（`work/wp2prod/PC/`），并保持审计协议（M⁺ 在中性几何上取竖直、两个 Li 态共用 [LiM]⁺ frame）。
+WPB4 的 Top-3/4 边界在 Li 轴上是 EC vs PC（间距约 0.194–0.199 eV，gox_li_ens），PC 不在原 8 分子审计内。按 Lead 追加补 PC 的 4 主态 × S2/S4 = 8 单点（授权文件 `pc_method_band/authorization.json`，估计 0.544 CH；实测见 §11）。几何：PC 无 r2SCAN-3c 审计几何，按「不重算几何」使用现有生产几何（`work/wp2prod/PC/`），并保持审计协议（M⁺ 在中性几何上取竖直、两个 Li 态共用 [LiM]⁺ frame）。
 
 | 量 | S2（wB97X-D4） | S4（PBE0-D4） | S4−S2 |
 | --- | ---: | ---: | ---: |
@@ -334,7 +334,7 @@ WP4 的 Top-3/4 边界在 Li 轴上是 EC vs PC（间距约 0.194–0.199 eV，g
 | 弛豫腿 32 SP | 32 | 4 | 1.950444 |
 | EMC Li 几何 r2SCAN-3c Opt | 1 | 4 | 0.115436 |
 | **冻结审计合计** | 161 | — | **10.951102** |
-| A03 登记 WP1 共享成本（交叉核对） | — | — | 10.951 |
+| A03 登记 WPB1 共享成本（交叉核对） | — | — | 10.951 |
 | 补充审计（本机） | 88 | 4 | 9.971793 |
 | PC 方法带 add-on（Lead 追加） | 8 | 4 | 1.390450 |
 | **补充合计** | 96 | 4 | **11.362243** |

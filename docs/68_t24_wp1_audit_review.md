@@ -1,4 +1,4 @@
-# T24 WP1 方法审计输出审查（只读）
+# T24 WPB1 方法审计输出审查（只读）
 
 **审查对象：** `outputs/physics_completion/method_audit/wp1_audit_2026/`（35 个文件，含 `new_runs/`、`pc_method_band/`）
 **参考：** `docs/67_wp1_method_audit_and_production_freeze_v2.md`、`config/production_method_freeze_v1.json`、`config/qc_state_machine_v1.json`

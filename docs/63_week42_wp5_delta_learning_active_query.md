@@ -1,4 +1,4 @@
-# Week 42 / WP5 — Δ-learning 与成本感知主动查询
+# Week 42 / WPB5 — Δ-learning 与成本感知主动查询
 
 **状态**：任务定义、泄漏防线与成功端点在回放前冻结；既有 Δ-learning / AL 表已复算。
 
@@ -25,7 +25,7 @@
 | shift_better_count_recomputed | PASS | shift_better=15 / 24 格 |
 | success_endpoint_frozen | PASS | 端点由 freeze 规则给出，不由结果反推 |
 | replay_not_pretended_blind | PASS | 已声明旧数据大致行为已知；真实前瞻性需另留未计算分子 |
-| replay_evidence_is_the_frozen_legacy_pool | PASS | 协议与证据池身份一致；12 标签池回放待 WP2 标签补齐 |
+| replay_evidence_is_the_frozen_legacy_pool | PASS | 协议与证据池身份一致；12 标签池回放待 WPB2 标签补齐 |
 | absolute_cost_tracks_the_main_production_loop | PASS | loop_closed=True MISSING=3 known_cost_jobs=352 |
 | frozen_family_view_covers_every_cell | PASS | 288/288 行；48 格，每格冻结族候选 [3] 个 |
 | frozen_family_winner_consistent_with_published | PASS | tau 越族胜出 21/48 格；MAE 越族胜出 26/48 格 |

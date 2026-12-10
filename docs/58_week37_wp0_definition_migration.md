@@ -1,4 +1,4 @@
-# Week 37 / WP0 — 定义迁移与历史结论同步
+# Week 37 / WPB0 — 定义迁移与历史结论同步
 
 **状态**：已登记（零新增电子结构计算）。
 
@@ -8,7 +8,7 @@
 - 样本 `data/metadata/physics_completion_set.csv`（12 主集 / 8 方法集 / 4 采样集）
 - 排除原因规则 `outputs/physics_completion/definition/cohort_exclusion_rules.csv`（主集 6 条 + 方法集 4 条；18 个 core-set 分子全部有归属）
 - 结论迁移 `docs/claim_migration.md`（5 条：M1/Q3、M2/Q7、M3/Q10、M4/R15、M5/P1a）
-- 原始锚点复核 `data/references/anchor_primary_audit.csv`（WP0 起登记，WP4 细化）
+- 原始锚点复核 `data/references/anchor_primary_audit.csv`（WPB0 起登记，WPB4 细化）
 
 ## 验收（8/8 通过）
 

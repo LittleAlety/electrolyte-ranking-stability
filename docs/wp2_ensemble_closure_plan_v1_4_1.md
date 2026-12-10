@@ -1,4 +1,4 @@
-# WP2 生产系综收口执行补充计划 v1.4.1
+# WPB2 生产系综收口执行补充计划 v1.4.1
 
 本计划承接 v1.4，针对首批救援已提交、生产系综聚合器已有初版后的验收缺口安排下一步。目标是让计算、结构 QC、采样完成度、系综标签和合规闸门具有一致且可复算的含义。
 
@@ -19,7 +19,7 @@
 | 现存失败分类 | 7 verytight_convergence | 新结果需回收后按逐项准则重判 |
 | 生产系综标签 | 48 行；accepted=8、provisional=40 | 正式计数已与数值可用性分开；去重完整性仍需下述复核 |
 | 系综合规项 | partial，accepted=8/48 | 不再因占位标签提前通过 |
-| WP6 | gate_ready=false、scope=optional、executed_jobs=0 | 当前关闭，继续等待正式验收 48/48 |
+| WPB6 | gate_ready=false、scope=optional、executed_jobs=0 | 当前关闭，继续等待正式验收 48/48 |
 | 总结题闸门 | blocked_on_production | 项目仍未完成 |
 
 权威输入包括：
@@ -41,7 +41,7 @@
 - 8 条能量阈值超标结构已有独立 reopt 包。
 - 聚合器已有数值稳定的自由能求和初版与成员权重输出。
 - 原始主态账本及 canonical AnFreq 证据链已建立，后续系综工作应与其来源绑定。
-- 三维状态字段、候选完成度计数、accepted 合规消费和 WP6 关闭已在产物中体现。
+- 三维状态字段、候选完成度计数、accepted 合规消费和 WPB6 关闭已在产物中体现。
 - primary 与 extra 已共同参与去重，四原子扭转及周期角差已有实现；AN/M seed34 与 primary 被合并为同一个极小。
 - `partition_sum_relative` 与归一化 `weight_sum` 已分列。
 - 聚合器 `--check` 分支已移至写盘之前；finalize 已加入 `prod-ensemble` 和 `check-prod-ensemble`。
@@ -79,11 +79,11 @@
 
 每态至少输出 `n_registered`、`n_pending`、`n_qc_passed`、`n_qc_failed`、`n_deduplicated`、`n_unique` 和 `n_unresolved`。计数按逻辑成员计算，attempt 数另列，避免重试增加样本数。
 
-### 2.2 修正合规与 WP6 闸门
+### 2.2 修正合规与 WPB6 闸门
 
 `wp2_conformer_ensemble` 必须根据有效的 accepted 状态集合和证据完整性计数，而非只读取 48 个 computed 键。必须验证主集恰为冻结的 12 分子 × 4 主态；缺键、重复键、错误身份、旧协议和失效哈希均不能计入。
 
-WP6 继续使用既定条件：Li 配对 complete ≥9/12 且生产系综正式验收 48/48。当前已按 accepted=8/48 关闭闸门。后续去重或 QC 修订可能改变计数，必须通过生成器重新生成 WP6 状态，不手写合规 CSV，也不在未核实闸门前开始 WP6 新计算。
+WPB6 继续使用既定条件：Li 配对 complete ≥9/12 且生产系综正式验收 48/48。当前已按 accepted=8/48 关闭闸门。后续去重或 QC 修订可能改变计数，必须通过生成器重新生成 WPB6 状态，不手写合规 CSV，也不在未核实闸门前开始 WPB6 新计算。
 
 `sampling_limited` 是有效科学结果，但不自动等于完整采样验收。其数值可作为带限制的结果展示，是否满足具体交付条款由预先声明的规则决定，不得为了凑齐 48 而升级。
 
@@ -186,8 +186,8 @@ w_i=\frac{g_i\exp[-(G_i-G_{\min})/(RT)]}{\sum_j g_j\exp[-(G_j-G_{\min})/(RT)]}
 已回收且校验的原始证据
   → 系综 importer / attempt 选择
   → 生产聚合器（provisional 与 accepted 分开）
-  → 生产自由能标签与 flip ladder / WP3
-  → compliance / WP6 闸门
+  → 生产自由能标签与 flip ladder / WPB3
+  → compliance / WPB6 闸门
   → 报告、图、镜像、Pages
   → 所有只读 --check + 归档复算 + pytest
 ```
@@ -242,13 +242,13 @@ w_i=\frac{g_i\exp[-(G_i-G_{\min})/(RT)]}{\sum_j g_j\exp[-(G_j-G_{\min})/(RT)]}
 - 若没有足够独立候选，记录搜索证据和实际数量，不复制构象凑足 6。
 - 严格遵守原方案的有界追加轮次；预算耗尽仍不稳时记录 sampling_limited。
 
-### 5.3 重建 WP3、WP5 与 WP6
+### 5.3 重建 WPB3、WPB5 与 WPB6
 
 用正式可比较标签更新 free/Li 氧化差、coordination shift、flip ladder、pair evidence 和机制案例。frontier localization、密度/自旋及配位变化等独立缺项需另补证据，不因系综完成自动通过。
 
-WP5 必须用新目标标签重跑有查询隔离的回放与成本统计。旧回放缺失预测或成本历史时继续显式标缺失；不能用新增标签回填未保存的历史证据。8–12 个分子的扩样只在目标标签、独立 uncertainty 与无泄漏回放就绪后按原方案先冻结再计算。
+WPB5 必须用新目标标签重跑有查询隔离的回放与成本统计。旧回放缺失预测或成本历史时继续显式标缺失；不能用新增标签回填未保存的历史证据。8–12 个分子的扩样只在目标标签、独立 uncertainty 与无泄漏回放就绪后按原方案先冻结再计算。
 
-WP6 只有在修正后的闸门真实通过时启动；登记 4 个分子的比较案例，并明确每个案例氧化前后态及 motif 数量。“4 案例”不是“4 个 ORCA 任务”，实际包大小由复用证据和状态矩阵确定。
+WPB6 只有在修正后的闸门真实通过时启动；登记 4 个分子的比较案例，并明确每个案例氧化前后态及 motif 数量。“4 案例”不是“4 个 ORCA 任务”，实际包大小由复用证据和状态矩阵确定。
 
 ## 6. 验证矩阵
 
@@ -263,7 +263,7 @@ WP6 只有在修正后的闸门真实通过时启动；登记 4 个分子的比�
 | 数值 | 单成员、两成员、RT ln N 界限、极大能差、非法值、已登记简并度 | 公式与单位可靠 |
 | 完成度 | 有 pending extras 时 provisional；合法完成的 N=1 可验收 | 数值可用与采样完成分开 |
 | 检查 | 篡改/缺文件/缺 index/几何单独变化时报错且不写盘 | --check 不自我修复现场 |
-| 集成 | finalize 实际运行生产聚合与检查；WP6 不被占位值打开 | 下游读到正确状态 |
+| 集成 | finalize 实际运行生产聚合与检查；WPB6 不被占位值打开 | 下游读到正确状态 |
 | 归档 | 从 canonical 原始文件复算字段与哈希 | 报告可复现 |
 
 测试先运行 importer、aggregator、compliance、进度及收口链相关测试；对应缺陷修正后再运行全量 pytest。修改测试时不能只扩大错误消息正则让旧测试通过，需保留真正的行为断言。
@@ -277,7 +277,7 @@ WP6 只有在修正后的闸门真实通过时启动；登记 4 个分子的比�
 - [x] 连接候选 manifest，输出 provisional/accepted 和完成度计数。
 - [x] primary 与 extra 共同去重，四原子扭转与周期角差已有实现。
 - [x] 分离 partition_sum_relative 与 weight_sum。
-- [x] --check 在写盘前返回，compliance/WP6 消费 accepted，finalize 接入生产聚合与检查。
+- [x] --check 在写盘前返回，compliance/WPB6 消费 accepted，finalize 接入生产聚合与检查。
 - [ ] **优先：实现保持拓扑与身份的等价原子映射，以及映射后的 Li 给体和扭转比较。**
 - [ ] **复核 DMSO/M、SL/M 和 AN/M，输出映射证据并重新判定独立成员。**
 - [ ] 修复缺 index 的检查漏报，将几何、配置、主集及代码版本等实际依赖纳入证据索引。
@@ -296,7 +296,7 @@ WP6 只有在修正后的闸门真实通过时启动；登记 4 个分子的比�
 
 - [ ] 完成 round-1 登记采样处置及 48 态正式验收核对。
 - [ ] 完成指定四分子的 3→6 及停止规则登记。
-- [ ] 更新 WP3、WP5 和符合闸门的 WP6，保留独立未闭合项。
+- [ ] 更新 WPB3、WPB5 和符合闸门的 WPB6，保留独立未闭合项。
 - [ ] 重建归档、报告、镜像、网站，验证全部 --check 与 pytest。
 - [ ] 仅在交付集合一致且既定验收满足后执行一次性一致性提交；本计划不执行 commit/push。
 
@@ -310,10 +310,10 @@ WP6 只有在修正后的闸门真实通过时启动；登记 4 个分子的比�
 系综状态：numerically_available=<n>/48；accepted=<n>/48；provisional=<n>/48
 去重：完成 <n> 态；重复极小 <n>；缺证据 <n>
 3→6：完成 <n>/16 个审计状态；sampling_limited=<n>
-WP6：gate_ready=<true/false>，依据=正式 accepted 计数
+WPB6：gate_ready=<true/false>，依据=正式 accepted 计数
 检查：只读 --check=<结果>；pytest=<结果>；归档复算=<结果>
 本轮变化：<有证据的新增进展>
 下一步：<明确的动作、依赖与停止条件>
 ```
 
-当前可引用的表述是：“原主生产代表结构已验收 48/48；系综账本当前 accepted=8/48、provisional=40/48，WP6 关闭。DMSO/M 与 SL/M 在当前算法下各保留两个成员，自由能相对最低成员降低 0.408850 与 0.406210 kcal/mol；其独立极小身份仍待等价原子映射复核。第二轮救援、余批计算和 3→6 审计继续按计划推进，最终进度以重新生成的证据为准。”
+当前可引用的表述是：“原主生产代表结构已验收 48/48；系综账本当前 accepted=8/48、provisional=40/48，WPB6 关闭。DMSO/M 与 SL/M 在当前算法下各保留两个成员，自由能相对最低成员降低 0.408850 与 0.406210 kcal/mol；其独立极小身份仍待等价原子映射复核。第二轮救援、余批计算和 3→6 审计继续按计划推进，最终进度以重新生成的证据为准。”

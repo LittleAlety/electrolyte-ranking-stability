@@ -1,4 +1,4 @@
-# WP1 production method freeze
+# WPB1 production method freeze
 
 Canonical machine-readable artifact: `config/production_method_freeze_v1.json`.
 

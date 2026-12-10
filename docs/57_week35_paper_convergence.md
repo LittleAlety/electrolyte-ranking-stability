@@ -37,19 +37,19 @@
 
 | 序 | 英文标题 | 中文 | 主要来源 | 主图 |
 | --- | --- | --- | --- | --- |
-| 1 | Model hierarchy and external-reference boundaries | 模型层级与外部参考边界 | WP1 / WP7 | Fig. 1, Fig. 2 |
-| 2 | Ranking responses to electronic-structure and continuum physics | 电子结构与介质物理如何改变排序 | WP2 | Fig. 3 |
-| 3 | Conditional Li+ coordination and redox-state identity | Li+ 配位条件态与还原态身份 | WP3 | Fig. 5 |
-| 4 | Uncertainty-aware material selection | 不确定度感知的材料筛选 | WP4 | Fig. 4 |
-| 5 | Predictability of model and coordination corrections | 模型位移与配位修正的可预测性 | WP5 | Fig. 6 |
-| 6 | Minimum expensive-information budget | 最小昂贵信息预算 | WP6 | Fig. 7 |
+| 1 | Model hierarchy and external-reference boundaries | 模型层级与外部参考边界 | WPA1 / WPA7 | Fig. 1, Fig. 2 |
+| 2 | Ranking responses to electronic-structure and continuum physics | 电子结构与介质物理如何改变排序 | WPA2 | Fig. 3 |
+| 3 | Conditional Li+ coordination and redox-state identity | Li+ 配位条件态与还原态身份 | WPA3 | Fig. 5 |
+| 4 | Uncertainty-aware material selection | 不确定度感知的材料筛选 | WPA4 | Fig. 4 |
+| 5 | Predictability of model and coordination corrections | 模型位移与配位修正的可预测性 | WPA5 | Fig. 6 |
+| 6 | Minimum expensive-information budget | 最小昂贵信息预算 | WPA6 | Fig. 7 |
 
 顺序与 v2 原方案一致：**先物理，再决策，再学习，最后计算资源优化**。
 注意 v6 正文当前的 3.1-3.17 是「物理优先」的连续推进顺序，**不是**这六节；收敛时必须重排。
 
 ## 3. 结论-轨道标签
 
-直接沿用 Week 34 / WP7 的 10 条，论文不新造标签：
+直接沿用 Week 34 / WPA7 的 10 条，论文不新造标签：
 
 | 轨道 | 条数 | 内容 |
 | --- | --- | --- |
@@ -71,7 +71,7 @@
 | L11 | 双方解析子集内最大反向 pair 数（T6b） | 0 | outputs/week27/estimator_circularity.json |
 | L13 | 主动学习曲线单元格数 | 296 | outputs/week7/stage8_al_results.json |
 
-## 5. WP6 预算高估：两条口径都要报
+## 5. WPA6 预算高估：两条口径都要报
 
 | 口径 | 定义 | 高估组合数 | 总组合数 |
 | --- | --- | --- | --- |
@@ -118,14 +118,14 @@ target / designated reference model` 措辞（0 处）。收敛时必须显式�
 
 | 项 | 要求 | 负责阶段 | 状态 |
 | --- | --- | --- | --- |
-| C1 | 统一科学数据表 | week28 / WP1 | met |
-| C2 | P0/P1/P2 物理分析 | week29 / WP2 | met |
-| C3 | C0/C1/C2 条件态分析 | week30 / WP3 | met |
-| C4 | 独立不确定性审计 | week27 + week31 / WP4 | met |
-| C5 | 决策可识别性分析 | week31 / WP4 | met |
-| C6 | delta-learning / LOFO | week32 / WP5 | met |
-| C7 | 主动学习预算分析 | week33 / WP6 | met |
-| C8 | external-reference 分层 | week34 / WP7 | met |
+| C1 | 统一科学数据表 | week28 / WPA1 | met |
+| C2 | P0/P1/P2 物理分析 | week29 / WPA2 | met |
+| C3 | C0/C1/C2 条件态分析 | week30 / WPA3 | met |
+| C4 | 独立不确定性审计 | week27 + week31 / WPA4 | met |
+| C5 | 决策可识别性分析 | week31 / WPA4 | met |
+| C6 | delta-learning / LOFO | week32 / WPA5 | met |
+| C7 | 主动学习预算分析 | week33 / WPA6 | met |
+| C8 | external-reference 分层 | week34 / WPA7 | met |
 | C9 | 七张论文主图 | week35 / Paper | met |
 
 每项的「met」都不是自我声明：构建脚本会打开对应的冻结载荷并检查它自己的自检是否全过
@@ -137,7 +137,7 @@ target / designated reference model` 措辞（0 处）。收敛时必须显式�
 2. 凡提到 P1v/P1a/P2a/P2eps 目标阶梯处，显式使用 `designated computational target /
    designated reference model`。
 3. 结果部分重排为六节固定顺序。
-4. 补入 WP1-WP7 的 16 个溯源数字与 13 条边界声明。
+4. 补入 WPA1-WPA7 的 16 个溯源数字与 13 条边界声明。
 5. 把 F57/F58 与 T6a/T6b 的详细推导放入 Fig. 2/4 局部面板或补充材料。
 
 > 状态（Week 36）：以上 5 项已由 v7 结题重建全部落地；`paper_build_handoff.json` 新增

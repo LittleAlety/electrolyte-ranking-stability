@@ -1,12 +1,12 @@
-# Week 31 / WP4：把排序变化转成可辩护的筛选决策（RQ3）
+# Week 31 / WPA4：把排序变化转成可辩护的筛选决策（RQ3）
 
-> 阶段：下一阶段（评审实施方案）WP4（RQ3）。产物目录 `outputs/week31/`，交付镜像
+> 阶段：下一阶段（评审实施方案）WPA4（RQ3）。产物目录 `outputs/week31/`，交付镜像
 > `..\成果输出（part2）\week31/`。数字由 `scripts/build_week31_wp4_decision_identifiability.py`
 > 确定性生成并 `--check` 逐字节复核。**零新增电子结构计算**：唯一输入是 Week 28 冻结主表。
 
 ## 0. 本轮解决的问题
 
-WP2 说清了「哪些物理改变排序」，WP3 说清了「Li+ 配位怎样改变机理」。WP4 处理决定这套分析
+WPA2 说清了「哪些物理改变排序」，WPA3 说清了「Li+ 配位怎样改变机理」。WPA4 处理决定这套分析
 有没有用的那一步：**面对一次 Top-k 筛选决策，我们到底知道多少**。评审明确要求三套并列分析，
 而不是只依赖 `f_robust_inv`：
 
@@ -74,7 +74,7 @@ Week 28 `decision_table` 的 `n_robust_inversion` 合计 0。
 
 不加任何不确定性阈值时，反向 pair 合计 **209** 个（`P0_to_P1v / oxidation` 25、
 `P0_to_P1v / reduction` 31、`C0_to_C1 / all / reduction` 33 …）。也就是说模型输出确实发生了
-互换；WP4 的价值在于说清**其中哪些互换是我们没有证据去判定的**，而不是把它们当成噪声抹掉。
+互换；WPA4 的价值在于说清**其中哪些互换是我们没有证据去判定的**，而不是把它们当成噪声抹掉。
 
 ## 5. Case C：决策稳健性（模型歧义区间抽样）
 
@@ -151,7 +151,7 @@ uncertainty 要暴露的东西。
 - 每组 n 随对比变化（18/12/10/6），跨行不可比；结论不外推到 core18 之外。
 - 冻结的 `decision_table.selected_upper/lower` 列，其组内顺序来自 CPython `set` 迭代、无语义；
   Week 31 的对应列按数值降序，两者按集合对账。
-- 下一步 WP5（Week 32）：Δ-learning 与 LOFO 跨家族泛化，源数据 `outputs/week7`。
+- 下一步 WPA5（Week 32）：Δ-learning 与 LOFO 跨家族泛化，源数据 `outputs/week7`。
 
 ## 10. 复现命令
 

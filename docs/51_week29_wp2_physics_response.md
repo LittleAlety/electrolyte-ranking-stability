@@ -1,14 +1,14 @@
-﻿# Week 29 / WP2：哪些电子结构与介质物理改变候选排序
+﻿# Week 29 / WPA2：哪些电子结构与介质物理改变候选排序
 
-> 阶段：下一阶段（评审实施方案）WP2（RQ1）。产物目录 `outputs/week29/`，交付镜像
+> 阶段：下一阶段（评审实施方案）WPA2（RQ1）。产物目录 `outputs/week29/`，交付镜像
 > `..\成果输出（part2）\week29/`。本文件由手工撰写，数字由
 > `scripts/build_week29_wp2_physics_response.py` 确定性生成并 `--check` 逐字节复核。
 > **零新增电子结构计算**：唯一输入是 Week 28 冻结主表。
 
 ## 0. 本轮解决的问题
 
-Week 28（WP1）把 Week 1–27 的物理量、状态身份、排序指标与成本收敛成一张版本冻结的主表，
-并逐位复现了 Week 6 的 354 个 stored pair。WP2 用这张主表回答 RQ1：
+Week 28（WPA1）把 Week 1–27 的物理量、状态身份、排序指标与成本收敛成一张版本冻结的主表，
+并逐位复现了 Week 6 的 354 个 stored pair。WPA2 用这张主表回答 RQ1：
 
 > 从极廉价代理量 `P0` 到电子结构 `P1v`/`P1a`，再到固定连续介质 `P2a`，哪些模型变化会
 > **改变候选排序**？变化发生在哪些候选上，是否超出原始数据的分辨能力？
@@ -17,7 +17,7 @@ Week 28（WP1）把 Week 1–27 的物理量、状态身份、排序指标与成
 
 - 唯一输入：`outputs/week28/{property,pairwise,decision}_table.csv` 与 `molecule_registry.csv`。
 - 对比集合（Axis-A 阶梯）：`P0_to_P1v`、`P1v_to_P1a`、`P1v_to_P2a`、`P1v_to_P2eps10`、`P0_to_P2a`。
-  C0/C1/C2（环境条件态）属于 WP3，不在本轮。
+  C0/C1/C2（环境条件态）属于 WPA3，不在本轮。
 - 恒等式：`delta_i(A->B) = P_B(i) - P_A(i)`，于是 `dP_ij^B = dP_ij^A + (delta_i - delta_j)`。
   排序变化只由**候选间的差异性响应** `delta_i - delta_j` 驱动；共同偏移不改变排序。
 - 统计口径复用 `electrolyte_ranking.ranking`（`kendall_tau_b` / `spearman_rho` /
@@ -79,7 +79,7 @@ Week 28（WP1）把 Week 1–27 的物理量、状态身份、排序指标与成
 
 小样本下必须与分辨率一起读。`decision_response.csv` 给出每组的 `f_unresolved_lower/upper`
 与 `swapped_pairs_resolved_both`（k=20% 的 entries×leaves 交换对里，两侧都通过门槛的个数）。
-注意：WP2 的 5 个对比里 `ROBUST_INVERSION` 恒为 0，且这是**结构性**的（`z = 1.0 > 1/√2`
+注意：WPA2 的 5 个对比里 `ROBUST_INVERSION` 恒为 0，且这是**结构性**的（`z = 1.0 > 1/√2`
 时反向 pair 不可能两侧同时过门槛），不得读成「排序稳定」。
 
 ### 2.4 阶梯信息增量与 bootstrap
@@ -103,7 +103,7 @@ Week 28（WP1）把 Week 1–27 的物理量、状态身份、排序指标与成
 | `p1a_reduction_is_rule_excluded` | `P1v_to_P1a` 还原轴是否按 `unbound_anion` 排除 | 0 行 |
 | `zero_new_electronic_structure` | 是否只用 Week 28 主表、零新增作业 | 4 个输入文件，0 个新作业 |
 
-`decision_metrics_match_week28` 的零误差说明：WP2 不是并行于 Week 28 的另一套定义，而是
+`decision_metrics_match_week28` 的零误差说明：WPA2 不是并行于 Week 28 的另一套定义，而是
 在同一个对象上补物理机制。
 
 ## 4. 结论的三层表述
@@ -114,7 +114,7 @@ Week 28（WP1）把 Week 1–27 的物理量、状态身份、排序指标与成
   说明「廉价代理量足以定序」在这些家族上不成立；但 `f_unresolved` 提示逐 pair 的符号
   多数证据不足，不能反过来说「已证明重排」。
 - **材料意义**：廉价代理量对**还原轴**的误差是家族级的（族效应占比 0.985），意味着按家族
-  校正后可低成本恢复大部分决策信息 —— 这正是 WP5/WP6 要检验的假设。以上均限于
+  校正后可低成本恢复大部分决策信息 —— 这正是 WPA5/WPA6 要检验的假设。以上均限于
   designated computational target；Gate 1 仍 NOT CLOSED，不构成外部有效性证据。
 
 ## 5. 限制
@@ -124,11 +124,11 @@ Week 28（WP1）把 Week 1–27 的物理量、状态身份、排序指标与成
 - `scope='all'` 的 n 随对比变化（18/12），跨行不可比；每行请看 `common_set_label`。
 - bootstrap 以分子为单元，n=18/12 很小，区间本身较宽。
 
-## 6. 交给 WP3/WP4 的接口
+## 6. 交给 WPA3/WPA4 的接口
 
-- **WP3**：`displacement_table` 的分子级 `delta_i` 与 `family_displacement` 的家族结构，可直接
-  与 C0/C1/C2 的条件响应对照；`P1v->P2a` 偏分子级差异这一事实，是 WP3 机制案例的入口。
-- **WP4**：`decision_response` 的 overlap/Jaccard/regret 与 `swapped_pairs_resolved_both`
+- **WPA3**：`displacement_table` 的分子级 `delta_i` 与 `family_displacement` 的家族结构，可直接
+  与 C0/C1/C2 的条件响应对照；`P1v->P2a` 偏分子级差异这一事实，是 WPA3 机制案例的入口。
+- **WPA4**：`decision_response` 的 overlap/Jaccard/regret 与 `swapped_pairs_resolved_both`
   给出「哪些交换是统计上可识别的」，接上 `pairwise_table` 的分辨率列即可做决策可识别性。
 
 ## 7. 交付层

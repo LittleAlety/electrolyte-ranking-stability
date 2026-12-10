@@ -1,4 +1,4 @@
-# WP2-STRICT-48 三态阻塞机制精析
+# WPB2-STRICT-48 三态阻塞机制精析
 
 日期：2026-12-10
 依据：`production_ensemble_dispositions.csv`、`production_ensemble_labels.csv`、
@@ -120,7 +120,7 @@ DMC 复现腿的包尚需新建（`source_kind = strict48_v2_start`，起点用 
 ```json
 "authorized_at_utc": "2026-10-29T04:55:23Z",
 "user_request": "能不能请你来写一个包现在提交计算",
-"scope_interpretation": "EC existing p4 then conditional p7 campaign only; no DMC/WP6/expansion authorization",
+"scope_interpretation": "EC existing p4 then conditional p7 campaign only; no DMC/WPB6/expansion authorization",
 "campaign_cap_core_hours": 32,
 "max_submitted_elements": 2,
 "order": ["ec_v2_p4", "ec_v2_p7"],

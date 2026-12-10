@@ -118,7 +118,7 @@ cp ../_staging/gen_out/docs/60_week39_wp2_free_energy_labels.md docs/
 
 **这不是回归，是 owner 裁决 OD-2 已定案的缺口。**
 
-- 事实：60 条规范 wp2 生产日志**没有任何一条含 Opt 段**（t3 的 WP0-B 实测），
+- 事实：60 条规范 wp2 生产日志**没有任何一条含 Opt 段**（t3 的 WPB0-B 实测），
   旧表里的 `opt_converged="true"` 没有日志支撑；
 - 裁决：OD-2 把这 60 行定为 **NOT_VERIFIED**，因此"Opt 收敛"这项验收**必须**是 false；
 - 生成器行为：`emit_wp2.py` 的闸门只认 `opt_converged_status == PASS`（legacy `true`
@@ -186,7 +186,7 @@ cp ../_staging/gen_out/docs/60_week39_wp2_free_energy_labels.md docs/
 
 | 文档（workspace 相对路径） | 字节 | 该时刻 `sha256`（2026-11-26） |
 |---|---:|---|
-| `核心文件/WP5-独立不确定性与主动学习-报告-v1.md` | 25,562 | `0c283e9087f744d313fd6d8e5afd56305f86c2d685a82302af312d90161ad355` |
+| `核心文件/WPB5-独立不确定性与主动学习-报告-v1.md` | 25,562 | `0c283e9087f744d313fd6d8e5afd56305f86c2d685a82302af312d90161ad355` |
 | `核心文件/ranking-electrolyte-materials-v2.1.md` | 10,337 | `84c4a554432ca39ae660b546208dd30d6f0525ec264fa0c0bc3d7ca4dccfa56c` |
 | `核心文件/电解液排序稳定性-综合核心方案-v3.0.md` | 60,798 | `61b6938e33d3aad32a098b48ef2125ba70e6699f8cdae89ae4be5f53984598e6` |
 | `核心文件/ranking-electrolyte-materials-v2.md`（v2 框架，v2.1 的前身） | 54,147 | `e55c1b07a127ef7d0bb2f25302ac39f0640f24f45c0547bb482a63b1f4f17c0e` |
@@ -195,7 +195,7 @@ cp ../_staging/gen_out/docs/60_week39_wp2_free_energy_labels.md docs/
 
 ```bash
 cd ../核心文件
-sha256sum "WP5-独立不确定性与主动学习-报告-v1.md" ranking-electrolyte-materials-v2.1.md \
+sha256sum "WPB5-独立不确定性与主动学习-报告-v1.md" ranking-electrolyte-materials-v2.1.md \
           "电解液排序稳定性-综合核心方案-v3.0.md" ranking-electrolyte-materials-v2.md
 # 与上表逐行比对；不同 ⇒ 文档改过，引用时要注明"引用时刻的哈希"而不是假装没变
 ```

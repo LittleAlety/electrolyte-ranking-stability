@@ -1,12 +1,12 @@
-﻿# Week 30 / WP3：Li+ 配位条件态如何影响 redox 行为
+﻿# Week 30 / WPA3：Li+ 配位条件态如何影响 redox 行为
 
-> 阶段：下一阶段（评审实施方案）WP3（RQ2）。产物目录 `outputs/week30/`，交付镜像
+> 阶段：下一阶段（评审实施方案）WPA3（RQ2）。产物目录 `outputs/week30/`，交付镜像
 > `..\成果输出（part2）\week30/`。数字由 `scripts/build_week30_wp3_coordination_mechanism.py`
 > 确定性生成并 `--check` 逐字节复核。**零新增电子结构计算**：唯一输入是 Week 28 冻结主表。
 
 ## 0. 本轮解决的问题
 
-WP2 处理 Axis-A 阶梯；WP3 处理电解液化学最有特色的一层 —— Li+ 配位条件态
+WPA2 处理 Axis-A 阶梯；WPA3 处理电解液化学最有特色的一层 —— Li+ 配位条件态
 `C1 = [LiM]+` 与第一溶剂壳 `C2 = [Li(M)2]+`。核心响应量沿用 v2 定义
 `ΔΔG_coord^ox/red = ΔG_redox^{C1} − ΔG_redox^{C0}`，但**必须按电子状态身份拆分**。
 评审给出一条硬约束：不能用当前 C1 的全部还原数据建立一个统一的分子还原回归模型，
@@ -92,11 +92,11 @@ WP2 处理 Axis-A 阶梯；WP3 处理电解液化学最有特色的一层 ——
   本阶段把该 flag 如实写进 `coord_response.qc_flags`，不当作全 ok。
 - 以上均限于 designated computational target；Gate 1 仍 NOT CLOSED。
 
-## 8. 交给 WP4/WP5 的接口
+## 8. 交给 WPA4/WPA5 的接口
 
-- **WP4**：`ranking_impact` 的 all/primary 两套 Top-k 与 `identity_split` 的分层，说明
+- **WPA4**：`ranking_impact` 的 all/primary 两套 Top-k 与 `identity_split` 的分层，说明
   「哪些比较可信」必须带状态身份条件。
-- **WP5/WP6**：`descriptor_association` 的 `donor_count`/`tpsa` 信号（探索性）是 C1 条件回归
+- **WPA5/WPA6**：`descriptor_association` 的 `donor_count`/`tpsa` 信号（探索性）是 C1 条件回归
   的候选廉价特征；`cost_table.feature_availability` 仍是硬约束。
 
 ## 9. 复现命令
