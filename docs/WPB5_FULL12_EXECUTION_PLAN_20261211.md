@@ -1,11 +1,24 @@
 # WPB5-FULL12 执行计划
 
-状态：**D0 计划已细化；尚未执行代码修改、正式回放或新增计算**
+状态：**D0–D3 已执行并通过测试；D4 及以后未启动**
 创建：2026-12-11
 研究基线分支：`reorg-20261210`
 研究基线 HEAD：`0c465734254d50b17418473959d12ec26cf97ae2`
 WP2-STRICT-48 科学基线提交：`ffb84ddf4dfa9e6b11e4225f07c963f6975f64d8`
 本计划分支：`codex/wpb5-full12-plan-20261211`
+D0–D3 执行分支：`codex/wpb5-d0-d3-20261211`
+
+### 编号约定（必读）
+
+仓库里有两代 WP 编号，裸写 `WP5` 会有歧义，本计划统一使用：
+
+| 代号 | 含义 | 落点 |
+|---|---|---|
+| `WPA5` | **旧**评审实施方案的 WP5（Δ-learning，week32） | `src/electrolyte_ranking/wp5.py`、`outputs/week32*/` |
+| `WPB5` | **当前** physics_completion 的 WP5（Δ-learning 与主动查询） | `scripts/production/analysis/*wp5*`、`outputs/physics_completion/active_learning/` |
+
+对照表见 `catalog/stages.csv`（`E2`=WPA 世代 week24–35，`E3`=WPB 世代 week37–43）。
+本计划（FULL12）属于 **WPB5**；旧 `WPA5` 的产物一律不得复用为 FULL12 结果。
 
 ---
 
@@ -51,9 +64,9 @@ WPB5-FULL12 分成三个不能互相替代的结论：
 - 14 个状态仍保留历史 QC 失败记录；历史失败没有被清除；
 - DMC/M_plus、DMC/LiM_2plus 由 single_basin_verified 解决；EC/LiM_2plus 由 multi_basin_coverage 解决。
 
-当前 `production_ensemble_labels.csv` 的实际行集合为 12 × 4，四态均各 12 行，48 行 acceptance_status 全部为 accepted。该 CSV 与 strict48 报告是 WPB5 的标签源，不得从旧 WP5 输出反向恢复标签。
+当前 `production_ensemble_labels.csv` 的实际行集合为 12 × 4，四态均各 12 行，48 行 acceptance_status 全部为 accepted。该 CSV 与 strict48 报告是 WPB5 的标签源，不得从旧 **WPA5** 输出反向恢复标签。
 
-### 1.3 旧 WP5 产物不能作为 FULL12 结果
+### 1.3 旧 WPA5 产物不能作为 FULL12 结果
 
 当前旧文件：
 
@@ -71,7 +84,7 @@ WPB5-FULL12 分成三个不能互相替代的结论：
 
 旧池仍记录 DMC limited、EC provisional；旧 index 的生成时间为 2026-11-02，输入标签 SHA256 为 `c21003f5e18a2faaf4e3c8e91c379ea3ab16659706d13786ed25df0038ae0c80`。它不是 48/48 标签版本。
 
-旧 knn_v1 结果和 model_v2 子池开发验证结果必须保留，不得覆盖，也不得重新命名成 FULL12 正式结果。旧 `plan_compliance.md` 仍记录 45/48 和子池 WP5 数字，必须在新证据生成后由合规生成器重新派生，不能手工改表。
+旧 knn_v1 结果和 model_v2 子池开发验证结果必须保留，不得覆盖，也不得重新命名成 FULL12 正式结果。旧 `plan_compliance.md` 仍记录 45/48 和子池 WPB5 数字，必须在新证据生成后由合规生成器重新派生，不能手工改表。
 
 ### 1.4 成本基线有两条不完整腿
 
@@ -385,7 +398,7 @@ R_3^{mean}=overline{y}_{Top3_{true}}-overline{y}_{Top3_{pred}}
 
 ## 7. 严格闸门与合规台账接线
 
-当前 `scripts/production/validation/strict_readiness_wiring.py` 的 WP5 接线仍读取旧的 `blind_replay/AB_axis_endpoint.csv`，并按 (task, executed_model, baseline) 检查 32 组；它没有把 acquisition_version 作为唯一键，也没有消费新 run root 的两个版本 manifest。
+当前 `scripts/production/validation/strict_readiness_wiring.py` 的 WPB5 接线仍读取旧的 `blind_replay/AB_axis_endpoint.csv`，并按 (task, executed_model, baseline) 检查 32 组；它没有把 acquisition_version 作为唯一键，也没有消费新 run root 的两个版本 manifest。
 
 必须更新为：
 
@@ -399,7 +412,7 @@ R_3^{mean}=overline{y}_{Top3_{true}}-overline{y}_{Top3_{pred}}
 - 逐个验证两个版本 run manifest、源哈希、输出哈希和只读 check；
 - 严格闸门不得仅因 endpoint 有 64 行就通过，必须能发现缺模型、重复轴、缺预算点、旧输入哈希和伪造模型身份。
 
-成本总闸门的既有含义是成本来源可追溯，不等同于每条腿总成本完整。新增独立 `wp5_cost_effectiveness_certified` 结果，只有 WP5 所需成本腿均 complete 时才通过；不要把 incomplete HPC 段误判为完整总成本，也不要把性能评估门与成本效益门混成一个布尔值。
+成本总闸门的既有含义是成本来源可追溯，不等同于每条腿总成本完整。新增独立 `wp5_cost_effectiveness_certified` 结果，只有 WPB5 所需成本腿均 complete 时才通过；不要把 incomplete HPC 段误判为完整总成本，也不要把性能评估门与成本效益门混成一个布尔值。
 
 更新后依次运行 canonical generators：
 
@@ -424,7 +437,7 @@ R_3^{mean}=overline{y}_{Top3_{true}}-overline{y}_{Top3_{pred}}
 | D5 knn_v1 FULL12 | 控制回放 | 20 repeats、32 轴、全 12 分子，生成候选/summary/endpoint 和 manifest | 32 轴齐全；行数和哈希一致；无 subset |
 | D6 model_v2 FULL12 | 正式模型驱动回放 | 使用 D2 冻结后的模型契约；20 repeats、32 轴；保存真实 acquisition identity | 正式模型实际执行；不回退成 knn_v1；模型驱动身份逐轴一致 |
 | D7 独立统计与成本审计 | 结果复核 | 重算联合停止预算、O3/R3、remaining error、成本轨迹、策略分布；挑战者复核盲性和数据泄漏 | 64 轴、所有指标和成本状态可独立复算 |
-| D8 严格闸门与结案 | 研究闭环 | 更新 strict readiness；重建 plan_compliance；重算 WP6/扩池触发；生成阶段报告和哈希清单 | WP5 性能门、成本效益门分别给出真实判定；后继任务不被自动启动 |
+| D8 严格闸门与结案 | 研究闭环 | 更新 strict readiness；重建 plan_compliance；重算 WP6/扩池触发；生成阶段报告和哈希清单 | WPB5 性能门、成本效益门分别给出真实判定；后继任务不被自动启动 |
 
 依赖顺序：D0 → D1 → D2/D3 → D4 → D5/D6 → D7 → D8。D2 和 D3 可并行，但 D5/D6 必须等各自输入契约冻结。不得先跑 FULL12 再修模型缩放或成本语义。
 
@@ -477,7 +490,7 @@ R_3^{mean}=overline{y}_{Top3_{true}}-overline{y}_{Top3_{pred}}
 | model_v2 gate | 同上；正式模型实际执行；不把 knn_baseline/random/diversity 误标为模型驱动 |
 | stop-budget gate | 联合交集 16/20、两个连续非耗尽点；not_reached_within_pool 是合法终态 |
 | candidate/evaluator gate | 预测、选择和真值评估隔离；回顾性 learner-blind 边界明确 |
-| strict WP5 gate | strict wiring 消费两套 manifest，64 轴无重复、无 subset、无 invalid_input |
+| strict WPB5 gate | strict wiring 消费两套 manifest，64 轴无重复、无 subset、无 invalid_input |
 | cost-effectiveness gate | 所需腿总成本完整才通过；否则成本效益结论保持 blocked/limited |
 | compliance gate | 合规台账由生成器重建；不再引用 45/48、11/12、10/12 的旧状态 |
 | repository gate | 旧结果未覆盖；新产物、源文件、测试和 manifest 均有哈希；`git diff --check` 通过 |
@@ -494,7 +507,7 @@ D0 必须重新运行 `derive_wp6_trigger()`，以函数输出的 `triggered / n
 
 ### 11.2 扩池
 
-`derive_pool_extension_trigger()` 在 WP5 全池评估完成后会重新推导扩池触发状态。触发后先做 20–24 分子扩池设计、候选来源审计、家族覆盖与新增成本预算；不自动登记、不自动启动新分子计算。
+`derive_pool_extension_trigger()` 在 WPB5 全池评估完成后会重新推导扩池触发状态。触发后先做 20–24 分子扩池设计、候选来源审计、家族覆盖与新增成本预算；不自动登记、不自动启动新分子计算。
 
 扩池触发、WP6 触发和用户对新增计算的明确授权是三个不同概念。
 
@@ -535,4 +548,100 @@ D0 必须重新运行 `derive_wp6_trigger()`，以函数输出的 `triggered / n
 9. 更新后的 strict readiness 与 plan_compliance 派生结果；
 10. `docs/70_week44_wpb5_full12_report.md` 阶段结案报告及 SHA256SUMS。
 
-**当前实际完成状态：仅完成仓库核对与本执行计划。D1–D8 尚未执行；没有新的 WP5 正式回放，没有新的 ORCA/HPC 作业，也没有成本节省结论。**
+**当前实际完成状态：D0–D3 已完成并通过测试；D4–D8 未执行。没有新的 WPB5 正式回放，没有新的 ORCA/HPC 作业，也没有成本节省结论。**
+
+---
+
+## 13. D0–D3 执行结果（2026-12-11）
+
+分支 `codex/wpb5-d0-d3-20261211`。**未新增任何 ORCA/HPC 作业，未消耗超算预算。**
+
+### D0 基线接管
+
+| 项 | 值 |
+|---|---|
+| 基线分支 / HEAD | `reorg-20261210` / `0c46573` |
+| WP2-STRICT-48 科学基线 | `ffb84dd`（48/48，15 门全绿）|
+| labels 行数 / 分子 | 48 / 12，四态各 12，全部 `accepted` |
+| labels sha256（前 16）| `668c96706f21be75` |
+| cost ledger sha256 | `94cf07a19b1b411f` |
+| strict48 gates sha256 | `29df8621cc621bfe` |
+| **WP6 触发重推** | **`triggered`**（12/12 Li 对 ≥ 9；48/48 accepted）|
+
+账本未做任何修改。
+
+### D1 目标池修复
+
+**B 准入缺陷**：`qc_complete_pair` 原先只看 B 的两个 Li 态。B 预测
+`shift = S_Li − S_f` 并还原 `S_Li = S_f + shift`，自由腿未被接受时还原值会
+继承一个未验收的 `S_f`。现改为：
+
+| 任务 | 准入状态集 |
+|---|---|
+| A | `M_plus`, `M` |
+| **B** | **`LiM_2plus`, `LiM_plus`, `M_plus`, `M`**（四态）|
+
+**新增 fail-closed 校验**：重复 `(name, state)`、缺态、`g_ensemble_eh` 非数值/非有限、
+空 `acceptance_status`、`temp_k` 漂移 → `SystemExit`，绝不输出半可用池。
+
+**重生成结果**：
+
+| 任务 | 旧（2026-11-02 池）| 新（48/48）|
+|---|---|---|
+| A | 12 行 / **11** 确认 | 12 行 / **12** 确认 |
+| B | 12 行 / **10** 确认 | 12 行 / **12** 确认 |
+
+池版本 `wp5_AB_target_pool_v2`，index 记录 `admission_counts` 与准入规则。
+
+### D2 模型预检
+
+**核退化**（实测，12 分子特征块）：
+
+| 特征 | <1e-12 对数 | 中位数 | 最大值 | 平方距离 |
+|---|---|---|---|---|
+| 原始（缺陷）| **47/55** | 6.3e-49 | 0.0256 | 44 – 13354 |
+| 标准化后 | **0/55** | 1.18e-01 | 0.8900 | 1.4 – 70.8 |
+
+即原始特征下 RBF 核数值上是对角阵，KRR/GPR 退化为最近邻查找。
+
+**修复**：`krr_predict` / `gpr_predict` 改用 `_standardise(features, visible)`
+（仅 visible 行，与 ridge 一致）。**gamma / lambda / noise 保持不变**。
+
+**bootstrap 种子**：原为单一全局常量，`default_rng(seed)` 每次重启同一状态，
+20 次 repeat 与每个预算步复用**同一批重抽样索引**。现由
+`bootstrap_seed_for(task, repeat, model, n_visible)` 派生（相同参数可复现，
+任一参数变化则不同）。`seed=None` 回退到冻结盐值，**绝不退化为 OS 熵**。
+
+**新增 preflight**：`kernel_diagnostics()` / `assert_kernel_usable()`，把核退化
+从"看不见的建模错误"变成"运行前被拒绝的可测事实"。
+
+### D3 成本修复
+
+`_leg_cost` 原先在 `core_hours` 为空时回退读 `hpc_core_hours`。DEC 实况：
+
+| 腿 | core_hours | hpc_core_hours | cost_status | 旧读数 | 新读数 |
+|---|---|---|---|---|---|
+| DEC `M_plus` | 空 | 17.211738 | `incomplete` | **17.21（假完整）** | **MISSING** |
+| DEC `LiM_plus` | 空 | 17.452770 | `incomplete` | **17.45（假完整）** | **MISSING** |
+
+现规则：只有 `cost_status == complete` 且存在实测值才可用；否则 `None`
+（MISSING），**绝不是 0，也绝不静默携带局部值**。
+
+因此 B 的前置成本：腿数仍是 **24**，但总额为 **MISSING**——这是当前唯一诚实的
+答案，也是 D5/D6 之后"成本效益门"必须如实报告的状态。
+
+### 测试
+
+- 新增 `tests/test_wp5_model_preflight.py`（8 项：核诊断、visible-only 缩放、
+  种子派生差异、`None` 种子确定性、冻结超参）
+- 新增成本负向测试：`incomplete` + 有 `hpc_core_hours` → 总成本仍 MISSING
+- 新增目标池负向测试：四态准入、malformed ledger fail-closed
+- 更新 4 项基于 34/48 旧假设的断言（现在应为 48/48 语义）
+- **102 项 WPB5 相关测试全绿**
+
+### 与计划的一处偏差（必须记录）
+
+D1 重生成池后，仓库内提交的 `blind_replay` 控制运行（knn_v1，绑定 pool v1）
+的 `--check` 会**正确报漂移**。按 D4「不得覆盖旧 blind_replay」，这些历史产物
+**保持原样不动**；相应测试改为断言"漂移被正确捕获且检查只读"，而不是断言
+"检查通过"。新的 FULL12 运行将在 D4 的版本化 run root 中产生。
