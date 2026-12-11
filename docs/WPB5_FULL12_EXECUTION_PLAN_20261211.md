@@ -99,7 +99,7 @@ WPB5-FULL12 分成三个不能互相替代的结论：
 | RBF 核值最大值 | 0.02557 |
 | 核值低于 1e-12 的分子对 | 55/66 |
 
-当前 `wp5_formal_models.py` 只对 Ridge 使用 visible-only 标准化；KRR/GPR 直接把原始量纲特征送入 RBF 核。按上面的实测，KRR/GPR 核矩阵可能接近对角阵，不能未经诊断就把现有 model_v2 子池产物升级为正式模型证据。
+`features_core.csv` 当前共 18 行；WPB5 只能按冻结主集名称 join 其中 12 行，另外 6 行不得进入目标池或模型候选。当前 `wp5_formal_models.py` 只对 Ridge 使用 visible-only 标准化；KRR/GPR 直接把原始量纲特征送入 RBF 核。按上面的实测，KRR/GPR 核矩阵可能接近对角阵，不能未经诊断就把现有 model_v2 子池产物升级为正式模型证据。
 
 **因此 FULL12 的正式 model_v2 回放有一个 P0 前置门：先冻结 KRR/GPR 的特征缩放契约，再跑正式结果。** 推荐候选是与 Ridge 一致的 visible-only 标准化（每次拟合只用当前可见训练行估计均值/标准差，再变换查询行），保留 gamma=1/12、Ridge lambda=1e-3、GPR noise=1e-2；但这项改动必须作为正式模型契约版本写入 manifest，并在回放前完成测试，不得在看过 FULL12 指标后调参。若预检显示该候选仍不稳定，则暂停正式 model_v2，先形成独立方法裁决，不得临时改 gamma 追结果。
 
