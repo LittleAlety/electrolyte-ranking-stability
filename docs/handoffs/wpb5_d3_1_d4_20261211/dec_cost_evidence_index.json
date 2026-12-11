@@ -1,389 +1,185 @@
 {
- "schema": "wpb5_d3_1_d4_dec_cost_forensics/v1",
- "task": "t45 D3.1 DEC cost forensics: recover the missing local Opt/NumFreq runtime of C03|M_plus and C03|LiM_plus",
- "generated_utc": "2026-12-11T06:50:00Z",
- "conclusion": {
-  "overall": "MISSING",
-  "per_state": {
-   "M_plus": "MISSING",
-   "LiM_plus": "MISSING"
+  "schema_version": "1.0",
+  "task": "t45 / WPB5-D3.1",
+  "purpose": "Trace and adjudicate the missing local Opt/NumFreq cost for DEC C03|M_plus and C03|LiM_plus in outputs/physics_completion/cost/production_cost_ledger.csv",
+  "author": "Member A (wpb5-cost-forensics)",
+  "generated_at": "2026-12-11T14:50:00+08:00",
+  "supersedes_commit": "eb29f0d",
+
+  "read_only_assertion": {
+    "ledger_modified": false,
+    "original_evidence_modified": false,
+    "slurm_jobs_submitted": 0,
+    "orca_jobs_submitted": 0
   },
-  "statement": "The local workstation segment (Opt converged locally, then the local NumFreq was interrupted) has no preserved execution record: the concatenated log carries the local host LAPTOP-AEWM Opt section without any TOTAL RUN TIME, the partial snapshot tar has zero .out/.log members, and no shell/process log exists. The HPC clean-AnFreq segment is exactly known (ledger hpc_* fields). Total wall_sec therefore stays unknown and intentionally blank."
- },
- "ledger_rows_verbatim": [
-  {
-   "record_id": "C03|M_plus|opt_numfreq",
-   "cost_status": "incomplete",
-   "hpc_wall_sec": "15490.564",
-   "hpc_core_hours": "17.211738"
+
+  "verdicts": {
+    "overall_leg_M_plus": "PARTIAL",
+    "overall_leg_LiM_plus": "PARTIAL",
+    "local_segment_M_plus": "MISSING",
+    "local_segment_LiM_plus": "MISSING",
+    "hpc_segment_M_plus": "KNOWN_SEGMENT",
+    "hpc_segment_LiM_plus": "KNOWN_SEGMENT",
+    "rationale": "The HPC segment is traceable to real sacct TotalCPU for two distinct candidate runs. The interrupted local Opt/NumFreq segment has no TOTAL RUN TIME line and no CPU accounting, so the leg total remains incomplete by design. PARTIAL does NOT authorise filling in wall_sec or core_hours; both stay blank."
   },
-  {
-   "record_id": "C03|LiM_plus|opt_numfreq",
-   "cost_status": "incomplete",
-   "hpc_wall_sec": "15707.493",
-   "hpc_core_hours": "17.452770"
-  }
- ],
- "hpc_segment_facts": {
-  "accepted_clean_anfreq": {
-   "M_plus": {
-    "job": "3657089_0",
-    "orca_total_run_time": "0d 4h 18m 10.564s",
-    "slurm_elapsed": "04:18:12",
-    "sacct_cputimeraw": 61968
-   },
-   "LiM_plus": {
-    "job": "3657089_1",
-    "orca_total_run_time": "0d 4h 21m 47.493s",
-    "slurm_elapsed": "04:21:49",
-    "sacct_cputimeraw": 62836
-   }
-  },
-  "rejected_continuation": {
-   "M_plus": {
-    "job": "3650157_0",
-    "orca_total_run_time": "0d 0h 35m 11.542s",
-    "slurm_elapsed": "00:35:48",
-    "sacct_cputimeraw": 8592
-   },
-   "LiM_plus": {
-    "job": "3650157_1",
-    "orca_total_run_time": "0d 1h 48m 37.221s",
-    "slurm_elapsed": "01:48:55",
-    "sacct_cputimeraw": 26140
-   }
-  }
- },
- "timeline_observed": {
-  "local_start_geom_mtime_M_plus": "2026-10-11 16:16:15",
-  "local_start_geom_mtime_LiM_plus": "2026-10-11 22:01:13",
-  "partial_tar_mtime": "2026-10-12 02:21:28",
-  "hpc_resume_3650157_start": "2026-10-12T03:04:44",
-  "hpc_clean_3657089_start": "2026-10-12T12:09:32"
- },
- "search_log": {
-  "P0_repo_work": "found local scratch/.opt traces, the concatenated superseded log (LAPTOP Opt + n0334), HPC continuation and clean AnFreq outputs, and the partial tar; no local .out/.log",
-  "P1_execution_records": "checked submission/import scripts and exp_line logs: no local runtime record",
-  "P2_hpc_sacct_readonly": "3650157_0/_1 and 3657089_0/_1 queried: Start/End/Elapsed/CPUTimeRAW; no Slurm job exists for the local segment",
-  "P3_history": "R3-C19 already ruled the rows incomplete by design; remaining_local_sources.json inventories the tar with no log members",
-  "tar_scan": {
-   "members": 2841,
-   "log_or_out_members": 0
-  },
-  "substitution_rules": "no zero, no HPC runtime, no mean/P90/other molecule, no Elapsed x AllocCPUS, no ORCA wall x threads"
- },
- "evidence": [
-  {
-   "name": "production_cost_ledger.csv",
-   "path": "outputs/physics_completion/cost/production_cost_ledger.csv",
-   "kind": "ledger",
-   "exists": true,
-   "bytes": 14537,
-   "sha256": "94cf07a19b1b411f0692509a72157296f2bd15e25f747126bdc4f04ce394c03f"
-  },
-  {
-   "name": "M_plus local .opt trace",
-   "path": "work/wp2prod/DEC/M_plus/DEC_M_plus.opt",
-   "kind": "p0_local",
-   "exists": true,
-   "bytes": 11216,
-   "sha256": "c1614654e77e58e47ce48498f54c51951b819fef6025cd0fba4cf8958975a0b2"
-  },
-  {
-   "name": "M_plus local geom.xyz",
-   "path": "work/wp2prod/DEC/M_plus/geom.xyz",
-   "kind": "p0_local",
-   "exists": true,
-   "bytes": 1499,
-   "sha256": "7315d511162533f39614a7798c0a92843ded418f571e9535df7a1c17e956550b"
-  },
-  {
-   "name": "M_plus concatenated superseded log (LAPTOP Opt + n0334)",
-   "path": "work/wp2prod/DEC/M_plus/superseded_numfreq/DEC_M_plus.log",
-   "kind": "p0_local",
-   "exists": true,
-   "bytes": 1737744,
-   "sha256": "66d53c8de43a6ff9d6b152cf64ff5c408bf95462b71361fefa4930a76892c807",
-   "markers": {
-    "terminated": 1,
-    "opt_cycles": 38,
-    "hurray": 1,
-    "vib_block": 1,
-    "total_run_time": [
-     "TOTAL RUN TIME: 0 days 4 hours 18 minutes 10 seconds 564 msec"
-    ],
-    "hosts": [
-     "Host name:     LAPTOP��AEWM",
-     "Host name:     n0334"
+
+  "key_corrections_to_prior_commit": {
+    "prior_commit": "eb29f0d",
+    "correction_1": "Prior report claimed no local .out/.log existed. FALSE: work/wp2prod/DEC/<state>/DEC_*.log.stdout.tmp ARE the actual local ORCA stdout of the interrupted Opt+NumFreq attempt (host LAPTOP-AEWM), 29922 / 26146 lines, 1582433 / 1401113 bytes.",
+    "correction_2": "Prior filter used \\.(log|out|err)$ against tar members and found 0. Technically true, but the tar DOES contain M_plus/DEC_M_plus.log.stdout.tmp, LiM_plus/DEC_LiM_plus.log.stdout.tmp and LiM_2plus/DEC_LiM_2plus.log.stdout.tmp. The .tmp-terminated filename is the root cause of the false negative.",
+    "correction_3": "Prior report simultaneously asserted 'local Opt converged (HURRAY in the log)' and 'no local log'. HURRAY can only come from those stdout tmp files, so the two statements were self-contradictory.",
+    "correction_4": "Leg verdict should be PARTIAL, not MISSING, because the HPC segment is exactly traceable (sacct TotalCPU available for both 3657089 and 3713652).",
+    "correction_5": "Prior report equated 'the ledger HPC segment' with 'the clean AnFreq segment'. 3657089 is actually NumFreq; the ACCEPTED science values come from AnFreq 3713652. Cost basis and science basis differ (see attribution_split).",
+    "correction_6": "Prior report never cited sacct TotalCPU, the only compliant actual-CPU measure. It is now supplied for all six relevant job elements.",
+    "hashes_from_prior_that_verified_correct": [
+      "ledger 94cf07a19b1b411f0692509a72157296f2bd15e25f747126bdc4f04ce394c03f",
+      "DEC_M_plus.opt c1614654e77e58e47ce48498f54c51951b819fef6025cd0fba4cf8958975a0b2",
+      "DEC_LiM_plus.opt f236f45fa26a21b8ba1b7c52f9350f5bd96bf6f39e814a098e916b79e13daaad",
+      "wp2_dec_partial_20261012.tar cd15c71761b6b362fe67ded685b70788d8e0455e26e86105ef6e255264939752"
     ]
-   }
   },
-  {
-   "name": "M_plus later 27-min AnFreq copy (10-17, not the accepted log)",
-   "path": "work/wp2prod/DEC/M_plus/DEC_M_plus.log",
-   "kind": "p0_local",
-   "exists": true,
-   "bytes": 151497,
-   "sha256": "b09cf22cd549f80727b889299436e481a8f95c3895fc8880b4c438dee3edaf33",
-   "markers": {
-    "terminated": 1,
-    "opt_cycles": 0,
-    "hurray": 0,
-    "vib_block": 1,
-    "total_run_time": [
-     "TOTAL RUN TIME: 0 days 0 hours 27 minutes 17 seconds 34 msec"
+
+  "attribution_split": {
+    "finding": "The ledger HPC cost figures (15490.564 / 15707.493 s) reproduce job 3657089 (NumFreq) exactly, but the installed canonical log, the installed Hessian, the accepted lowest_freq_cm1 values and the record json's anfreq_log field ALL point to job 3713652 (AnFreq). The cost column and the science column therefore describe different executions.",
+    "evidence": [
+      "ledger hpc_wall_sec 15490.564 == 3657089_0 ORCA 'TOTAL RUN TIME' exactly; 3713652_12 ORCA total is 1637.034 s (9.46x smaller)",
+      "ledger hpc_wall_sec 15707.493 == 3657089_1 ORCA 'TOTAL RUN TIME' exactly; 3713652_13 ORCA total is 1329.291 s (11.82x smaller)",
+      "installed canonical log sha b09cf22c... == 3713652 job.log; 3657089 hpc.out is 39b597de...",
+      "installed Hessian sha 9867604a... == 3713652 job.hess; 3657089 hess is df7815a0...",
+      "accepted lowest_freq_cm1 M_plus 61.38 / LiM_plus 57.67 == AnFreq values; NumFreq gives 71.42 / 39.45",
+      "DEC_M_plus.json 'anfreq_log' = work/hpc_anfreq_cohort_20261016/hpc_runs/DEC_M_plus/job.log",
+      "job.log host names n0367 (element 12) and n0337 (element 13) match AnFreq cohort node allocation from sacct"
     ],
-    "hosts": [
-     "Host name:     n0367"
-    ]
-   }
+    "option_a": "Report the superseded-attempt charge: 16.915278 / 17.171944 core-h from 3657089 TotalCPU. Defensible as 'what was actually spent on HPC for this leg', but must be labelled a superseded attempt, not the cost of accepted evidence.",
+    "option_b": "Report the accepted-evidence cost: 1.795278 / 1.456111 core-h from 3713652 TotalCPU. This makes the cost column consistent with the science column but silently drops ~9.5x/11.8x of real spend.",
+    "decision": "NOT made by this forensics. Escalated to Lead. The ledger was left untouched either way."
   },
-  {
-   "name": "M_plus accepted-leg record .json",
-   "path": "work/wp2prod/DEC/M_plus/DEC_M_plus.json",
-   "kind": "p0_local",
-   "exists": true,
-   "bytes": 1995,
-   "sha256": "1dea1853de015dead050dfed79c672252af9987638a78c262d0d33f3c3a37dd3"
+
+  "forbidden_substitutions": [
+    "zero for the missing local segment",
+    "HPC runtime as the leg total",
+    "Elapsed x AllocCPUS (CPUTimeRAW equals this exactly and is therefore rejected)",
+    "ORCA wall time x thread count",
+    "mean / P90 / other-molecule imputation",
+    "local mtime span or summed per-cycle wall clocks"
+  ],
+
+  "convention_notes": {
+    "ledger_hpc_core_hours": "hpc_core_hours = ORCA wall_sec * 4 / 3600, a declared bookkeeping convention, NOT measured CPU. M_plus 17.211738 vs measured TotalCPU 16.915278 (+1.75%); LiM_plus 17.452770 vs 17.171944 (+1.64%).",
+    "sacct_columns_used": "TotalCPU only (real CPU time). CPUTimeRAW deliberately rejected: it equals Elapsed*AllocCPUS by construction (verified 15492*4 = 61968 = CPUTimeRAW of 3657089_0).",
+    "cpu_seconds_to_core_hours": "core_hours = TotalCPU_seconds / 3600"
   },
-  {
-   "name": "M_plus HPC continuation hpc.out (rejected)",
-   "path": "work/hpc_results/3650157/DEC_M_plus.hpc.out",
-   "kind": "p2_hpc",
-   "exists": true,
-   "bytes": 229275,
-   "sha256": "9340944f9d421224d86410b08c7fcc3f2b68ae026adf2b90cf1e8f93380b4f3b",
-   "markers": {
-    "terminated": 1,
-    "opt_cycles": 1,
-    "hurray": 1,
-    "vib_block": 1,
-    "total_run_time": [
-     "TOTAL RUN TIME: 0 days 0 hours 35 minutes 11 seconds 542 msec"
+
+  "sacct_jobs": {
+    "3650157_0": {"leg": "M_plus", "state": "COMPLETED", "alloc_cpus": 4, "elapsed_s": 2148, "total_cpu_s": 8271, "core_hours": 2.2975, "node": "n0334", "role": "rejected Opt+NumFreq continuation"},
+    "3650157_1": {"leg": "LiM_plus", "state": "COMPLETED", "alloc_cpus": 4, "elapsed_s": 6535, "total_cpu_s": 24595, "core_hours": 6.831944, "node": "n0349", "role": "rejected Opt+NumFreq continuation"},
+    "3657089_0": {"leg": "M_plus", "state": "COMPLETED", "alloc_cpus": 4, "elapsed_s": 15492, "total_cpu_s": 60895, "core_hours": 16.915278, "node": "n0334", "role": "clean NumFreq; basis of ledger cost"},
+    "3657089_1": {"leg": "LiM_plus", "state": "COMPLETED", "alloc_cpus": 4, "elapsed_s": 15709, "total_cpu_s": 61819, "core_hours": 17.171944, "node": "n0337", "role": "clean NumFreq; basis of ledger cost"},
+    "3713652_12": {"leg": "M_plus", "state": "COMPLETED", "alloc_cpus": 4, "elapsed_s": 1639, "total_cpu_s": 6463, "core_hours": 1.795278, "node": "n0367", "role": "AnFreq; produced the ACCEPTED science"},
+    "3713652_13": {"leg": "LiM_plus", "state": "COMPLETED", "alloc_cpus": 4, "elapsed_s": 1330, "total_cpu_s": 5242, "core_hours": 1.456111, "node": "n0337", "role": "AnFreq; produced the ACCEPTED science"},
+    "3657089_2": {"leg": "LiM_2plus", "state": "FAILED", "exit_code": "1:0", "alloc_cpus": 4, "elapsed_s": 1, "total_cpu_s": 0.391, "role": "node /tmp full; retried as 3657099_2"},
+    "3657099_2": {"leg": "LiM_2plus", "state": "COMPLETED", "alloc_cpus": 4, "elapsed_s": 16739, "total_cpu_s": 66145, "core_hours": 18.373611, "node": "n0365", "role": "successful retry; outside the C03 two-leg scope"}
+  },
+
+  "local_segment_measurements": {
+    "usable_as_cost": false,
+    "why_not": "Per-cycle values are wall clock on 4 processes (thread multiplication is forbidden), the M_plus leg is contaminated by suspend artifacts, and the converged final cycle prints no energy+gradient timing on either leg.",
+    "M_plus": {
+      "log": "work/wp2prod/DEC/M_plus/DEC_M_plus.log.stdout.tmp",
+      "lines": 29922,
+      "bytes": 1582433,
+      "input_line": "! wB97X-D4 def2-TZVPD Opt NumFreq SMD(acetonitrile) TightOpt TightSCF SlowConv",
+      "host": "LAPTOP-AEWM",
+      "opt_cycles": 38,
+      "hurray_line": 28020,
+      "timed_cycles": 37,
+      "per_cycle_sum_s": 21888.195,
+      "median_s": 208.3,
+      "min_s": 123.134,
+      "max_s": 12984.9,
+      "stall_outliers_s": [1639.699, 12984.9],
+      "sum_excluding_outliers_s": 7263.596,
+      "total_run_time_lines": 0,
+      "cpu_time_lines": 0,
+      "numfreq_expected_displacements": 102,
+      "numfreq_last_displacement_reached": 94,
+      "note_on_outlier": "The 12984.900 s cycle (line 11425) still reports 'Total SCF time: 0 days 2 hours 5 min 50 sec', consistent with a laptop suspend/resume rather than computation."
+    },
+    "LiM_plus": {
+      "log": "work/wp2prod/DEC/LiM_plus/DEC_LiM_plus.log.stdout.tmp",
+      "lines": 26146,
+      "bytes": 1401113,
+      "input_line": "! wB97X-D4 def2-TZVPD Opt NumFreq SMD(acetonitrile) TightOpt TightSCF SlowConv",
+      "host": "LAPTOP-AEWM",
+      "opt_cycles": 34,
+      "hurray_line": 24678,
+      "timed_cycles": 33,
+      "per_cycle_sum_s": 6714.771,
+      "median_s": 205.818,
+      "min_s": 122.621,
+      "max_s": 266.254,
+      "stall_outliers_s": [],
+      "sum_excluding_outliers_s": 6714.771,
+      "total_run_time_lines": 0,
+      "cpu_time_lines": 0,
+      "numfreq_expected_displacements": 108,
+      "numfreq_last_displacement_reached": 67,
+      "note_on_outlier": "No suspend outliers on this leg; values still fail the wall-clock and missing-final-cycle objections."
+    }
+  },
+
+  "tar_finding": {
+    "path": "work/wp2_dec_partial_20261012.tar",
+    "bytes": 3136003584,
+    "members": 2841,
+    "members_with_log_out_err_suffix": 0,
+    "members_with_log_stdout_tmp_suffix": 3,
+    "members": [
+      "M_plus/DEC_M_plus.log.stdout.tmp",
+      "LiM_plus/DEC_LiM_plus.log.stdout.tmp",
+      "LiM_2plus/DEC_LiM_2plus.log.stdout.tmp"
     ],
-    "hosts": [
-     "Host name:     n0334"
-    ]
-   }
+    "note": "The prior report's '0 log members' is suffix-true but misleading: the three local ORCA stdout files ARE in the tar, under names ending .log.stdout.tmp."
   },
-  {
-   "name": "M_plus clean AnFreq hpc.out (accepted segment)",
-   "path": "work/hpc_results/3657089/M_plus/DEC_M_plus.hpc.out",
-   "kind": "p2_hpc",
-   "exists": true,
-   "bytes": 155221,
-   "sha256": "39b597deaf8d3150e725445145750f34624f361b62bc6df4aa138ec60f528f4f",
-   "markers": {
-    "terminated": 1,
-    "opt_cycles": 0,
-    "hurray": 0,
-    "vib_block": 1,
-    "total_run_time": [
-     "TOTAL RUN TIME: 0 days 4 hours 18 minutes 10 seconds 564 msec"
-    ],
-    "hosts": [
-     "Host name:     n0334"
-    ]
-   }
+
+  "concatenation_proof": {
+    "method": "Split superseded_numfreq/DEC_*.log at the marker '=== HPC CONTINUATION SOURCE ==='; the prefix is byte-identical to DEC_*.log.stdout.tmp (verified by substring length plus EndsWith on the full text).",
+    "M_plus": {"boundary_index": 1582484, "prefix_bytes": 1582484, "stdout_bytes": 1582426, "identical": true},
+    "LiM_plus": {"boundary_index": 1401164, "prefix_bytes": 1401164, "stdout_bytes": 1401106, "identical": true},
+    "implication": "The official concatenated log adds no local timing information; it only wraps the same stdout with a label."
   },
-  {
-   "name": "LiM_plus local .opt trace",
-   "path": "work/wp2prod/DEC/LiM_plus/DEC_LiM_plus.opt",
-   "kind": "p0_local",
-   "exists": true,
-   "bytes": 11748,
-   "sha256": "f236f45fa26a21b8ba1b7c52f9350f5bd96bf6f39e814a098e916b79e13daaad"
+
+  "deliverables": {
+    "report": "docs/handoffs/wpb5_d3_1_d4_20261211/DEC_COST_FORENSICS_REPORT.md",
+    "reconciliation_csv": "docs/handoffs/wpb5_d3_1_d4_20261211/dec_cost_reconciliation.csv",
+    "evidence_index": "docs/handoffs/wpb5_d3_1_d4_20261211/dec_cost_evidence_index.json",
+    "sha256sums": "docs/handoffs/wpb5_d3_1_d4_20261211/dec_cost_sha256sums.txt",
+    "sacct_raw": "docs/handoffs/wpb5_d3_1_d4_20261211/dec_cost_sacct_readonly.txt"
   },
-  {
-   "name": "LiM_plus local geom.xyz",
-   "path": "work/wp2prod/DEC/LiM_plus/geom.xyz",
-   "kind": "p0_local",
-   "exists": true,
-   "bytes": 1578,
-   "sha256": "9c6d9af7f2ffa8bcc5fc0433705d1b5a02dd87049cac56ad818fa84910c88db0"
-  },
-  {
-   "name": "LiM_plus local Opt trajectory",
-   "path": "work/wp2prod/DEC/LiM_plus/DEC_LiM_plus_trj.xyz",
-   "kind": "p0_local",
-   "exists": true,
-   "bytes": 33425,
-   "sha256": "62f224e45b65beca8d2b5341274a2b2fe44d4a8a8a3d8d38052372cad5fc72b5"
-  },
-  {
-   "name": "LiM_plus concatenated superseded log (LAPTOP Opt + n0334)",
-   "path": "work/wp2prod/DEC/LiM_plus/superseded_numfreq/DEC_LiM_plus.log",
-   "kind": "p0_local",
-   "exists": true,
-   "bytes": 1548533,
-   "sha256": "94249585d36179aa8259ed5a908d3fee8c17509b678f68b9598a64f6d84bc1b9",
-   "markers": {
-    "terminated": 1,
-    "opt_cycles": 34,
-    "hurray": 1,
-    "vib_block": 1,
-    "total_run_time": [
-     "TOTAL RUN TIME: 0 days 4 hours 21 minutes 47 seconds 493 msec"
-    ],
-    "hosts": [
-     "Host name:     LAPTOP��AEWM",
-     "Host name:     n0337"
-    ]
-   }
-  },
-  {
-   "name": "LiM_plus later 22-min AnFreq copy (10-17, not the accepted log)",
-   "path": "work/wp2prod/DEC/LiM_plus/DEC_LiM_plus.log",
-   "kind": "p0_local",
-   "exists": true,
-   "bytes": 143018,
-   "sha256": "3c85273a4b1df95baf8b18294783588007bfab65f6f45dd8c4ccb1a8587f5fe5",
-   "markers": {
-    "terminated": 1,
-    "opt_cycles": 0,
-    "hurray": 0,
-    "vib_block": 1,
-    "total_run_time": [
-     "TOTAL RUN TIME: 0 days 0 hours 22 minutes 9 seconds 291 msec"
-    ],
-    "hosts": [
-     "Host name:     n0337"
-    ]
-   }
-  },
-  {
-   "name": "LiM_plus accepted-leg record .json",
-   "path": "work/wp2prod/DEC/LiM_plus/DEC_LiM_plus.json",
-   "kind": "p0_local",
-   "exists": true,
-   "bytes": 2013,
-   "sha256": "4a613caabdc215d06d6d0c34f3823abe9844196ee90b45b1ab45b25542108b77"
-  },
-  {
-   "name": "LiM_plus HPC continuation hpc.out (rejected)",
-   "path": "work/hpc_results/3650157/DEC_LiM_plus.hpc.out",
-   "kind": "p2_hpc",
-   "exists": true,
-   "bytes": 210044,
-   "sha256": "3c27aaf836460f8682396b31254fc43e9c6c69304b13090ced0824a1fe63a238",
-   "markers": {
-    "terminated": 1,
-    "opt_cycles": 1,
-    "hurray": 1,
-    "vib_block": 1,
-    "total_run_time": [
-     "TOTAL RUN TIME: 0 days 1 hours 48 minutes 37 seconds 221 msec"
-    ],
-    "hosts": [
-     "Host name:     n0349"
-    ]
-   }
-  },
-  {
-   "name": "LiM_plus clean AnFreq hpc.out (accepted segment)",
-   "path": "work/hpc_results/3657089/LiM_plus/DEC_LiM_plus.hpc.out",
-   "kind": "p2_hpc",
-   "exists": true,
-   "bytes": 147330,
-   "sha256": "7552bc63cb6431b521d5a0a535d70a887b08ff697a7b49851639d78d90fd0a13",
-   "markers": {
-    "terminated": 1,
-    "opt_cycles": 0,
-    "hurray": 0,
-    "vib_block": 1,
-    "total_run_time": [
-     "TOTAL RUN TIME: 0 days 4 hours 21 minutes 47 seconds 493 msec"
-    ],
-    "hosts": [
-     "Host name:     n0337"
-    ]
-   }
-  },
-  {
-   "name": "partial snapshot tar",
-   "path": "work/wp2_dec_partial_20261012.tar",
-   "kind": "p0_partial",
-   "exists": true,
-   "bytes": 3136003584,
-   "sha256": "cd15c71761b6b362fe67ded685b70788d8e0455e26e86105ef6e255264939752"
-  },
-  {
-   "name": "clean-freq submission script",
-   "path": "work/dec_clean_numfreq.sbatch",
-   "kind": "p1_script",
-   "exists": true,
-   "bytes": 1380,
-   "sha256": "06bbaa51ca4a21704b5e4052c6d16e81fc7dabe8e22958bfd9d34dbd84f97b0b"
-  },
-  {
-   "name": "HPC resume submission script",
-   "path": "work/resume_dec_hpc.sbatch",
-   "kind": "p1_script",
-   "exists": true,
-   "bytes": 1210,
-   "sha256": "ce403eafc85b705ca3f587bf7c04941f3514c83e68eaa23f5b4898169bcfe0c5"
-  },
-  {
-   "name": "partial unpack script",
-   "path": "work/unpack_dec_partial.sbatch",
-   "kind": "p1_script",
-   "exists": true,
-   "bytes": 407,
-   "sha256": "ca3c7ac6c74d3ca0ab30bfda224e4b054b411304573e9b6c81e1d38f0e6edf2a"
-  },
-  {
-   "name": "fetch/import script",
-   "path": "work/_fetch_dec_clean.sh",
-   "kind": "p1_script",
-   "exists": true,
-   "bytes": 2379,
-   "sha256": "3b39015e95e16bd2e1a5eb3435dedfa588a345205f1ef6829c0dc83f4916e688"
-  },
-  {
-   "name": "saddle-fix builder",
-   "path": "work/_build_dec_reopt.py",
-   "kind": "p1_script",
-   "exists": true,
-   "bytes": 3011,
-   "sha256": "2a5ca0b73f4aacb56fcbc0ca178821aa8ab26b4946296ed84162e03062610b6f"
-  },
-  {
-   "name": "3650157 DO_NOT_ACCEPT",
-   "path": "work/hpc_results/3650157/DO_NOT_ACCEPT.md",
-   "kind": "p2_hpc",
-   "exists": true,
-   "bytes": 717,
-   "sha256": "b60dd40875fac1aabdd2fa8b357ebef0ecbeac05c279dfc8d750be08fc5870e0"
-  },
-  {
-   "name": "archived sacct October",
-   "path": "work/exp_line_20261031/_sacct_all_oct.txt",
-   "kind": "p2_hpc",
-   "exists": true,
-   "bytes": 28227,
-   "sha256": "21017668c0e530b7af0cfcc89fc64304f549a6eeaad4dc94faff263f32e9f28f"
-  },
-  {
-   "name": "review_R3 (R3-C19)",
-   "path": "docs/handoffs/a_v2_closeout_20261124/review_R3.md",
-   "kind": "p3_history",
-   "exists": true,
-   "bytes": 48867,
-   "sha256": "e79f9f2c8de541b7054598f2d21af12395ec864eca123dc886455c761a894058"
-  },
-  {
-   "name": "remaining_local_sources.json",
-   "path": "docs/handoffs/strict_rebuild_20261103/blocker_resolution_20261103/remaining_local_sources.json",
-   "kind": "p3_history",
-   "exists": true,
-   "bytes": 1611014,
-   "sha256": "d094a61f79d2f95fccf1c29b91eb4b713ffa15a56edc1953bf5e719975c61b5b"
-  }
- ],
- "deliverables": [
-  "DEC_COST_FORENSICS_REPORT.md",
-  "dec_cost_reconciliation.csv",
-  "dec_cost_evidence_index.json",
-  "dec_cost_sha256sums.txt"
- ]
+
+  "evidence": [
+    {"path": "outputs/physics_completion/cost/production_cost_ledger.csv", "role": "ledger", "note": "production cost ledger (target rows, untouched)", "sha256": "94cf07a19b1b411f0692509a72157296f2bd15e25f747126bdc4f04ce394c03f", "bytes": 14537},
+    {"path": "work/wp2prod/DEC/M_plus/DEC_M_plus.log.stdout.tmp", "role": "local_log", "note": "LOCAL ORCA stdout, M_plus (the previously missed evidence)", "sha256": "d74c89054b7ada5fd038cfc6367daad2408ed9cf5723a2197da0da9fd713f46a", "bytes": 1582433},
+    {"path": "work/wp2prod/DEC/LiM_plus/DEC_LiM_plus.log.stdout.tmp", "role": "local_log", "note": "LOCAL ORCA stdout, LiM_plus", "sha256": "32333887d515a96bcd305ac980ef6c7fbc6820ef82e04e0483e4b5ac7b34e64c", "bytes": 1401113},
+    {"path": "work/wp2prod/DEC/M_plus/superseded_numfreq/DEC_M_plus.log", "role": "concat_log", "note": "official concatenated log (local + HPC NumFreq)", "sha256": "66d53c8de43a6ff9d6b152cf64ff5c408bf95462b71361fefa4930a76892c807", "bytes": 1737744},
+    {"path": "work/wp2prod/DEC/LiM_plus/superseded_numfreq/DEC_LiM_plus.log", "role": "concat_log", "note": "official concatenated log", "sha256": "94249585d36179aa8259ed5a908d3fee8c17509b678f68b9598a64f6d84bc1b9", "bytes": 1548533},
+    {"path": "work/wp2prod/DEC/M_plus/DEC_M_plus.opt", "role": "local_opt_trace", "note": "binary ORCA Opt trajectory M_plus", "sha256": "c1614654e77e58e47ce48498f54c51951b819fef6025cd0fba4cf8958975a0b2", "bytes": 11216},
+    {"path": "work/wp2prod/DEC/LiM_plus/DEC_LiM_plus.opt", "role": "local_opt_trace", "note": "binary ORCA Opt trajectory LiM_plus", "sha256": "f236f45fa26a21b8ba1b7c52f9350f5bd96bf6f39e814a098e916b79e13daaad", "bytes": 11748},
+    {"path": "work/wp2prod/DEC/M_plus/DEC_M_plus.hess", "role": "accepted_hess", "note": "installed Hessian M_plus (matches AnFreq run)", "sha256": "9867604ae9927e9001cc11bcbec797bda95762d3eb8f43899c133b6e14d358b1", "bytes": 134751},
+    {"path": "work/wp2prod/DEC/LiM_plus/DEC_LiM_plus.hess", "role": "accepted_hess", "note": "installed Hessian LiM_plus (matches AnFreq run)", "sha256": "ba88b466531ff2de6d5b75a4d2dbbeb0959f8681fc24f88baae95333855d6c95", "bytes": 149747},
+    {"path": "work/wp2prod/DEC/M_plus/DEC_M_plus.json", "role": "accepted_record", "note": "accepted record json M_plus", "sha256": "1dea1853de015dead050dfed79c672252af9987638a78c262d0d33f3c3a37dd3", "bytes": 1995},
+    {"path": "work/wp2prod/DEC/LiM_plus/DEC_LiM_plus.json", "role": "accepted_record", "note": "accepted record json LiM_plus", "sha256": "4a613caabdc215d06d6d0c34f3823abe9844196ee90b45b1ab45b25542108b77", "bytes": 2013},
+    {"path": "work/hpc_anfreq_cohort_20261016/hpc_runs/DEC_M_plus/job.log", "role": "hpc_accepted_log", "note": "AnFreq job log M_plus = installed canonical log", "sha256": "b09cf22cd549f80727b889299436e481a8f95c3895fc8880b4c438dee3edaf33", "bytes": 151497},
+    {"path": "work/hpc_anfreq_cohort_20261016/hpc_runs/DEC_LiM_plus/job.log", "role": "hpc_accepted_log", "note": "AnFreq job log LiM_plus = installed canonical log", "sha256": "3c85273a4b1df95baf8b18294783588007bfab65f6f45dd8c4ccb1a8587f5fe5", "bytes": 143018},
+    {"path": "work/hpc_anfreq_cohort_20261016/hpc_runs/DEC_M_plus/job.hess", "role": "hpc_accepted_hess", "note": "AnFreq Hessian M_plus", "sha256": "9867604ae9927e9001cc11bcbec797bda95762d3eb8f43899c133b6e14d358b1", "bytes": 134751},
+    {"path": "work/hpc_anfreq_cohort_20261016/hpc_runs/DEC_LiM_plus/job.hess", "role": "hpc_accepted_hess", "note": "AnFreq Hessian LiM_plus", "sha256": "ba88b466531ff2de6d5b75a4d2dbbeb0959f8681fc24f88baae95333855d6c95", "bytes": 149747},
+    {"path": "work/hpc_results/3657089/M_plus/DEC_M_plus.hpc.out", "role": "hpc_cost_basis", "note": "NumFreq output backing ledger hpc_wall_sec M_plus", "sha256": "39b597deaf8d3150e725445145750f34624f361b62bc6df4aa138ec60f528f4f", "bytes": 155221},
+    {"path": "work/hpc_results/3657089/LiM_plus/DEC_LiM_plus.hpc.out", "role": "hpc_cost_basis", "note": "NumFreq output backing ledger hpc_wall_sec LiM_plus", "sha256": "7552bc63cb6431b521d5a0a535d70a887b08ff697a7b49851639d78d90fd0a13", "bytes": 147330},
+    {"path": "work/hpc_results/3650157/DEC_M_plus.hpc.out", "role": "hpc_rejected", "note": "rejected Opt+NumFreq continuation M_plus", "sha256": "9340944f9d421224d86410b08c7fcc3f2b68ae026adf2b90cf1e8f93380b4f3b", "bytes": 229275},
+    {"path": "work/hpc_results/3650157/DEC_LiM_plus.hpc.out", "role": "hpc_rejected", "note": "rejected Opt+NumFreq continuation LiM_plus", "sha256": "3c27aaf836460f8682396b31254fc43e9c6c69304b13090ced0824a1fe63a238", "bytes": 210044},
+    {"path": "work/hpc_results/3650157/DO_NOT_ACCEPT.md", "role": "rejection_record", "note": "scientific rejection note for 3650157", "sha256": "b60dd40875fac1aabdd2fa8b357ebef0ecbeac05c279dfc8d750be08fc5870e0", "bytes": 717},
+    {"path": "work/wp2_dec_partial_20261012.tar", "role": "partial_snapshot", "note": "3.14 GB local partial snapshot (contains the stdout logs)", "sha256": "cd15c71761b6b362fe67ded685b70788d8e0455e26e86105ef6e255264939752", "bytes": 3136003584},
+    {"path": "docs/handoffs/a_v2_closeout_20261124/review_R3.md", "role": "prior_audit", "note": "R3-C19 prior adjudication", "sha256": "e79f9f2c8de541b7054598f2d21af12395ec864eca123dc886455c761a894058", "bytes": 48867},
+    {"path": "docs/handoffs/strict_rebuild_20261103/blocker_resolution_20261103/remaining_local_sources.json", "role": "prior_inventory", "note": "prior local-sources inventory", "sha256": "d094a61f79d2f95fccf1c29b91eb4b713ffa15a56edc1953bf5e719975c61b5b", "bytes": 1611014}
+  ]
 }

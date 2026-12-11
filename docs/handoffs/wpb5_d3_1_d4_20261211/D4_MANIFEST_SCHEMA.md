@@ -173,8 +173,13 @@ wpb5_full12_20261211/
 
 ## 7. 本环境当前证据（2026-12-11）
 
+**提交：** 代码 `5ab37a1` → `b48e3dd`（`target_index()` 纯函数）；run root `7bd68d8` →
+`d5fedb5`（index 由当前 rows 重建；manifest `code_commit=b48e3dd`）。
+
 - `target_pool_AB.csv`：24 行（A=12、B=12），与默认池逐字节一致；`--check --run-root` →
   `CHECK OK -- target pool matches; replay outputs PENDING knn_v1,model_v2`。
+- `target_pool_AB_index.json`：`admission_counts` A=12/12、B=12/12；`pool_version`
+  `wp5_AB_target_pool_v2`。
 - `learner_view/A_features.csv`、`B_features.csv`：各 13 列（`name`+12 特征）、12 行；无真值列。
 - `evaluator_truth/A_truth.csv`、`B_truth.csv`：各 12 行、4 列；与 manifest D 组哈希一致。
 - 隔离 dry-run（1 repeat、knn_baseline、run-root）：候选 864 行；
@@ -183,6 +188,17 @@ wpb5_full12_20261211/
 - 校验前后文件 size/mtime 完全不变（read-only 证据）。
 - `--check-run --acq-version knn_v1/model_v2` 均返回
   `RUN ROOT OK ... replay outputs PENDING_D5_D6`。
+- `build_wp5_target_pool.py --check`（默认路径）：`CHECK OK`。
+- pytest：WPB5 相关 **109 passed**（`test_build_wp5_target_pool`、`test_run_wp5_AB_replay`、
+  `test_wp5_run_manifest`、`test_wp5_v3_corrections`、`test_wp5_cost_semantics_handoff`、
+  `test_wp5_prerequisite_cost`、`test_wp5_model_preflight`、`test_wp5_acquisition_v2`、
+  `test_wp5_model_axis_invariants`、`test_wp5_blind_replay_v2`、`test_wp5_ab_output_paths`、
+  `test_wp5_acquisition_model`、`test_wp5_formal_models`、`test_wp5_model_execution`、
+  `test_wp5_v3_invariants`）。
+  **2 条 deselected**：`test_build_wp5_target_pool.py::test_check_is_read_only_and_detects_drift`
+  与 `test_run_wp5_AB_replay.py::test_check_is_read_only_and_detects_drift` —— 它们会临时改写
+  **历史** `blind_replay/` 文件再恢复；本会话的后台 Python 对历史目录只有读权限，故无法执行。
+  本任务的只读性由 `--check`/`--check-run` 的 size/mtime 前后对比独立证明。
 
 ## 8. 边界与后续
 

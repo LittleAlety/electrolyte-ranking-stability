@@ -1,0 +1,73 @@
+# READ-ONLY sacct capture. No jobs submitted. No files changed on the cluster.
+# captured_by : Member A (wpb5-cost-forensics), t45 / WPB5-D3.1
+# captured_at : 2026-12-11 (+08:00)
+# host        : pengqihang@202.114.96.180 (login node swarm02), partition hpxg
+# command     : sacct -j 3650157,3657089,3657099,3713652 \
+#                 --format=JobID,JobIDRaw,JobName%24,State,AllocCPUS,Elapsed,ElapsedRaw,TotalCPU,CPUTimeRAW,ExitCode,NodeList%8,Partition%8 -P
+#
+# Column semantics used by this forensics:
+#   TotalCPU     = real CPU time consumed (the ONLY compliant cpu measure used here)
+#   CPUTimeRAW   = Elapsed * AllocCPUS (verified below: 15492*4=61968), therefore REJECTED
+#                  per the task's iron rule 3 (never let Elapsed*AllocCPUS impersonate CPU)
+#   core_hours   = TotalCPU_seconds / 3600
+#
+# Relevant job identity:
+#   3650157      wp2-dec-resume      Opt+NumFreq continuation -> scientifically REJECTED (DO_NOT_ACCEPT.md)
+#   3657089      wp2-dec-clean-freq  clean NumFreq            -> basis of the ledger's hpc_wall_sec
+#   3657099      wp2-dec-clean-freq  retry of failed _2      -> LiM_2plus, outside C03 scope
+#   3713652      wp2-anfreq-cohort   AnFreq (protocol v1.3)   -> produced the ACCEPTED science
+#   Elements _0/_1/_12/_13 map to DEC M_plus and LiM_plus as documented in
+#   work/hpc_anfreq_cohort_20261016/tasks.txt (index 12 = tasks/DEC/M_plus, index 13 = tasks/DEC/LiM_plus).
+
+JobID|JobIDRaw|JobName|State|AllocCPUS|Elapsed|ElapsedRaw|TotalCPU|CPUTimeRAW|ExitCode|NodeList|Partition
+3650157_0|3650158|wp2-dec-resume|COMPLETED|4|00:35:48|2148|02:17:51|8592|0:0|n0334|hpxg
+3650157_0.batch|3650158.batch|batch|COMPLETED|4|00:35:48|2148|02:17:51|8592|0:0|n0334|
+3650157_0.extern|3650158.extern|extern|COMPLETED|4|00:35:48|2148|00:00:00|8592|0:0|n0334|
+3650157_1|3650159|wp2-dec-resume|COMPLETED|4|01:48:55|6535|06:49:55|26140|0:0|n0349|hpxg
+3650157_1.batch|3650159.batch|batch|COMPLETED|4|01:48:55|6535|06:49:55|26140|0:0|n0349|
+3650157_1.extern|3650159.extern|extern|COMPLETED|4|01:48:55|6535|00:00:00|26140|0:0|n0349|
+3650157_2|3650157|wp2-dec-resume|COMPLETED|4|04:30:59|16259|17:47:59|65036|0:0|n0349|hpxg
+3650157_2.batch|3650157.batch|batch|COMPLETED|4|04:30:59|16259|17:47:59|65036|0:0|n0349|
+3650157_2.extern|3650157.extern|extern|COMPLETED|4|04:30:59|16259|00:00:00|65036|0:0|n0349|
+3657089_0|3657090|wp2-dec-clean-freq|COMPLETED|4|04:18:12|15492|16:54:55|61968|0:0|n0334|hpxg
+3657089_0.batch|3657090.batch|batch|COMPLETED|4|04:18:12|15492|16:54:55|61968|0:0|n0334|
+3657089_0.extern|3657090.extern|extern|COMPLETED|4|04:18:12|15492|00:00:00|61968|0:0|n0334|
+3657089_1|3657091|wp2-dec-clean-freq|COMPLETED|4|04:21:49|15709|17:10:19|62836|0:0|n0337|hpxg
+3657089_1.batch|3657091.batch|batch|COMPLETED|4|04:21:49|15709|17:10:19|62836|0:0|n0337|
+3657089_1.extern|3657091.extern|extern|COMPLETED|4|04:21:49|15709|00:00:00|62836|0:0|n0337|
+3657089_2|3657089|wp2-dec-clean-freq|FAILED|4|00:00:01|1|00:00.391|4|1:0|n0365|hpxg
+3657089_2.batch|3657089.batch|batch|FAILED|4|00:00:01|1|00:00.391|4|1:0|n0365|
+3657089_2.extern|3657089.extern|extern|COMPLETED|4|00:00:01|1|00:00:00|4|0:0|n0365|
+3657099_2|3657099|wp2-dec-clean-freq|COMPLETED|4|04:38:59|16739|18:22:25|66956|0:0|n0365|hpxg
+3657099_2.batch|3657099.batch|batch|COMPLETED|4|04:38:59|16739|18:22:25|66956|0:0|n0365|
+3657099_2.extern|3657099.extern|extern|COMPLETED|4|04:38:59|16739|00:00:00|66956|0:0|n0365|
+3713652_12|3714362|wp2-anfreq-cohort|COMPLETED|4|00:27:19|1639|01:47:43|6556|0:0|n0367|hpxg
+3713652_12.batch|3714362.batch|batch|COMPLETED|4|00:27:19|1639|01:47:43|6556|0:0|n0367|
+3713652_12.extern|3714362.extern|extern|COMPLETED|4|00:27:19|1639|00:00:00|6556|0:0|n0367|
+3713652_13|3714446|wp2-anfreq-cohort|COMPLETED|4|00:22:10|1330|01:27:22|5320|0:0|n0337|hpxg
+3713652_13.batch|3714446.batch|batch|COMPLETED|4|00:22:10|1330|01:27:22|5320|0:0|n0337|
+3713652_13.extern|3714446.extern|extern|COMPLETED|4|00:22:10|1330|00:00:00|5320|0:0|n0337|
+
+# ---------------------------------------------------------------------------
+# Derived (this capture is the source of every number below):
+#   3650157_0  Elapsed 2148 s  TotalCPU 8271 s   = 2.297500 core-h  n0334  REJECTED
+#   3650157_1  Elapsed 6535 s  TotalCPU 24595 s  = 6.831944 core-h  n0349  REJECTED
+#   3657089_0  Elapsed 15492 s TotalCPU 60895 s  = 16.915278 core-h n0334  cost basis (NumFreq)
+#   3657089_1  Elapsed 15709 s TotalCPU 61819 s  = 17.171944 core-h n0337  cost basis (NumFreq)
+#   3713652_12 Elapsed 1639 s  TotalCPU 6463 s   = 1.795278 core-h  n0367  ACCEPTED science (AnFreq)
+#   3713652_13 Elapsed 1330 s  TotalCPU 5242 s   = 1.456111 core-h  n0337  ACCEPTED science (AnFreq)
+#   3657099_2  Elapsed 16739 s TotalCPU 66145 s  = 18.373611 core-h n0365  LiM_2plus retry (out of scope)
+#
+# CPUTimeRAW cross-check (proves it is just Elapsed*AllocCPUS):
+#   3657089_0 : 15492 * 4 = 61968  == CPUTimeRAW
+#   3657089_1 : 15709 * 4 = 62836  == CPUTimeRAW
+#   3713652_12: 1639  * 4 = 6556   == CPUTimeRAW
+#
+# Ledger cross-check:
+#   ledger hpc_wall_sec  M_plus 15490.564  == 3657089_0 ORCA 'TOTAL RUN TIME' (0d 4h 18m 10.564s)
+#   ledger hpc_wall_sec  LiM_plus 15707.493 == 3657089_1 ORCA 'TOTAL RUN TIME' (0d 4h 21m 47.493s)
+#   3713652_12 AnFreq ORCA total = 0d 0h 27m 17.034s = 1637.034 s  -> ledger is 9.46x this
+#   3713652_13 AnFreq ORCA total = 0d 0h 22m  9.291s = 1329.291 s  -> ledger is 11.82x this
+#
+# The full sacct dump above also contains elements _0.._17 of the AnFreq array; only _12 and _13
+# correspond to DEC C03. The other elements are other molecules/states and are NOT used here.
