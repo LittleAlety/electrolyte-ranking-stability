@@ -187,7 +187,7 @@ Manifest 的 `retrospective_boundary` 明确写明：
 | **F-A2** | LOW-MED | 两个不同文件同名 `dec_cost_reconciliation.csv`（15 列 vs 8 列）| ✅ **已修**：摘要改名 `dec_cost_coverage_rows.csv`，权威表保留原名 |
 | F-B1 | MEDIUM | `generated_at_utc` 使 manifest 非字节可复现 | ⚠️ **不修**（时间戳产物固有），已记录；且这正是字段必须由生成器写的原因 |
 | F-B4 | LOW | `learner_view` 行数未与 pool 对账 | ⏸ 未做（低优先，D5 前可补） |
-| F-A3 | LOW | 现有测试会刷 2 个历史文件的 mtime（字节复原）| ⏸ 未做（不影响内容，git 干净） |
+| **F-A3** | LOW | 现有测试会刷 2 个历史文件的 mtime（字节复原）| ✅ **已修**：两个 tamper 测试改为在 tmp 副本上操作（monkeypatch 路径助手），真实历史文件不再被写。验证：跑完这两个测试后 `AB_round_summary.csv` / `target_pool_AB.csv` 的 **mtime_ns 与 sha256 均不变** |
 | **F-A4** | MEDIUM | Lead 裁决只存在于对话，A 的产物仍写 `Escalated to Lead` | ✅ **已落地**：`dec_cost_evidence_index.json` 新增 `lead_ruling`（裁决、3 条理由、强制 caveat 措辞、`caveat_status=NOT YET APPLIED to frozen ledger`）；账本仍一字未改 |
 | **F-A5** | **INFO→已处置** | 历史 `AB_round_summary.csv` 的 B 前置成本恒为 **244.440**（旧 fallback 产物），与 manifest 的 `MISSING` 直接冲突；旧测试 `float(...)>0` 会在 D5 重出表时因 `float('')` 抛错 | ✅ **已修**：裁定 `244.440` 为 legacy artefact、**禁止用于任何算力节省计算**（依据 `244.440 − 227.229 = 17.211 = DEC M_plus hpc_core_hours`）；测试改为**双态兼容 + 状态一致性**：空值只允许配 `MISSING`、数值只允许配 `measured_cost_ledger`、静默 0 拒绝。注入验证：2 合法态 PASS、3 种 fail-open 组合全 FAIL |
 | F-ENV1 | MEDIUM | 审计产物被 `0a45075` 顺带带入 | ⏸ 历史，无生产影响 |
@@ -229,6 +229,24 @@ Manifest 的 `retrospective_boundary` 明确写明：
 **本轮按指令停止**：未启动 D5/D6，未修改停止预算，未扩池，未启动 WP6，未提交任何 ORCA/HPC 作业。
 
 ---
+
+## 六点五、一处方法论更正（审计员指出，我采纳）
+
+审计员的 `BASELINE_IMMUTABILITY.json` 采集于 **16:20:22**，而 A/B 的交付物在 **14:27–14:53**
+就已落盘。因此**该基线本身不能证明「动手前没变过」**——它只证明了「采集之后没变」。
+
+我接受的更强证明是**时间无关的**：
+
+```
+git log codex/wpb5-d0-d3-20261211..HEAD -- <5 个历史路径>   → 每个路径 0 个提交
+git diff --stat <base>..HEAD -- <5 个历史路径>              → 空（零字节差异）
+```
+
+即：本分支的 13 个提交**没有任何一个**碰过 `blind_replay/`、`blind_replay_model_v2/`、
+`wp5_v3/`、`production_cost_ledger.csv`、`production_ensemble_labels.csv`。这与何时抓基线无关。
+
+同时 F-A3 已修复——此前是**测试本身**在写真实历史文件再复原（字节复原、mtime 不复原），
+现在改为 tmp 副本。这是本项目里"测试破坏它所断言的不变量"的一个实例，值得单独记一笔。
 
 ## 七、本轮未做的事（明确边界）
 
