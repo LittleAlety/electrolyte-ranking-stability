@@ -60,7 +60,13 @@ RUN_LEARNER = {"A": "learner_view/A_features.csv",
                "B": "learner_view/B_features.csv"}
 RUN_TRUTH = {"A": "evaluator_truth/A_truth.csv",
              "B": "evaluator_truth/B_truth.csv"}
-RUN_COST_RECON = "cost_provenance/dec_cost_reconciliation.csv"
+#: (2026-12-11, audit F-A2) This used to be ``dec_cost_reconciliation.csv`` --
+#: the SAME name as Member A's 15-column per-stage forensics table, but with a
+#: different schema (8 columns, one row per leg).  Two different files sharing
+#: one name is a trap: a reader grepping the name could land on the summary and
+#: find no ``evidence_path``/``source_hash`` to check.  The summary is renamed;
+#: the authoritative forensics table keeps the original name.
+RUN_COST_RECON = "cost_provenance/dec_cost_coverage_rows.csv"
 RUN_COST_COVERAGE = "cost_provenance/cost_coverage.json"
 RUN_VALIDATION_INPUTS = "validation/input_hash_validation.json"
 RUN_VALIDATION_ROOT = "validation/run_root_validation.json"

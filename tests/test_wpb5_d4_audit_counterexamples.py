@@ -278,8 +278,11 @@ def test_task_a_has_no_prerequisite(replay):
 
 
 def test_hpc_partial_stays_in_its_own_field():
+    # (2026-12-11, audit F-A2) This summary was renamed from
+    # dec_cost_reconciliation.csv to dec_cost_coverage_rows.csv so it no longer
+    # shares a name with Member A's 15-column per-stage forensics table.
     rows = list(csv.DictReader(
-        (RUN_ROOT / "cost_provenance" / "dec_cost_reconciliation.csv")
+        (RUN_ROOT / "cost_provenance" / "dec_cost_coverage_rows.csv")
         .open(encoding="utf-8")))
     dec = [r for r in rows if r["name"] == "DEC"]
     assert {r["state"] for r in dec} == {"M_plus", "LiM_plus"}
