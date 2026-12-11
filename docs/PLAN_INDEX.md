@@ -4,7 +4,7 @@
 
 ## 1. 推荐阅读顺序
 
-**2026-12-11 WPB5 当前执行入口**：[WPB5-FULL12 执行计划](WPB5_FULL12_EXECUTION_PLAN_20261211.md)。该文件目前是 D0 计划，尚未执行回放；标签基线为 WP2-STRICT-48 的 48/48 结案结果。旧 `blind_replay/` 与 `blind_replay_model_v2/` 仍是历史子池产物，不是 FULL12 结果。\n\n**2026-10-29 长任务历史入口**：[核心计划执行补充 L00–L14](plans/CORE_PLAN_EXECUTION_SUPPLEMENT_20261029.md)与[DeepSeek Harness 长任务提示词](handoffs/long_run_20261029/DEEPSEEK_GOAL_PROMPT.md)。综合核心方案已新增 §21；该入口保留其他长任务的历史安排，不替代本次 WPB5 专项计划。
+**2026-12-11 WPB5 当前执行入口**：[WPB5-FULL12 执行计划](WPB5_FULL12_EXECUTION_PLAN_20261211.md)。**D0–D4 已完成**（D3.1 = PARTIAL：DEC 两腿本地段无执行记录，HPC 段精确可追溯）；D5/D6 回放尚未启动，因此**没有任何 FULL12 结果**，性能门与成本效益门均为 NOT_ESTABLISHED。标签基线为 WP2-STRICT-48 的 48/48 结案结果（commit `ffb84dd`）。D3.1+D4 的执行与审计见[本轮执行报告](handoffs/wpb5_d3_1_d4_20261211/EXECUTION_REPORT.md)与[独立审计报告](handoffs/wpb5_d3_1_d4_20261211/AUDIT_REPORT.md)。正式运行根目录：`outputs/physics_completion/active_learning/wpb5_full12_20261211/`。旧 `blind_replay/` 与 `blind_replay_model_v2/` 仍是历史子池产物，**不是** FULL12 结果。\n\n**2026-10-29 长任务历史入口**：[核心计划执行补充 L00–L14](plans/CORE_PLAN_EXECUTION_SUPPLEMENT_20261029.md)与[DeepSeek Harness 长任务提示词](handoffs/long_run_20261029/DEEPSEEK_GOAL_PROMPT.md)。综合核心方案已新增 §21；该入口保留其他长任务的历史安排，不替代本次 WPB5 专项计划。
 
 1. [综合核心方案 v3.0](../../核心文件/电解液排序稳定性-综合核心方案-v3.0.md)：研究问题、WP0–WP6、科学边界与验收设计。
 2. [历史行动快照：计划.md](../计划.md)：保留 2026-10-24 的阶段与行动记录；其中数字不能当实时状态，也不替代本页标出的 WPB5-FULL12 专项计划。
