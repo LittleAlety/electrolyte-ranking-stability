@@ -285,14 +285,8 @@ def _fields_of(rows: list[dict]) -> list[str]:
 
 
 
-def write_outputs(rows: list[dict], run_root=None) -> None:
-    paths = target_pool_paths(run_root)
-    paths["dir"].mkdir(parents=True, exist_ok=True)
-    fields = _fields_of(rows)
-    with paths["csv"].open("w", encoding="utf-8", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields, lineterminator="\n")
-        w.writeheader()
-        w.writerows(rows)
+def target_index(rows: list[dict], run_root=None) -> dict:
+    """The index document; pure (no writes), shared by CLI and D4 helpers."""
     index = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "inputs": {str(LABELS.relative_to(REPO)): _sha256(LABELS)},
@@ -338,6 +332,18 @@ def write_outputs(rows: list[dict], run_root=None) -> None:
         index["layout"] = {"target_pool": RUN_TARGET_POOL,
                            "learner_view": RUN_LEARNER,
                            "evaluator_truth": RUN_TRUTH}
+    return index
+
+
+def write_outputs(rows: list[dict], run_root=None) -> None:
+    paths = target_pool_paths(run_root)
+    paths["dir"].mkdir(parents=True, exist_ok=True)
+    fields = _fields_of(rows)
+    with paths["csv"].open("w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=fields, lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+    index = target_index(rows, run_root)
     paths["index"].write_text(json.dumps(index, ensure_ascii=False, indent=2) + "\n",
                               encoding="utf-8", newline="\n")
     if run_root is not None:
