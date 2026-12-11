@@ -7,7 +7,7 @@
 **2026-12-11 WPB5 当前执行入口**：[WPB5-FULL12 执行计划](WPB5_FULL12_EXECUTION_PLAN_20261211.md)。该文件目前是 D0 计划，尚未执行回放；标签基线为 WP2-STRICT-48 的 48/48 结案结果。旧 `blind_replay/` 与 `blind_replay_model_v2/` 仍是历史子池产物，不是 FULL12 结果。\n\n**2026-10-29 长任务历史入口**：[核心计划执行补充 L00–L14](plans/CORE_PLAN_EXECUTION_SUPPLEMENT_20261029.md)与[DeepSeek Harness 长任务提示词](handoffs/long_run_20261029/DEEPSEEK_GOAL_PROMPT.md)。综合核心方案已新增 §21；该入口保留其他长任务的历史安排，不替代本次 WPB5 专项计划。
 
 1. [综合核心方案 v3.0](../../核心文件/电解液排序稳定性-综合核心方案-v3.0.md)：研究问题、WP0–WP6、科学边界与验收设计。
-2. [现行执行入口：计划.md](../计划.md)：当前阶段与行动组织；其中数字明确属于 2026-10-24 快照，不能当实时状态。
+2. [历史行动快照：计划.md](../计划.md)：保留 2026-10-24 的阶段与行动记录；其中数字不能当实时状态，也不替代本页标出的 WPB5-FULL12 专项计划。
 3. [四态恢复目标](handoffs/four_state_recovery_20261023/GOAL.md)与[机器可读契约](handoffs/four_state_recovery_20261023/recovery_contract.json)：恢复任务的规则、预算和停止边界。
 4. [DOL/EC 生产覆盖计划](handoffs/four_state_recovery_20261023/DOL_EC_PRODUCTION_COVERAGE_PLAN_20261027.md)：当前专题路线。结合登记配置、实际代码、包和授权核对，不能仅凭计划文字提交。
 5. 查看下方“真实进度入口”，再决定执行什么。专题报告中的“尚未登记”“未提交”等是报告时点结论，可能已被后续执行改变。
