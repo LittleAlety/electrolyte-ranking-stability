@@ -27,6 +27,7 @@ PROBES = {
     "input_provenance": ["_probe_input_line.py"],
     "evidence_pins": ["_probe_pins.py"],
     "separation_gap": ["_probe_separation_gap.py"],
+    "extra_pins": ["_probe_extra_pins.py"],
     "git_immutability": ["_probe_git_immutability.py"],
 }
 

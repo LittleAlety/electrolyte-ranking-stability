@@ -65,10 +65,6 @@ def collect() -> dict:
             entries[rel] = record(p)
         else:
             entries[rel] = {"__missing_file__": True}
-    for rel in TARGET_DIRS + TARGET_FILES:
-        if rel in entries:
-            continue
-        entries[rel] = {"__missing__": True}
     return entries
 
 
@@ -103,7 +99,9 @@ def verify() -> int:
         print(f"MISSING BASELINE: {OUT}")
         return 2
     base = json.loads(OUT.read_text(encoding="utf-8"))
-    expected = base["entries"]
+    # directory keys may carry a placeholder entry (they are dirs, not files);
+    # only entries with a real sha256 are pinned files.
+    expected = {k: v for k, v in base["entries"].items() if "sha256" in v}
     current = collect()
     added = sorted(set(current) - set(expected))
     removed = sorted(set(expected) - set(current))

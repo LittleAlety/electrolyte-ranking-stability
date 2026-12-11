@@ -81,7 +81,8 @@ RUN_ROOT_CHECKS = (
     ("truth_not_embedded", "truth files hash-match manifest; manifest embeds no truth rows"),
     ("protocol_frozen", "models/features/hyperparams/repeats/budget/acquisition match frozen contract"),
     ("outputs_pending_or_consistent", "knn_v1/model_v2 absent (pending D5/D6) or row-count/hash consistent"),
-    ("check_read_only", "validation performed no write (mtime/size unchanged)"),
+    ("check_read_only", "validation performed no write (sha256/size/mtime unchanged)"),
+    ("strict48_baseline_pinned", "WP2-STRICT-48 commit + acceptance report/gates hashes recompute, 48/48 all gates ok"),
 )
 
 
@@ -95,6 +96,10 @@ def target_pool_paths(run_root=None) -> dict:
             "index": root / RUN_TARGET_INDEX}
 
 EH_TO_EV = 27.211386245988
+
+#: The WP2-STRICT-48 commit at which the ensemble reached 48/48 with all 15
+#: acceptance gates green.  Recorded verbatim so the baseline is `git show`-able.
+STRICT48_COMMIT = "ffb84ddf4dfa9e6b11e4225f07c963f6975f64d8"
 
 #: v3.0 §13.1 contract:
 #:   task A  -- S_f  = Gox_free_ensemble   = G_ens(M+) - G_ens(M)
@@ -557,6 +562,10 @@ def build_manifest(rows: list[dict], root: Path, inputs: dict[str, str]) -> dict
             "label_source": _rel(LABELS),
             "protocol": "wB97X-D4 def2-TZVPD SMD(MeCN) protocol_version 1.3",
             "temperature_k": EXPECTED_TEMP_K,
+            # (2026-12-11) The scientific baseline this run rests on must be
+            # pinned by the GENERATOR, not hand-added afterwards: the manifest is
+            # rewritten wholesale on every run, so an out-of-band edit is lost.
+            "wp2_strict48_baseline": _strict48_baseline(),
             "retrospective_boundary": ("retrospective learner-blind replay: the "
                                        "12 labels are already measured and the "
                                        "researchers know them; this is NOT a "
@@ -645,12 +654,58 @@ def build_manifest(rows: list[dict], root: Path, inputs: dict[str, str]) -> dict
     }
 
 
+def _strict48_baseline() -> dict:
+    """Pin the WP2-STRICT-48 scientific baseline by recomputing its hashes.
+
+    Fail-closed: if the acceptance artifacts are absent the returned dict carries
+    ``available: False`` and the ``strict48_baseline_pinned`` check fails.  The
+    commit id is the 48/48 green commit and is recorded verbatim so a reader can
+    ``git show`` it.
+    """
+    rec = REPO / "outputs" / "physics_completion" / "recovery" / "strict48_v2"
+    report = rec / "strict48_acceptance_report.md"
+    gates = rec / "strict48_acceptance_gates.json"
+    out = {
+        "commit": STRICT48_COMMIT,
+        "acceptance_report": _rel(report),
+        "acceptance_gates": _rel(gates),
+        "accepted_states": None,
+        "expected_states": None,
+        "all_gates_ok": None,
+        "available": False,
+        "note": ("48/48 accepted; this run's A/B labels are derived from the "
+                 "same ledger version"),
+    }
+    if not (report.is_file() and gates.is_file()):
+        return out
+    out["acceptance_report_sha256"] = _sha256(report)
+    out["acceptance_gates_sha256"] = _sha256(gates)
+    try:
+        g = json.loads(gates.read_text(encoding="utf-8"))
+        out["accepted_states"] = g.get("achieved")
+        out["expected_states"] = g.get("expected")
+        out["all_gates_ok"] = g.get("all_ok")
+        out["available"] = True
+    except (ValueError, OSError):
+        return out
+    return out
+
+
 def _snapshot(root: Path) -> dict:
+    """Content-addressed snapshot: sha256 is the identity, size/mtime are metadata.
+
+    (2026-12-11, audit F-B3) This used to record only ``[size, mtime_ns]``.  A
+    same-size rewrite inside the same mtime granularity would have passed the
+    read-only check while changing the bytes -- and, conversely, the project's own
+    tests touch these files (write + restore), so an mtime-only comparison both
+    under- and over-reports.  sha256 makes "unchanged" mean unchanged.
+    """
     out = {}
     for p in sorted(root.rglob("*")):
         if p.is_file():
             st = p.stat()
-            out[_rel(p)] = [st.st_size, st.st_mtime_ns]
+            out[_rel(p)] = [st.st_size, st.st_mtime_ns,
+                            hashlib.sha256(p.read_bytes()).hexdigest()]
     return out
 
 
@@ -713,12 +768,21 @@ def validate_run_root(run_root) -> dict:
         if not p.is_file():
             learner_bad.append("%s missing" % task)
             continue
-        header = p.read_text(encoding="utf-8").splitlines()[0].split(",")
-        forbidden = {c for c in header
-                     if c in ("true_ev", "true_label_ev", "label_S_f_ev",
-                              "label_D_coord_ev", "label_S_Li_ev")}
-        if forbidden:
-            learner_bad.append("%s leaks %s" % (task, sorted(forbidden)))
+        header = [c.strip() for c in
+                  p.read_text(encoding="utf-8").splitlines()[0].split(",")]
+        # (2026-12-11, audit F-B2) This was a BLACKLIST of five known truth
+        # column names, so renaming the leak to `truth`/`y`/`label` would have
+        # passed while shipping the answers.  Inverted to an ALLOWLIST: the
+        # learner view may carry the molecule name plus the declared label-free
+        # X0 features and nothing else.  An unknown column is a failure, not a
+        # pass -- fail-closed by construction.
+        allowed = {"name"} | set(FEATURE_COLUMNS)
+        unknown = [c for c in header if c not in allowed]
+        if unknown:
+            learner_bad.append("%s has non-allowlisted column(s) %s"
+                               % (task, unknown))
+        if "name" not in header:
+            learner_bad.append("%s missing the name column" % task)
     truth_ok = True
     for task in ("A", "B"):
         p = root / RUN_TRUTH[task]
@@ -739,6 +803,33 @@ def validate_run_root(run_root) -> dict:
                 if k in (manifest or {})]
     add("truth_not_embedded", truth_hashes_ok and not embedded,
         "hashes_ok=%s embedded=%s" % (truth_hashes_ok, embedded))
+
+    # (2026-12-11, audit F-B5) ``wp2_strict48_baseline`` was ADDED to the manifest
+    # but no check ever recomputed its two hashes, so the scientific baseline the
+    # whole run rests on was pinned in name only.  Verify it here.
+    sb = (manifest or {}).get("B_scientific_contract", {}).get(
+        "wp2_strict48_baseline", {})
+    strict48_problems = []
+    if not sb:
+        strict48_problems.append("wp2_strict48_baseline missing")
+    else:
+        for key in ("acceptance_report", "acceptance_gates"):
+            rel = sb.get(key)
+            want = sb.get(key + "_sha256")
+            if not rel or not want:
+                strict48_problems.append("%s not pinned" % key)
+                continue
+            fp = Path(rel)
+            if not fp.is_file():
+                strict48_problems.append("%s file missing: %s" % (key, rel))
+            elif _sha256(fp) != want:
+                strict48_problems.append("%s hash mismatch" % key)
+        if sb.get("accepted_states") != sb.get("expected_states"):
+            strict48_problems.append("accepted != expected")
+        if sb.get("all_gates_ok") is not True:
+            strict48_problems.append("all_gates_ok is not true")
+    add("strict48_baseline_pinned", not strict48_problems,
+        "problems=%s" % (strict48_problems[:3] or "none"))
 
     e = (manifest or {}).get("E_protocol", {})
     fc = _formal_contract()
@@ -778,7 +869,8 @@ def validate_run_root(run_root) -> dict:
         "pending=%s bad=%s" % (pending, bad_outputs[:5]))
 
     after = _snapshot(root) if root.is_dir() else {}
-    add("check_read_only", before == after, "snapshot unchanged")
+    add("check_read_only", before == after,
+        "snapshot unchanged (content-addressed)")
 
     problems = ["%s: %s" % (c["id"], c["detail"])
                 for c in checks if not c["ok"]]
