@@ -23,6 +23,7 @@ import sys as _reorg_sys
 _reorg_sys.path.insert(0, str(_ReorgPath(__file__).resolve().parents[1]))
 import _paths  # noqa: F401,E402  (仓库根 + scripts/production/* 注册到 sys.path)
 
+import hashlib
 import math
 
 import numpy as np
@@ -67,8 +68,18 @@ def ridge_predict(features, visible, labels, query) -> np.ndarray:
 
 
 def krr_predict(features, visible, labels, query) -> np.ndarray:
-    """Kernel ridge regression with the frozen RBF kernel."""
-    X = features
+    """Kernel ridge regression with the frozen RBF kernel.
+
+    Features are standardised by the VISIBLE rows only, exactly like
+    ``ridge_predict``.  (2026-12-11) The kernel used to be evaluated on the RAW
+    descriptors: with gamma=1/12 and raw magnitudes (mw~100, tpsa~50, ...) the
+    squared distance ran from 44 to 13354, so 47/55 molecule pairs scored below
+    1e-12, median 6e-49, max 0.026 -- the kernel was numerically diagonal and the
+    "kernel" model was effectively 1-nearest-neighbour.  Standardising the same
+    rows gives median 0.118 / max 0.890, i.e. a kernel that actually compares
+    molecules.  gamma/lambda/noise stay frozen.
+    """
+    X = _standardise(features, visible)
     K = _rbf(X[visible], X[visible])
     y = np.asarray([labels[j] for j in visible], dtype=float)
     n = len(visible)
@@ -78,13 +89,68 @@ def krr_predict(features, visible, labels, query) -> np.ndarray:
 
 
 def gpr_predict(features, visible, labels, query) -> np.ndarray:
-    """Gaussian-process posterior mean with frozen RBF hyper-parameters."""
-    X = features
+    """Gaussian-process posterior mean with frozen RBF hyper-parameters.
+
+    Same visible-only standardisation as ``krr_predict`` (see the note there);
+    noise and gamma remain the frozen constants.
+    """
+    X = _standardise(features, visible)
     K = _rbf(X[visible], X[visible]) + GPR_NOISE * np.eye(len(visible))
     y = np.asarray([labels[j] for j in visible], dtype=float)
     alpha = np.linalg.solve(K, y)
     Kq = _rbf(X[query], X[visible])
     return Kq @ alpha
+
+
+def kernel_diagnostics(features, visible=None, *, raw: bool = False) -> dict:
+    """Preflight check that the frozen RBF kernel still discriminates molecules.
+
+    A kernel whose off-diagonal values are all ~0 is a nearest-neighbour lookup
+    wearing a kernel's clothes: ``K + lambda*I`` is then diagonal, every query
+    is predicted from a single row, and the "kernel" model carries no more
+    information than 1-NN.  Measuring this BEFORE a replay is what turns that
+    from an invisible modelling error into a recorded fact.
+
+    ``raw=True`` reproduces the historical defect (no standardisation) so a
+    regression test can prove the preflight actually catches it.
+    """
+    X = np.asarray(features, dtype=float)
+    idx = list(range(len(X))) if visible is None else list(visible)
+    Z = X[idx] if raw else _standardise(X, idx)
+    n = len(Z)
+    if n < 2:
+        return {"n_rows": n, "pairs": 0, "degenerate": False,
+                "note": "fewer than 2 rows: nothing to compare"}
+    d2 = (np.sum(Z * Z, axis=1)[:, None] + np.sum(Z * Z, axis=1)[None, :]
+          - 2.0 * (Z @ Z.T))
+    d2 = np.maximum(d2, 0.0)
+    iu = np.triu_indices(n, 1)
+    off = d2[iu]
+    k = np.exp(-RBF_GAMMA * off)
+    return {
+        "n_rows": n,
+        "pairs": int(len(k)),
+        "gamma": RBF_GAMMA,
+        "sq_dist_min": float(off.min()),
+        "sq_dist_max": float(off.max()),
+        "kernel_median": float(np.median(k)),
+        "kernel_max": float(k.max()),
+        "pairs_below_1e_12": int((k < 1e-12).sum()),
+        "degenerate": bool((k < 1e-12).mean() > 0.5),
+    }
+
+
+def assert_kernel_usable(features, visible=None, *, raw: bool = False) -> dict:
+    """Fail closed when the kernel is numerically degenerate."""
+    diag = kernel_diagnostics(features, visible, raw=raw)
+    if diag.get("degenerate"):
+        raise ValueError(
+            "RBF kernel is degenerate: %d/%d pairs below 1e-12 "
+            "(median %.3e). The model would be a nearest-neighbour lookup, "
+            "not a kernel method -- refusing to run."
+            % (diag["pairs_below_1e_12"], diag["pairs"],
+               diag["kernel_median"]))
+    return diag
 
 
 #: the frozen contract: every entry maps a NAME to a real executable
@@ -125,10 +191,30 @@ def model_contract(name: str, n_features: int) -> dict:
 
 
 #: frozen bootstrap contract for the model-driven acquisition (see run_wp5_AB_replay
-#: ACQ_VERSION): the replicate count and the seed derivation are constants, never
-#: tuned per replay.
+#: ACQ_VERSION): the replicate count and the seed-derivation RULE are constants,
+#: never tuned per replay.
 ACQ_BOOTSTRAP_REPLICATES = 8
+
+#: (2026-12-11) This used to be the ONE seed handed to every bootstrap call.
+#: ``np.random.default_rng(seed)`` restarts from the same state each time, so all
+#: 20 repeats and every budget step drew the SAME resample indices -- the
+#: replicates were not independent evidence, they were one resample repeated.
+#: The constant now only SALTS the derivation; the effective seed comes from
+#: ``bootstrap_seed_for(...)`` which mixes repeat, step (n_visible), model and
+#: task.  Frozen before any FULL12 run, so it cannot be tuned on outcomes.
 ACQ_BOOTSTRAP_SEED = 20261022
+
+
+def bootstrap_seed_for(task: str, repeat: int, model: str, n_visible: int,
+                       salt: int = ACQ_BOOTSTRAP_SEED) -> int:
+    """Deterministic per-(task, repeat, model, step) bootstrap seed.
+
+    Same arguments always give the same seed (reproducible), and any change of
+    repeat / n_visible / model / task gives a different one (independent draws).
+    """
+    key = "acq-bootstrap|%s|r%d|%s|n%d|s%d" % (task, int(repeat), model,
+                                               int(n_visible), int(salt))
+    return int.from_bytes(hashlib.sha256(key.encode("utf-8")).digest()[:8], "big")
 
 
 def bootstrap_predictions(features, visible, labels, query, model,
@@ -143,6 +229,11 @@ def bootstrap_predictions(features, visible, labels, query, model,
     """
     if model not in PREDICTORS:
         raise ValueError("unknown formal predictor %r" % (model,))
+    if seed is None:
+        # ``np.random.default_rng(None)`` draws from OS entropy, which would make
+        # a replay irreproducible.  A caller with no context falls back to the
+        # frozen salt instead -- deterministic, never silently random.
+        seed = ACQ_BOOTSTRAP_SEED
     vis = list(visible)
     if len(vis) < 2:
         # a single visible row cannot be resampled meaningfully: every

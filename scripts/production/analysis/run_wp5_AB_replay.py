@@ -177,17 +177,34 @@ def _pool(task: str, admission: str = "qc_complete_pair") -> tuple[list[list[flo
 
 
 def _leg_cost(name: str, state: str) -> float | None:
-    """Measured core_hours for one molecule+state leg; None -> MISSING."""
+    """Measured, COMPLETE core_hours for one molecule+state leg; None -> MISSING.
+
+    (2026-12-11) This used to fall back to ``hpc_core_hours`` whenever
+    ``core_hours`` was blank.  For DEC, ``M_plus``/``LiM_plus`` carry
+    ``cost_status=incomplete`` with only the HPC segment measured (17.21 /
+    17.45 CH): the local Opt/NumFreq wall time is unknown.  Falling back turned
+    a partial measurement into a complete-looking total, and a subsequent
+    "active learning saved X core-hours" claim would have been built on it.
+
+    Rule: a leg is usable as cost evidence ONLY when its ``cost_status`` is
+    ``complete`` AND it carries a measured value.  Everything else is MISSING
+    (``None``) -- never 0, never a partial carried silently.
+    """
     cache = getattr(_leg_cost, "_cache", None)
     if cache is None:
         cache = {}
         for r in _read(COST):
             key = (r.get("name"), r.get("state"))
-            for col in ("core_hours", "hpc_core_hours"):
-                v = _f(r.get(col))
-                if v is not None:
-                    cache.setdefault(key, v)
-                    break
+            status = (r.get("cost_status") or "").strip().lower()
+            if status != "complete":
+                # record the refusal so a caller cannot mistake absence for zero
+                cache.setdefault(key, None)
+                continue
+            v = _f(r.get("core_hours"))
+            if v is None:
+                cache.setdefault(key, None)
+                continue
+            cache.setdefault(key, v)
         _leg_cost._cache = cache
     return cache.get((name, state))
 
@@ -260,7 +277,8 @@ class Acquirer:
     """Baseline acquisition on label-free features + VISIBLE labels only."""
 
     def __init__(self, features, visible, y_vis, baseline, rng, *,
-                 acq_version: str = DEFAULT_ACQ_VERSION, model: str = ""):
+                 acq_version: str = DEFAULT_ACQ_VERSION, model: str = "",
+                 bootstrap_seed: int | None = None):
         self.features = features
         self.visible = list(visible)
         self.y_vis = list(y_vis)
@@ -270,6 +288,10 @@ class Acquirer:
             raise ValueError("unknown acquisition version %r" % (acq_version,))
         self.acq_version = acq_version
         self.model = model
+        # (2026-12-11) the bootstrap resample must differ per repeat AND per
+        # acquisition step; a single global seed made every repeat reuse the
+        # same indices.  The caller derives it from (task, repeat, model, step).
+        self.bootstrap_seed = bootstrap_seed
         # the acquirer states what drives it; under knn_v1 it is NOT the model
         self.acquisition_model = acquisition_identity(
             baseline, model or "unset", acq_version)[0]
@@ -312,7 +334,8 @@ class Acquirer:
         import wp5_formal_models as _fmodels
         labels = {i: self.y_vis[k] for k, i in enumerate(self.visible)}
         return _fmodels.model_acquisition_scores(
-            self.features, self.visible, labels, list(query), self.model)
+            self.features, self.visible, labels, list(query), self.model,
+            seed=self.bootstrap_seed)
 
     def next_index(self):
         unl = self._unlabeled()
@@ -443,6 +466,16 @@ def _predict(features, y, visible, n, model=LEGACY_MODEL):
         neigh = [j for _, j in dists[:k]]
         preds[i] = statistics.fmean(y[j] for j in neigh)
     return preds
+
+
+def _bootstrap_seed_for(task, repeat, model, n_visible):
+    """Per-(task, repeat, model, step) bootstrap seed -- frozen, never tuned.
+
+    Kept as a thin wrapper so the replay never has to import the formal-models
+    module at top level (it is imported lazily inside the model paths).
+    """
+    import wp5_formal_models as _fm
+    return _fm.bootstrap_seed_for(task, repeat, model, n_visible)
 
 
 def _predict_formal(features, y, visible, n, model):
@@ -605,7 +638,9 @@ def replay_one(task, baseline, repeat, model=LEGACY_MODEL,
         if len(visible) >= n:
             break
         acq = Acquirer(X, visible, [y[i] for i in visible], baseline, rng,
-                       acq_version=acq_version, model=model)
+                       acq_version=acq_version, model=model,
+                       bootstrap_seed=_bootstrap_seed_for(
+                           task, repeat, model, len(visible)))
         chosen = acq.next_index()
         acq._assert_blind()
         if chosen is None or chosen in set(visible):

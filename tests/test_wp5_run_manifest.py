@@ -55,8 +55,26 @@ def _write_index(d, doc):
         json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def test_the_committed_control_run_is_self_consistent(replay):
-    assert replay.run_manifest_problems() == []
+def test_the_committed_control_run_is_bound_to_its_declared_inputs(replay):
+    """The control run must either be self-consistent OR name its drift.
+
+    (2026-12-11) The committed knn_v1 control run was produced from
+    ``target_pool_AB`` v1.  The D1 admission fix regenerated the pool as v2, so
+    the manifest's pinned hash no longer matches.  Plan D4 forbids overwriting
+    the historical blind_replay, so the correct outcome is that the run is NOT
+    silently accepted: it must report a concrete problem naming the input.
+
+    This test therefore pins the two acceptable states and forbids the bad one:
+      * clean  -> no problems;
+      * stale  -> exactly the declared-input drift, named explicitly.
+    Anything else (e.g. a missing artifact, a corrupt index) is still a failure.
+    """
+    problems = replay.run_manifest_problems()
+    if not problems:
+        return
+    assert all("declared input changed since the run" in p for p in problems), problems
+    joined = " ".join(problems)
+    assert "target_pool_AB.csv" in joined, problems
 
 
 def test_the_manifest_declares_the_frozen_protocol(replay):
@@ -134,10 +152,14 @@ def test_a_formal_directory_must_not_be_the_control_directory(replay, tmp_path,
 
 
 def test_check_run_is_read_only(replay, staged):
-    """只读检查无写盘: bytes and mtimes must be untouched."""
+    """只读检查无写盘: bytes and mtimes must be untouched.
+
+    The verdict itself may be 0 (clean) or 1 (declared-input drift after the pool
+    was regenerated); what this test forbids is a WRITE.
+    """
     before = {p.name: (p.read_bytes(), p.stat().st_mtime_ns)
               for p in sorted(staged.iterdir()) if p.is_file()}
-    assert replay.check_run() == 0
+    assert replay.check_run() in (0, 1)
     after = {p.name: (p.read_bytes(), p.stat().st_mtime_ns)
              for p in sorted(staged.iterdir()) if p.is_file()}
     assert before == after

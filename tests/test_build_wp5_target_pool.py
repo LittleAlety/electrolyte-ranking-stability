@@ -41,23 +41,89 @@ def test_labels_come_from_the_final_production_ledger():
     assert abs(got - expect) < 1e-9
 
 
-def test_acceptance_provenance_is_kept_never_dropped():
-    """Non-accepted pairs stay in the pool with their status visible."""
+def test_acceptance_provenance_is_kept_never_dropped(monkeypatch, tmp_path):
+    """Non-accepted rows stay in the pool with their status visible.
+
+    The real ledger now reads 48/48 accepted, so there is no longer a natural
+    non-complete row to inspect.  The rule still has to hold, so it is pinned on
+    a SYNTHETIC ledger: one free leg turned ``limited`` must produce a kept row
+    whose ``qc_complete_pair`` is False and whose admission columns show it.
+    """
     m = _m()
+    labels = list(csv.DictReader(m.LABELS.open(encoding="utf-8")))
+    for r in labels:
+        if r["name"] == "DMC" and r["state"] == "M":
+            r["acceptance_status"] = "limited"
+    synth = tmp_path / "labels.csv"
+    with synth.open("w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(labels[0].keys()), lineterminator="\n")
+        w.writeheader()
+        w.writerows(labels)
+    monkeypatch.setattr(m, "LABELS", synth)
+
     rows = m.build_rows()
-    qc_pairs = [r for r in rows if r["qc_complete_pair"] == "True"]
-    non = [r for r in rows if r["qc_complete_pair"] != "True"]
-    assert len(qc_pairs) >= 10          # 34/48 accepted -> most pairs complete
-    assert non, "non-complete pairs must be KEPT, not silently dropped"
-    for r in non:
-        assert r["hi_acceptance"] or r["lo_acceptance"]
-        assert (r["hi_acceptance"] != "accepted" or r["lo_acceptance"] != "accepted")
+    kept = [r for r in rows if r["name"] == "DMC"]
+    assert kept, "the affected molecule must NOT be dropped from the pool"
+    b_row = next(r for r in rows if r["task"] == "B" and r["name"] == "DMC")
+    assert b_row["qc_complete_pair"] == "False"
+    assert "M=limited" in b_row["admission_statuses"]
+
+
+def test_B_admission_requires_all_four_states(monkeypatch, tmp_path):
+    """Li legs accepted but a free leg limited -> B must NOT be confirmatory."""
+    m = _m()
+    labels = list(csv.DictReader(m.LABELS.open(encoding="utf-8")))
+    for r in labels:
+        if r["name"] == "EC" and r["state"] == "M_plus":
+            r["acceptance_status"] = "limited"
+    synth = tmp_path / "labels.csv"
+    with synth.open("w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(labels[0].keys()), lineterminator="\n")
+        w.writeheader()
+        w.writerows(labels)
+    monkeypatch.setattr(m, "LABELS", synth)
+
+    rows = m.build_rows()
+    a_row = next(r for r in rows if r["task"] == "A" and r["name"] == "EC")
+    b_row = next(r for r in rows if r["task"] == "B" and r["name"] == "EC")
+    assert a_row["qc_complete_pair"] == "False"
+    assert b_row["qc_complete_pair"] == "False"
+    # the Li-only view would have called B complete -- prove it is not used
+    assert b_row["hi_acceptance"] == "accepted"
+    assert b_row["lo_acceptance"] == "accepted"
+
+
+def test_malformed_ledger_fails_closed(monkeypatch, tmp_path):
+    """Duplicate rows / NaN / missing state must refuse, never emit a pool."""
+    m = _m()
+    good = list(csv.DictReader(m.LABELS.open(encoding="utf-8")))
+    fields = list(good[0].keys())
+
+    cases = {
+        "duplicate": good + [dict(good[0])],
+        "nan": [{**r, "g_ensemble_eh": "nan"} if i == 0 else r
+                for i, r in enumerate(good)],
+        "missing_state": [r for r in good
+                          if not (r["name"] == "AN" and r["state"] == "M_plus")],
+    }
+    for label, rows in cases.items():
+        synth = tmp_path / ("%s.csv" % label)
+        with synth.open("w", encoding="utf-8", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=fields, lineterminator="\n")
+            w.writeheader()
+            w.writerows(rows)
+        monkeypatch.setattr(m, "LABELS", synth)
+        try:
+            m.build_rows()
+        except SystemExit:
+            continue
+        raise AssertionError("%s ledger should have been refused" % label)
 
 
 def test_pool_label_is_not_the_legacy_demo():
     m = _m()
     rows = m.build_rows()
-    assert all(r["pool_label"] == "wp5_AB_target_pool_v1" for r in rows)
+    assert all(r["pool_label"] == "wp5_AB_target_pool_v2" for r in rows)
     # and the two pools must never be confused:
     assert m.OUT_CSV.name == "target_pool_AB.csv"
 

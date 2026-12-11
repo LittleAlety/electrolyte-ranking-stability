@@ -33,6 +33,7 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -56,6 +57,25 @@ TASKS = {
     "B": ("LiM_2plus", "LiM_plus"),
 }
 
+#: (2026-12-11) A task's admission is the pair it predicts; task B is NOT.
+#: B predicts ``shift = S_Li - S_f`` and restores ``S_Li = S_f + shift``, so the
+#: free leg of every molecule is part of B's label construction.  Admitting a B
+#: row on the two Li states alone let a molecule whose free legs are limited
+#: through as "confirmatory" while its restored S_Li silently inherited an
+#: unaccepted S_f.  B therefore requires ALL FOUR states to be accepted.
+REQUIRED_STATES = {
+    "A": ("M_plus", "M"),
+    "B": ("LiM_2plus", "LiM_plus", "M_plus", "M"),
+}
+
+#: The identity ``S_Li == S_f + D_coord`` is exact up to floating point; a row
+#: that violates it means the three labels were not derived from one ledger.
+IDENTITY_TOL_EV = 1e-9
+
+#: Frozen label producers: B's S_f must be the SAME quantity as A's S_f, so the
+#: two legs may not come from different protocol/temperature generations.
+EXPECTED_TEMP_K = "298.15"
+
 
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -68,9 +88,68 @@ def _f(v):
         return None
 
 
+def _validate_labels(labels: list[dict]) -> None:
+    """Fail closed on a malformed ledger: never emit a partially-usable pool.
+
+    Every condition here was silently tolerated before, and each one can turn an
+    unaccepted or ambiguous state into a "confirmatory" label:
+
+    * duplicate (name, state)   -- two rows disagree about one label;
+    * missing state             -- the difference would fall back to None and
+                                   the row would vanish instead of failing;
+    * NaN/Inf g_ensemble_eh     -- propagates into every downstream metric;
+    * empty acceptance_status   -- cannot be compared against "accepted";
+    * protocol/temperature drift-- A's S_f and B's S_f would not be comparable.
+    """
+    seen: set[tuple[str, str]] = set()
+    dups: list[tuple[str, str]] = []
+    states_by_mol: dict[str, set[str]] = {}
+    problems: list[str] = []
+
+    for r in labels:
+        name = (r.get("name") or "").strip()
+        state = (r.get("state") or "").strip()
+        if not name or not state:
+            problems.append("row without name/state")
+            continue
+        key = (name, state)
+        if key in seen:
+            dups.append(key)
+        seen.add(key)
+        states_by_mol.setdefault(name, set()).add(state)
+
+        g = _f(r.get("g_ensemble_eh"))
+        if g is None:
+            problems.append("%s|%s: g_ensemble_eh not numeric (%r)"
+                            % (name, state, r.get("g_ensemble_eh")))
+        elif not math.isfinite(g):
+            problems.append("%s|%s: g_ensemble_eh not finite (%r)"
+                            % (name, state, g))
+        if not (r.get("acceptance_status") or "").strip():
+            problems.append("%s|%s: empty acceptance_status" % (name, state))
+        temp = (r.get("temp_k") or "").strip()
+        if temp and temp != EXPECTED_TEMP_K:
+            problems.append("%s|%s: temp_k=%s (expected %s)"
+                            % (name, state, temp, EXPECTED_TEMP_K))
+
+    if dups:
+        problems.append("duplicate (name, state): %s" % sorted(set(dups))[:5])
+    for name, states in sorted(states_by_mol.items()):
+        missing = [s for s in ("M", "M_plus", "LiM_plus", "LiM_2plus")
+                   if s not in states]
+        if missing:
+            problems.append("%s: missing state(s) %s" % (name, missing))
+
+    if problems:
+        raise SystemExit(
+            "REFUSING to build the A/B pool -- the label ledger is not "
+            "fail-closed clean:\n  - " + "\n  - ".join(problems[:20]))
+
+
 def build_rows() -> list[dict]:
     with LABELS.open(encoding="utf-8") as fh:
         labels = list(csv.DictReader(fh))
+    _validate_labels(labels)
     by_key = {(r["name"], r["state"]): r for r in labels}
 
     def _g(name, state):
@@ -78,6 +157,10 @@ def build_rows() -> list[dict]:
         return _f(row.get("g_ensemble_eh")) if row else None
 
     def _pair_ok(name, hi_state, lo_state):
+        """Legacy two-leg view; kept for the provenance columns.
+
+        This is NOT the admission rule any more -- see ``REQUIRED_STATES``.
+        """
         hi = by_key.get((name, hi_state))
         lo = by_key.get((name, lo_state))
         if not hi or not lo:
@@ -86,6 +169,17 @@ def build_rows() -> list[dict]:
               and lo.get("acceptance_status") == "accepted")
         return ok, hi.get("limitation_reason", ""), lo.get("limitation_reason", "")
 
+    def _admission(name, task):
+        """All states that the task's label construction depends on must be accepted."""
+        required = REQUIRED_STATES[task]
+        statuses = {}
+        for state in required:
+            row = by_key.get((name, state))
+            if row is None:
+                return False, statuses
+            statuses[state] = row.get("acceptance_status", "")
+        return all(v == "accepted" for v in statuses.values()), statuses
+
     rows = []
     for task, (hi_state, lo_state) in TASKS.items():
         for name in sorted({r["name"] for r in labels}):
@@ -93,13 +187,19 @@ def build_rows() -> list[dict]:
             if g_hi is None or g_lo is None:
                 continue
             ok, hi_lim, lo_lim = _pair_ok(name, hi_state, lo_state)
+            admitted, statuses = _admission(name, task)
             base = {
                 "task": task, "name": name,
                 "hi_acceptance": by_key[(name, hi_state)]["acceptance_status"],
                 "lo_acceptance": by_key[(name, lo_state)]["acceptance_status"],
                 "hi_limitation": hi_lim, "lo_limitation": lo_lim,
-                "qc_complete_pair": str(ok),
-                "pool_label": "wp5_AB_target_pool_v1",
+                # admission now covers EVERY state the label depends on
+                "qc_complete_pair": str(admitted),
+                "admission_states": ";".join(REQUIRED_STATES[task]),
+                "admission_statuses": ";".join(
+                    "%s=%s" % (s, statuses.get(s, "absent"))
+                    for s in REQUIRED_STATES[task]),
+                "pool_label": "wp5_AB_target_pool_v2",
             }
             if task == "A":
                 base["label_S_f_ev"] = "%.9f" % ((g_hi - g_lo) * EH_TO_EV)
@@ -113,7 +213,7 @@ def build_rows() -> list[dict]:
             base["label_S_Li_ev"] = "%.9f" % s_li
             base["label_D_coord_ev"] = "%.9f" % shift
             base["identity_li_equals_free_plus_shift"] = str(
-                abs(s_li - (s_f + shift)) < 1e-9)
+                abs(s_li - (s_f + shift)) < IDENTITY_TOL_EV)
             rows.append(base)
     return rows
 
@@ -153,9 +253,33 @@ def write_outputs(rows: list[dict]) -> None:
                       "stays separate; MISSING when not traceable)",
             "label_version": "production_ensemble_labels.csv (same version "
                              "as the aggregation step; pinned by input sha256)",
-            "qc_pair_column": "qc_complete_pair marks both-legs-accepted rows; "
-                              "non-complete pairs stay in the pool with their "
+            "qc_pair_column": "qc_complete_pair marks rows where EVERY state the "
+                              "label construction depends on is accepted; "
+                              "non-complete rows stay in the pool with their "
                               "acceptance status visible, never silently dropped",
+            "admission_rule": {
+                "A": list(REQUIRED_STATES["A"]),
+                "B": list(REQUIRED_STATES["B"]),
+                "why_B_needs_four": "B predicts shift = S_Li - S_f and restores "
+                                    "S_Li = S_f + shift, so an unaccepted free "
+                                    "leg would contaminate the restored S_Li",
+            },
+            "fail_closed_checks": [
+                "duplicate (name, state)", "missing state",
+                "non-numeric or non-finite g_ensemble_eh",
+                "empty acceptance_status", "temp_k != %s" % EXPECTED_TEMP_K,
+            ],
+            "identity_tolerance_ev": IDENTITY_TOL_EV,
+            "pool_version": "wp5_AB_target_pool_v2",
+        },
+        "admission_counts": {
+            task: {
+                "rows": sum(1 for r in rows if r["task"] == task),
+                "confirmatory": sum(1 for r in rows
+                                    if r["task"] == task
+                                    and r["qc_complete_pair"] == "True"),
+            }
+            for task in sorted(TASKS)
         },
         "n_rows": len(rows),
     }

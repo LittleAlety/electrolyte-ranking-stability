@@ -35,13 +35,56 @@ def test_task_a_has_no_prerequisite():
 
 
 def test_task_b_prerequisite_covers_the_whole_pool():
+    """24 legs are always paid; the total is MISSING while any leg is incomplete.
+
+    (2026-12-11) DEC's M_plus / LiM_plus carry ``cost_status=incomplete`` (only
+    the HPC segment measured).  The old code fell back to ``hpc_core_hours`` and
+    reported a confident number; the honest answer is that the prerequisite
+    total is not yet traceable.  So: legs == 24 always, hours is None HERE, and
+    a fully-measured ledger still yields a number (tested separately).
+    """
     m = _m()
     legs, hours = m.prerequisite_cost("B")
     n_molecules = len({r["name"] for r in m._read(m.POOL) if r.get("task") == "B"})
     assert n_molecules == 12, n_molecules
     # two free legs (M_tzvpd + M_plus) per molecule, paid once
     assert legs == 2 * n_molecules
-    assert hours is not None and hours > 0
+    incomplete = [n for n in {r["name"] for r in m._read(m.POOL) if r.get("task") == "B"}
+                  if m._leg_cost(n, "M_tzvpd") is None or m._leg_cost(n, "M_plus") is None]
+    if incomplete:
+        assert hours is None, "incomplete legs must keep the total MISSING"
+    else:
+        assert hours is not None and hours > 0
+
+
+def test_partial_measurement_never_becomes_a_complete_total(monkeypatch, tmp_path):
+    """An ``incomplete`` row with hpc_core_hours MUST NOT yield a usable cost.
+
+    This is the DEC regression: core_hours blank, hpc_core_hours 17.21, status
+    incomplete.  Reading the HPC segment as the leg cost would let a later
+    "active learning saved X" claim rest on a partial measurement.
+    """
+    import csv as _csv
+    m = _m()
+    synth = tmp_path / "cost.csv"
+    rows = list(_csv.DictReader(m.COST.open(encoding="utf-8")))
+    for r in rows:
+        if r["name"] == "DEC" and r["state"] == "M_plus":
+            r["core_hours"] = ""
+            r["hpc_core_hours"] = "17.211738"
+            r["cost_status"] = "incomplete"
+    with synth.open("w", encoding="utf-8", newline="") as fh:
+        w = _csv.DictWriter(fh, fieldnames=list(rows[0].keys()), lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+    monkeypatch.setattr(m, "COST", synth)
+    monkeypatch.setattr(m._leg_cost, "_cache", None, raising=False)
+    try:
+        assert m._leg_cost("DEC", "M_plus") is None
+        legs, hours = m.prerequisite_cost("B")
+        assert legs == 24 and hours is None
+    finally:
+        monkeypatch.setattr(m._leg_cost, "_cache", None, raising=False)
 
 
 def test_task_b_query_cost_is_li_only():

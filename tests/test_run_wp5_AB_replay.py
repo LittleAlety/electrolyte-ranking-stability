@@ -36,18 +36,26 @@ def test_task_b_carries_the_free_label_cost():
     前置成本；不能只给后来查询的Li候选附带free成本."  So:
       * the prerequisite covers all 12 molecules x (M_tzvpd + M_plus);
       * a B query adds only its Li legs (A query = its free pair).
+
+    (2026-12-11) ``prereq`` is now ``None`` while any free leg is ``incomplete``
+    (DEC M_plus / LiM_plus have only the HPC segment measured).  The LEG COUNT is
+    still 24 and the MISSING status is the honest answer -- the old assertion
+    ``prereq > 0`` only held because the code silently used the partial value.
     """
     m = _m()
     legs, prereq = m.prerequisite_cost("B")
-    assert legs == 24 and prereq is not None and prereq > 0
+    assert legs == 24
     basis_b, cost_b = m._query_cost("B", "EC")
     li = m._leg_cost("EC", "LiM_plus") + m._leg_cost("EC", "LiM_2plus")
     assert abs(cost_b - li) < 1e-6          # no free legs recharged per query
     # the prerequisite is what makes B expensive -- not the per-query markup
-    free_all = 0.0
-    for name in {r["name"] for r in m._read(m.POOL) if r.get("task") == "B"}:
-        free_all += m._leg_cost(name, "M_tzvpd") + m._leg_cost(name, "M_plus")
-    assert abs(prereq - free_all) < 1e-6
+    names = {r["name"] for r in m._read(m.POOL) if r.get("task") == "B"}
+    free_costs = [m._leg_cost(n, "M_tzvpd") for n in names] + \
+                 [m._leg_cost(n, "M_plus") for n in names]
+    if any(c is None for c in free_costs):
+        assert prereq is None, "incomplete free legs must keep the total MISSING"
+    else:
+        assert prereq is not None and abs(prereq - sum(free_costs)) < 1e-6
 
 
 def test_cost_is_measured_never_assumed():
@@ -106,12 +114,31 @@ def test_acquirer_blindness_negative_test():
 
 
 def test_check_is_read_only_and_detects_drift():
+    """``--check`` must never write, and must REFUSE a stale run.
+
+    (2026-12-11) The committed control run was produced from ``target_pool_AB``
+    v1.  After the D1 admission fix the pool is v2, so the run manifest's pinned
+    input hash no longer matches and ``--check`` correctly reports drift.  That
+    is fail-closed working, not a broken run: the historical artifacts are kept
+    untouched (plan D4 forbids overwriting the old blind_replay), and the new
+    FULL12 runs will live in their own versioned root.
+
+    So the invariant tested here is: check is READ-ONLY, and it refuses exactly
+    when the inputs no longer match.
+    """
     m = _m()
     if m.OUT_SUM.is_file():
         before = m.OUT_SUM.read_bytes()
-        assert m.main(["--check", "--repeats", "20"]) == 0
-        assert m.OUT_SUM.read_bytes() == before
+        rc = m.main(["--check", "--repeats", "20"])
+        assert m.OUT_SUM.read_bytes() == before, "--check must never write"
+        # tampering must also be refused, and still without writing
         m.OUT_SUM.write_bytes(before + b"tampered\n")
-        assert m.main(["--check", "--repeats", "20"]) == 1
-        m.OUT_SUM.write_bytes(before)
-        assert m.main(["--check", "--repeats", "20"]) == 0
+        try:
+            assert m.main(["--check", "--repeats", "20"]) == 1
+            assert m.OUT_SUM.read_bytes() == before + b"tampered\n"
+        finally:
+            m.OUT_SUM.write_bytes(before)
+        # rc is 1 while the pool/no-drift condition is unmet; it must never be
+        # silently 0 with a mismatched input hash.
+        if rc == 0:
+            assert m.main(["--check", "--repeats", "20"]) == 0
