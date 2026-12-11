@@ -144,8 +144,8 @@ validation/       input_hash_validation.json, run_root_validation.json
 | D4-09 | `--check-run` 只读 | ✅ | rc=0；11 文件 bytes/mtime/size **全不变** |
 | D4-10 | 历史文件未修改 | ✅ | 审计员基线 **32/32 字节一致，0 changed** |
 | D4-11 | 成本 MISSING 正确传播 | ✅ | B 前置 24 腿 / total=`MISSING` |
-| D4-12 | 所有新增测试通过 | ✅ | 21 条审计反例 + 新增校验 |
-| D4-13 | 102 项原测试继续通过 | ✅ | **102 passed**（系统 python 3.10.11） |
+| D4-12 | 所有新增测试通过 | ✅ | 21 条审计反例 + 新增校验 + F-A5 双态测试 |
+| D4-13 | 102 项原测试继续通过 | ✅ | **102 passed**（系统 python 3.10.11）；含 F-A5 加固后仍绿 |
 | D4-14 | Git diff 审查通过 | ✅ | 见 §四 |
 | D4-15 | 新分支成功推送 | ✅ | 见 §五 |
 
@@ -188,9 +188,9 @@ Manifest 的 `retrospective_boundary` 明确写明：
 | F-B1 | MEDIUM | `generated_at_utc` 使 manifest 非字节可复现 | ⚠️ **不修**（时间戳产物固有），已记录；且这正是字段必须由生成器写的原因 |
 | F-B4 | LOW | `learner_view` 行数未与 pool 对账 | ⏸ 未做（低优先，D5 前可补） |
 | F-A3 | LOW | 现有测试会刷 2 个历史文件的 mtime（字节复原）| ⏸ 未做（不影响内容，git 干净） |
-| F-A4 | MEDIUM | Lead 裁决的 caveat 未落地 | ✅ 已写入 `audit_note` |
+| **F-A4** | MEDIUM | Lead 裁决只存在于对话，A 的产物仍写 `Escalated to Lead` | ✅ **已落地**：`dec_cost_evidence_index.json` 新增 `lead_ruling`（裁决、3 条理由、强制 caveat 措辞、`caveat_status=NOT YET APPLIED to frozen ledger`）；账本仍一字未改 |
+| **F-A5** | **INFO→已处置** | 历史 `AB_round_summary.csv` 的 B 前置成本恒为 **244.440**（旧 fallback 产物），与 manifest 的 `MISSING` 直接冲突；旧测试 `float(...)>0` 会在 D5 重出表时因 `float('')` 抛错 | ✅ **已修**：裁定 `244.440` 为 legacy artefact、**禁止用于任何算力节省计算**（依据 `244.440 − 227.229 = 17.211 = DEC M_plus hpc_core_hours`）；测试改为**双态兼容 + 状态一致性**：空值只允许配 `MISSING`、数值只允许配 `measured_cost_ledger`、静默 0 拒绝。注入验证：2 合法态 PASS、3 种 fail-open 组合全 FAIL |
 | F-ENV1 | MEDIUM | 审计产物被 `0a45075` 顺带带入 | ⏸ 历史，无生产影响 |
-| F-A5 | INFO | 历史 `AB_round_summary.csv` 含当前代码拒绝产生的成本数 | ⏸ 信息项，历史产物 |
 
 ---
 
