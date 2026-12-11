@@ -64,20 +64,26 @@ OUT_END = BLIND / "AB_axis_endpoint.csv"
 OUT_INDEX = BLIND / "AB_index.json"
 
 
-def output_paths(acq_version: str = None) -> dict:
+def output_paths(acq_version: str = None, run_root=None) -> dict:
     """Artifact paths for one acquisition version.
 
     ``knn_v1`` (the default) resolves to the historical ``blind_replay/``
     directory so the control products stay byte-identical.  Every other version
     writes to its own sibling directory, so a formal ``model_v2`` run can never
     overwrite the control it is being compared against.
+
+    With ``--run-root`` the version directory is ``<run_root>/<acq_version>/``;
+    the historical directories are never touched.
     """
     v = DEFAULT_ACQ_VERSION if acq_version is None else acq_version
     if v not in ACQ_VERSIONS:
         raise ValueError("unknown acquisition version %r (have %s)"
                          % (v, list(ACQ_VERSIONS)))
-    base = BLIND if v == DEFAULT_ACQ_VERSION else \
-        BLIND.parent / ("blind_replay_" + v)
+    if run_root is not None:
+        base = Path(run_root) / v
+    else:
+        base = BLIND if v == DEFAULT_ACQ_VERSION else \
+            BLIND.parent / ("blind_replay_" + v)
     return {
         "dir": base,
         "candidates": base / "AB_candidate_rounds.csv",
@@ -137,20 +143,39 @@ def _f(v):
         return None
 
 
-def _pool(task: str, admission: str = "qc_complete_pair") -> tuple[list[list[float]], list[float], list[str], list[str]]:
-    """Candidate features from week7 X0 columns + the final-label target.
+def _run_root_pool(run_root=None) -> Path:
+    return (POOL if run_root is None
+            else Path(run_root) / "target_pool" / "target_pool_AB.csv")
+
+
+def _pool(task: str, admission: str = "qc_complete_pair",
+          run_root=None) -> tuple[list[list[float]], list[float], list[str], list[str]]:
+    """Candidate features from the frozen X0 columns + the final-label target.
 
     Feature space is the SAME frozen X0 descriptor set the legacy replay
     used (mw;donor_count;n_heavy;rotatable_bonds;tpsa;is_cyclic;
     has_fluorine;p0_ox_ev;p0_red_ev;hl_gap_ev;dipole_debye;aux_alpha_bohr3),
     which is label-free by construction (week7 screening-level physics).
+
+    With ``run_root`` the features come from ``learner_view/<task>_features.csv``
+    (name + 12 label-free columns), so the replay cannot accidentally read a
+    truth column from the pool; labels come from the run-root target pool.
     """
-    rows = _read(POOL)
-    feats_all = _read(REPO / "outputs" / "week7" / "features_core.csv")
+    rows = _read(_run_root_pool(run_root))
+    if run_root is None:
+        feats_all = _read(REPO / "outputs" / "week7" / "features_core.csv")
+        columns = ("mw", "donor_count", "n_heavy", "rotatable_bonds", "tpsa",
+                   "is_cyclic", "has_fluorine", "p0_ox_ev", "p0_red_ev",
+                   "hl_gap_ev", "dipole_debye", "aux_alpha_bohr3")
+    else:
+        feats_all = _read(Path(run_root) / "learner_view" / ("%s_features.csv" % task))
+        if not feats_all:
+            raise SystemExit("learner view for task %s is empty" % task)
+        columns = [c for c in feats_all[0] if c != "name"]
+        if len(columns) != 12:
+            raise SystemExit("learner view %s must have 12 feature columns, got %d"
+                             % (task, len(columns)))
     by_name = {r["name"]: r for r in feats_all}
-    columns = ("mw", "donor_count", "n_heavy", "rotatable_bonds", "tpsa",
-               "is_cyclic", "has_fluorine", "p0_ox_ev", "p0_red_ev",
-               "hl_gap_ev", "dipole_debye", "aux_alpha_bohr3")
     X, y, names, missing = [], [], [], []
     for r in rows:
         if r["task"] != task:
@@ -209,7 +234,7 @@ def _leg_cost(name: str, state: str) -> float | None:
     return cache.get((name, state))
 
 
-def prerequisite_cost(task: str) -> tuple[int, float | None]:
+def prerequisite_cost(task: str, run_root=None) -> tuple[int, float | None]:
     """Fixed cost paid BEFORE any query, per task.
 
     Task A's label IS the free pair, so there is no separate prerequisite.
@@ -226,7 +251,8 @@ def prerequisite_cost(task: str) -> tuple[int, float | None]:
     """
     if task != "B":
         return 0, 0.0
-    names = sorted({r["name"] for r in _read(POOL) if r.get("task") == "B"})
+    names = sorted({r["name"] for r in _read(_run_root_pool(run_root))
+                    if r.get("task") == "B"})
     total: float | None = 0.0
     missing: list[str] = []
     for name in names:
@@ -558,8 +584,9 @@ def acquisition_identity(baseline: str, model: str,
     return name, "true" if used else "false", note
 
 def replay_one(task, baseline, repeat, model=LEGACY_MODEL,
-               acq_version=DEFAULT_ACQ_VERSION):
-    X, y, names, _ = _pool(task)
+               acq_version=DEFAULT_ACQ_VERSION, run_root=None,
+               isolate_truth=False):
+    X, y, names, _ = _pool(task, run_root=run_root)
     n = len(y)
     visible = sorted(initial_visible("AB|" + task, repeat, n, INITIAL_SEED_SIZE))
     rng = random.Random(stable_seed("AB|" + task, repeat,
@@ -588,7 +615,7 @@ def replay_one(task, baseline, repeat, model=LEGACY_MODEL,
                     cum_missing.add(nm)
                 elif total_cost is not None:
                     total_cost += val
-        prereq_legs, prereq_hours = prerequisite_cost(task)
+        prereq_legs, prereq_hours = prerequisite_cost(task, run_root=run_root)
         if prereq_hours is None:
             total_with_prereq: float | None = None
         elif total_cost is None:
@@ -632,7 +659,11 @@ def replay_one(task, baseline, repeat, model=LEGACY_MODEL,
             cand_rows.append({
                 "task": task, "baseline": baseline, "repeat": str(repeat),
                 "n_T": str(len(visible)), "candidate": nm,
-                "pred_ev": "%.6f" % preds[i], "true_ev": "%.6f" % y[i],
+                "pred_ev": "%.6f" % preds[i],
+                # D4 isolation: in a run-root replay an unqueried candidate must
+                # never carry its truth value; only the queried rows may show it.
+                "true_ev": ("%.6f" % y[i]
+                            if (not isolate_truth or i in set(visible)) else ""),
                 "queried": "1" if i in set(visible) else "0",
             })
         if len(visible) >= n:
@@ -650,14 +681,16 @@ def replay_one(task, baseline, repeat, model=LEGACY_MODEL,
 
 
 def build(repeats: int, models=MODELS,
-          acq_version=DEFAULT_ACQ_VERSION) -> dict:
+          acq_version=DEFAULT_ACQ_VERSION, run_root=None) -> dict:
     all_cand, all_sum, endpoints = [], [], []
     for model in models:
         for task in sorted(TASK_LABEL):
             for baseline in BASELINES:
                 o3s, r3s = [], []
                 for repeat in range(repeats):
-                    cand, srows = replay_one(task, baseline, repeat, model, acq_version)
+                    cand, srows = replay_one(task, baseline, repeat, model,
+                                             acq_version, run_root=run_root,
+                                             isolate_truth=run_root is not None)
                     # every row names its executor: a baseline run can never be
                     # read as a formal-model run
                     acq_name, acq_used, acq_note = acquisition_identity(
@@ -711,7 +744,7 @@ def build(repeats: int, models=MODELS,
                     "stop_budget_status": ("invalid_input" if stop_invalid
                                            else ("computed" if stop is not None
                                                  else ("blocked_target_pool"
-                                                       if len(_pool(task)[1]) <= INITIAL_SEED_SIZE + 1
+                                                       if len(_pool(task, run_root=run_root)[1]) <= INITIAL_SEED_SIZE + 1
                                                        else "not_reached_within_pool"))),
                     "stop_budget_invalid_reason": stop_invalid,
                     "stop_budget_note": ("not_reached_within_pool is an honest "
@@ -720,7 +753,7 @@ def build(repeats: int, models=MODELS,
                                          "not be evaluated at all"),
                     "O_3_threshold": "%.6f" % O3_THRESHOLD,
                     "R_3_threshold_ev": "%.6f" % R3_THRESHOLD_EV,
-                    "n_pool": str(len(_pool(task)[1])),
+                    "n_pool": str(len(_pool(task, run_root=run_root)[1])),
                 })
     return {"candidates": all_cand, "summary": all_sum, "endpoints": endpoints}
 
@@ -745,18 +778,21 @@ def _write_csv(path: Path, rows: list[dict]) -> None:
 
 def write_outputs(data: dict, repeats: int,
                   models_at_write=MODELS,
-                  acq_version=DEFAULT_ACQ_VERSION) -> None:
-    _n_features = len(_pool("A")[0][0])
-    paths = output_paths(acq_version)
+                  acq_version=DEFAULT_ACQ_VERSION, run_root=None) -> None:
+    _n_features = len(_pool("A", run_root=run_root)[0][0])
+    paths = output_paths(acq_version, run_root)
     paths["dir"].mkdir(parents=True, exist_ok=True)
     _write_csv(paths["candidates"], data["candidates"])
     _write_csv(paths["summary"], data["summary"])
     _write_csv(paths["endpoints"], data["endpoints"])
     index = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
-        "inputs": {str(p.relative_to(REPO)): _sha256(p)
-                   for p in (POOL, COST,
-                             REPO / "outputs" / "week7" / "features_core.csv")},
+        "inputs": {_display(p): _sha256(p)
+                   for p in ([_run_root_pool(run_root), COST]
+                             + ([REPO / "outputs" / "week7" / "features_core.csv"]
+                                if run_root is None else
+                                [Path(run_root) / "learner_view" / "A_features.csv",
+                                 Path(run_root) / "learner_view" / "B_features.csv"]))},
         "contract": {
             "pool": ("target_pool_AB.csv holds all 12 molecules for audit, but the "
                      "CONFIRMATORY replay admits only qc_complete_pair rows (task "
@@ -764,7 +800,8 @@ def write_outputs(data: dict, repeats: int,
                      "states; the stop budget is evaluated ON THIS SUBSET and "
                      "must never be read as the full 12-molecule pool"),
             "subset_sizes_at_write": {
-                "task_A_pool": len(_pool("A")[1]), "task_B_pool": len(_pool("B")[1]),
+                "task_A_pool": len(_pool("A", run_root=run_root)[1]),
+                "task_B_pool": len(_pool("B", run_root=run_root)[1]),
                 "frozen_target": 12,
                 "note": "derived from _pool() at write time; a stop point reached "
                         "on a subset is a subset result by construction",
@@ -836,10 +873,15 @@ def write_outputs(data: dict, repeats: int,
                  "AB_round_summary": len(data["summary"]),
                  "AB_axis_endpoint": len(data["endpoints"])},
         "protocol": declared_protocol(),
-        "outputs": {"directory": str(paths["dir"].relative_to(REPO)),
-                    "is_control_directory":
-                        acq_version == DEFAULT_ACQ_VERSION,
-                    "acquisition_version": acq_version},
+        "outputs": dict({
+            "directory": _display(paths["dir"]),
+            "is_control_directory":
+                (acq_version == DEFAULT_ACQ_VERSION and run_root is None),
+            "acquisition_version": acq_version,
+        }, **({} if run_root is None else {
+            "run_root": _display(Path(run_root)),
+            "learner_evaluator_isolated": True,
+        })),
     }
     paths["index"].write_text(
         json.dumps(index, ensure_ascii=False, indent=2) + "\n",
@@ -882,12 +924,52 @@ def _display(path: Path) -> str:
         return str(path)
 
 
-def run_manifest_problems(acq_version=DEFAULT_ACQ_VERSION) -> list:
+def run_manifest_problems(acq_version=DEFAULT_ACQ_VERSION, run_root=None) -> list:
     """READ-ONLY consistency check of one version's run directory.
 
     Returns a list of human-readable problems ([] = consistent).  Never writes,
     never creates a directory, and never falls back to another version's files.
+
+    With ``run_root`` the whole D4 root is validated first (manifest, input
+    hashes, learner/evaluator split, protocol, pending D5/D6 outputs).  A missing
+    version directory is VALID at D4: the replay has not run yet.
     """
+    if run_root is not None:
+        from build_wp5_target_pool import validate_run_root
+        problems = ["run root: %s" % p
+                    for p in validate_run_root(run_root)["problems"]]
+        paths = output_paths(acq_version, run_root)
+        d = paths["dir"]
+        if not d.is_dir():
+            return problems          # D5/D6 pending: valid D4 environment
+        if not paths["index"].is_file():
+            problems.append("version manifest missing: %s" % paths["index"].name)
+            return problems
+        try:
+            index = json.loads(paths["index"].read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            problems.append("version manifest unreadable: %r" % (exc,))
+            return problems
+        if (index.get("outputs") or {}).get("acquisition_version") != acq_version:
+            problems.append("version manifest declares acquisition_version=%r, "
+                            "directory is %r" % (
+                                (index.get("outputs") or {}).get("acquisition_version"),
+                                acq_version))
+        for key, name in (("candidates", "AB_candidate_rounds"),
+                          ("summary", "AB_round_summary"),
+                          ("endpoints", "AB_axis_endpoint")):
+            path = paths[key]
+            if not path.is_file():
+                problems.append("table missing: %s" % path.name)
+                continue
+            with path.open(encoding="utf-8") as fh:
+                n = sum(1 for _ in fh) - 1
+            want = (index.get("rows") or {}).get(name)
+            if want is not None and int(want) != n:
+                problems.append("%s has %d rows, manifest declares %s"
+                                % (name, n, want))
+        return problems
+
     problems = []
     paths = output_paths(acq_version)
     d = paths["dir"]
@@ -946,20 +1028,30 @@ def run_manifest_problems(acq_version=DEFAULT_ACQ_VERSION) -> list:
     return problems
 
 
-def check_run(acq_version=DEFAULT_ACQ_VERSION) -> int:
-    problems = run_manifest_problems(acq_version)
+def check_run(acq_version=DEFAULT_ACQ_VERSION, run_root=None) -> int:
+    problems = run_manifest_problems(acq_version, run_root)
     if problems:
         print("RUN MANIFEST FAILED -- %s" % acq_version)
         for p in problems:
             print("  - %s" % p)
         return 1
+    if run_root is not None and not output_paths(acq_version, run_root)["dir"].is_dir():
+        print("RUN ROOT OK -- %s; replay outputs PENDING_D5_D6 (%s)"
+              % (_display(Path(run_root)), acq_version))
+        return 0
     print("RUN MANIFEST OK -- %s is self-consistent and current" % acq_version)
     return 0
 
 
-def check(repeats: int, acq_version=DEFAULT_ACQ_VERSION) -> int:
-    data = build(repeats, acq_version=acq_version)
-    paths = output_paths(acq_version)
+def check(repeats: int, acq_version=DEFAULT_ACQ_VERSION, run_root=None) -> int:
+    paths = output_paths(acq_version, run_root)
+    if (run_root is not None
+            and not any(paths[k].is_file()
+                        for k in ("candidates", "summary", "endpoints"))):
+        print("CHECK OK -- %s environment valid; replay outputs PENDING_D5_D6"
+              % _display(Path(run_root)))
+        return 0
+    data = build(repeats, acq_version=acq_version, run_root=run_root)
     for path, rows in ((paths["candidates"], data["candidates"]),
                        (paths["summary"], data["summary"]),
                        (paths["endpoints"], data["endpoints"])):
@@ -992,15 +1084,18 @@ def main(argv=None) -> int:
                     choices=list(ACQ_VERSIONS),
                     help="knn_v1 (legacy, default) or model_v2 (model-driven; "
                          "dev verification only until the labels are stable)")
+    ap.add_argument("--run-root", default=None,
+                    help="D4 versioned run root; omit for the historical "
+                         "blind_replay path (byte-identical behaviour)")
     args = ap.parse_args(argv)
     if args.check:
-        return check(args.repeats, args.acq_version)
+        return check(args.repeats, args.acq_version, args.run_root)
     if args.check_run:
-        return check_run(args.acq_version)
+        return check_run(args.acq_version, args.run_root)
     data = build(2 if args.quick else args.repeats,
-                 acq_version=args.acq_version)
+                 acq_version=args.acq_version, run_root=args.run_root)
     write_outputs(data, 2 if args.quick else args.repeats,
-                  acq_version=args.acq_version)
+                  acq_version=args.acq_version, run_root=args.run_root)
     print("wrote A/B replay: candidates=%d summary=%d endpoints=%d"
           % (len(data["candidates"]), len(data["summary"]), len(data["endpoints"])))
     return 0

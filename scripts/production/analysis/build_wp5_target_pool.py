@@ -41,9 +41,58 @@ HERE = Path(__file__).resolve().parent
 REPO = _paths.REPO_ROOT
 
 LABELS = REPO / "outputs" / "physics_completion" / "ensembles" / "production_ensemble_labels.csv"
-OUTDIR = REPO / "outputs" / "physics_completion" / "active_learning" / "blind_replay"
-OUT_CSV = OUTDIR / "target_pool_AB.csv"
-OUT_INDEX = OUTDIR / "target_pool_AB_index.json"
+FEATURES = REPO / "outputs" / "week7" / "features_core.csv"
+COST = REPO / "outputs" / "physics_completion" / "cost" / "production_cost_ledger.csv"
+DEFAULT_OUTDIR = REPO / "outputs" / "physics_completion" / "active_learning" / "blind_replay"
+DEFAULT_OUT_CSV = DEFAULT_OUTDIR / "target_pool_AB.csv"
+DEFAULT_OUT_INDEX = DEFAULT_OUTDIR / "target_pool_AB_index.json"
+
+#: Backwards-compatible aliases: the no-`--run-root` path must be byte-identical.
+OUTDIR = DEFAULT_OUTDIR
+OUT_CSV = DEFAULT_OUT_CSV
+OUT_INDEX = DEFAULT_OUT_INDEX
+
+#: D4 run-root layout (plan §6.4 A-H).  No replay result is written here.
+RUN_MANIFEST = "WPB5_FULL12_RUN_MANIFEST.json"
+RUN_TARGET_POOL = "target_pool/target_pool_AB.csv"
+RUN_TARGET_INDEX = "target_pool/target_pool_AB_index.json"
+RUN_LEARNER = {"A": "learner_view/A_features.csv",
+               "B": "learner_view/B_features.csv"}
+RUN_TRUTH = {"A": "evaluator_truth/A_truth.csv",
+             "B": "evaluator_truth/B_truth.csv"}
+RUN_COST_RECON = "cost_provenance/dec_cost_reconciliation.csv"
+RUN_COST_COVERAGE = "cost_provenance/cost_coverage.json"
+RUN_VALIDATION_INPUTS = "validation/input_hash_validation.json"
+RUN_VALIDATION_ROOT = "validation/run_root_validation.json"
+
+FEATURE_COLUMNS = ("mw", "donor_count", "n_heavy", "rotatable_bonds", "tpsa",
+                   "is_cyclic", "has_fluorine", "p0_ox_ev", "p0_red_ev",
+                   "hl_gap_ev", "dipole_debye", "aux_alpha_bohr3")
+
+#: The ten read-only D4 checks (plan §6.7).  Kept as data so the manifest and
+#: the validator cannot drift apart.
+RUN_ROOT_CHECKS = (
+    ("run_root_exists", "run root exists and is a directory"),
+    ("manifest_parses", "WPB5_FULL12_RUN_MANIFEST.json exists, parses, schema ok"),
+    ("identity_fields", "run_id / plan hash / code commit / branch present"),
+    ("input_hashes", "every manifest C_inputs path exists and sha256 matches"),
+    ("target_pool_shape", "target pool A=12, B=12, 24 rows, required columns"),
+    ("learner_truth_separation", "learner_view has no label/truth column; truth lives only in evaluator_truth"),
+    ("truth_not_embedded", "truth files hash-match manifest; manifest embeds no truth rows"),
+    ("protocol_frozen", "models/features/hyperparams/repeats/budget/acquisition match frozen contract"),
+    ("outputs_pending_or_consistent", "knn_v1/model_v2 absent (pending D5/D6) or row-count/hash consistent"),
+    ("check_read_only", "validation performed no write (mtime/size unchanged)"),
+)
+
+
+def target_pool_paths(run_root=None) -> dict:
+    """Resolve the target-pool pair; ``run_root=None`` keeps the legacy path."""
+    if run_root is None:
+        return {"dir": DEFAULT_OUTDIR, "csv": DEFAULT_OUT_CSV,
+                "index": DEFAULT_OUT_INDEX}
+    root = Path(run_root)
+    return {"dir": root / "target_pool", "csv": root / RUN_TARGET_POOL,
+            "index": root / RUN_TARGET_INDEX}
 
 EH_TO_EV = 27.211386245988
 
@@ -236,10 +285,11 @@ def _fields_of(rows: list[dict]) -> list[str]:
 
 
 
-def write_outputs(rows: list[dict]) -> None:
-    OUTDIR.mkdir(parents=True, exist_ok=True)
+def write_outputs(rows: list[dict], run_root=None) -> None:
+    paths = target_pool_paths(run_root)
+    paths["dir"].mkdir(parents=True, exist_ok=True)
     fields = _fields_of(rows)
-    with OUT_CSV.open("w", encoding="utf-8", newline="") as fh:
+    with paths["csv"].open("w", encoding="utf-8", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=fields, lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
@@ -283,11 +333,502 @@ def write_outputs(rows: list[dict]) -> None:
         },
         "n_rows": len(rows),
     }
-    OUT_INDEX.write_text(json.dumps(index, ensure_ascii=False, indent=2) + "\n",
-                         encoding="utf-8", newline="\n")
+    if run_root is not None:
+        index["run_root"] = True
+        index["layout"] = {"target_pool": RUN_TARGET_POOL,
+                           "learner_view": RUN_LEARNER,
+                           "evaluator_truth": RUN_TRUTH}
+    paths["index"].write_text(json.dumps(index, ensure_ascii=False, indent=2) + "\n",
+                              encoding="utf-8", newline="\n")
+    if run_root is not None:
+        write_run_root_environment(rows, index, Path(run_root))
 
 
-def check() -> int:
+def _read_rows(path: Path) -> list[dict]:
+    with path.open(encoding="utf-8") as fh:
+        return list(csv.DictReader(fh))
+
+
+def _write_csv(path: Path, rows: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fields: list[str] = []
+    for r in rows:
+        for k in r:
+            if k not in fields:
+                fields.append(k)
+    with path.open("w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=fields, lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+
+
+def _rel(path: Path) -> str:
+    try:
+        return str(path.relative_to(REPO))
+    except ValueError:
+        return str(path)
+
+
+def _git(*args: str) -> str:
+    try:
+        import subprocess
+        return subprocess.check_output(["git", *args], cwd=str(REPO),
+                                       stderr=subprocess.DEVNULL).decode().strip()
+    except Exception:
+        return "UNKNOWN"
+
+
+def _targets(rows: list[dict]) -> list[str]:
+    names = [r["name"] for r in rows if r["task"] == "A"]
+    if len(names) != 12 or len(set(names)) != 12:
+        raise SystemExit("run-root target set must be 12 unique molecules, got %d" % len(names))
+    return names
+
+
+def _feature_rows(names: list[str]) -> list[dict]:
+    by_name = {r["name"]: r for r in _read_rows(FEATURES)}
+    out = []
+    for name in names:
+        row = by_name.get(name)
+        if row is None:
+            raise SystemExit("features_core.csv missing target %s" % name)
+        payload = {"name": name}
+        for col in FEATURE_COLUMNS:
+            payload[col] = row.get(col, "")
+        out.append(payload)
+    return out
+
+
+def write_learner_views(rows: list[dict], root: Path) -> None:
+    names = _targets(rows)
+    feats = _feature_rows(names)
+    for task in ("A", "B"):
+        path = root / RUN_LEARNER[task]
+        _write_csv(path, [{"name": r["name"], **{c: r[c] for c in FEATURE_COLUMNS}}
+                          for r in feats])
+
+
+def write_evaluator_truth(rows: list[dict], root: Path) -> None:
+    for task, column in (("A", "label_S_f_ev"), ("B", "label_D_coord_ev")):
+        out = []
+        for r in rows:
+            if r["task"] != task:
+                continue
+            out.append({"name": r["name"], "task": task,
+                        "true_label_ev": r[column], "label_column": column})
+        if len(out) != 12:
+            raise SystemExit("evaluator truth %s must hold 12 rows, got %d"
+                             % (task, len(out)))
+        _write_csv(root / RUN_TRUTH[task], out)
+
+
+def write_cost_provenance(root: Path) -> None:
+    ledger = _read_rows(COST)
+    counts = {"complete": 0, "incomplete": 0, "other": 0}
+    for r in ledger:
+        status = (r.get("cost_status") or "").strip().lower()
+        counts[status if status in counts else "other"] += 1
+    dec = [r for r in ledger
+           if r.get("name") == "DEC" and r.get("state") in ("M_plus", "LiM_plus")]
+    recon = []
+    for r in dec:
+        core = (r.get("core_hours") or "").strip()
+        hpc = (r.get("hpc_core_hours") or "").strip()
+        complete = (r.get("cost_status") or "").strip().lower() == "complete" and bool(core)
+        recon.append({
+            "name": r.get("name"), "state": r.get("state"),
+            "cost_status": r.get("cost_status", ""),
+            "core_hours": core,
+            "hpc_core_hours": hpc,
+            "known_hpc_partial_core_hours": ("" if complete else hpc),
+            "complete_total_core_hours": (core if complete else ""),
+            "reconciliation_note": ("COMPLETE_MEASURED_TOTAL" if complete
+                                    else "MISSING_COMPLETE_TOTAL"),
+        })
+    _write_csv(root / RUN_COST_RECON, recon)
+    coverage = {
+        "schema": "wpb5_cost_coverage/v1",
+        "ledger": _rel(COST),
+        "ledger_sha256": _sha256(COST),
+        "rows": len(ledger),
+        "complete": counts["complete"],
+        "incomplete": counts["incomplete"],
+        "other": counts["other"],
+        "missing_complete_total": ["%s|%s" % (r["name"], r["state"])
+                                   for r in recon
+                                   if r["reconciliation_note"] != "COMPLETE_MEASURED_TOTAL"],
+        "b_prerequisite": {
+            "legs": 24,
+            "total_core_hours": "MISSING",
+            "reason": ("DEC M_plus / LiM_plus are incomplete; a partial HPC "
+                       "segment is never summed as a complete total"),
+        },
+        "policy": ("measured total only when cost_status=complete and a finite "
+                   "core_hours exists; partial HPC goes to a separate column; "
+                   "MISSING is never 0 and never an estimate"),
+        "counterfactual_boundary": ("replay costs are counterfactual per-query "
+                                    "reconstructions, not actual historical "
+                                    "consumption or measured savings"),
+    }
+    (root / RUN_COST_COVERAGE).write_text(
+        json.dumps(coverage, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8", newline="\n")
+
+
+def _input_hashes(root: Path) -> dict[str, str]:
+    paths = [
+        LABELS, FEATURES, COST,
+        REPO / "docs" / "WPB5_FULL12_EXECUTION_PLAN_20261211.md",
+        Path(__file__).resolve(),
+        REPO / "scripts" / "production" / "analysis" / "run_wp5_AB_replay.py",
+        REPO / "scripts" / "production" / "analysis" / "wp5_formal_models.py",
+        REPO / "scripts" / "production" / "analysis" / "wp5_replay_contract.py",
+        REPO / "scripts" / "production" / "validation" / "strict_readiness_wiring.py",
+        root / RUN_TARGET_POOL, root / RUN_TARGET_INDEX,
+        root / RUN_LEARNER["A"], root / RUN_LEARNER["B"],
+        root / RUN_TRUTH["A"], root / RUN_TRUTH["B"],
+        root / RUN_COST_RECON, root / RUN_COST_COVERAGE,
+    ]
+    out = {}
+    for path in paths:
+        if not path.is_file():
+            raise SystemExit("run-root input missing: %s" % path)
+        out[_rel(path)] = _sha256(path)
+    return out
+
+
+def _formal_contract() -> dict:
+    try:
+        import wp5_formal_models as fm
+        return {
+            "feature_dim": fm.FEATURE_DIM,
+            "rbf_gamma": fm.RBF_GAMMA,
+            "ridge_lambda": fm.RIDGE_LAMBDA,
+            "gpr_noise": fm.GPR_NOISE,
+            "bootstrap_replicates": getattr(fm, "ACQ_BOOTSTRAP_REPLICATES", 8),
+            "bootstrap_seed": getattr(fm, "ACQ_BOOTSTRAP_SEED", "frozen_salt"),
+        }
+    except Exception:
+        return {"feature_dim": 12, "rbf_gamma": 1.0 / 12, "ridge_lambda": 1e-3,
+                "gpr_noise": 1e-2, "bootstrap_replicates": 8,
+                "bootstrap_seed": "frozen_salt"}
+
+
+def build_manifest(rows: list[dict], root: Path, inputs: dict[str, str]) -> dict:
+    names = _targets(rows)
+    targets = {r["name"]: r for r in rows if r["task"] == "A"}
+    counts = {task: sum(1 for r in rows if r["task"] == task) for task in ("A", "B")}
+    confirm = {task: sum(1 for r in rows
+                        if r["task"] == task and r["qc_complete_pair"] == "True")
+               for task in ("A", "B")}
+    fc = _formal_contract()
+    truth_hashes = {task: _sha256(root / RUN_TRUTH[task]) for task in ("A", "B")}
+    return {
+        "schema_version": "wpb5_full12_run_manifest/v1",
+        "A_identity": {
+            "run_id": "wpb5_full12_20261211",
+            "run_root": _rel(root),
+            "plan": _rel(REPO / "docs" / "WPB5_FULL12_EXECUTION_PLAN_20261211.md"),
+            "plan_sha256": _sha256(REPO / "docs" / "WPB5_FULL12_EXECUTION_PLAN_20261211.md"),
+            "baseline_branch": _git("rev-parse", "--abbrev-ref", "HEAD"),
+            "code_commit": _git("rev-parse", "HEAD"),
+            "created_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+            "d4_scope": ("environment + learner/evaluator split + read-only "
+                         "validation only; no replay result is produced here"),
+        },
+        "B_scientific_contract": {
+            "frozen_target_molecules": names,
+            "n_targets": len(names),
+            "tasks": {
+                "A": "S_f = G_ens(M_plus) - G_ens(M), eV",
+                "B": "D_coord = S_Li - S_f, with S_Li = G_ens(LiM_2plus) - G_ens(LiM_plus)",
+            },
+            "admission": {
+                "A": list(REQUIRED_STATES["A"]),
+                "B": list(REQUIRED_STATES["B"]),
+                "rows": counts, "confirmatory": confirm,
+            },
+            "label_source": _rel(LABELS),
+            "protocol": "wB97X-D4 def2-TZVPD SMD(MeCN) protocol_version 1.3",
+            "temperature_k": EXPECTED_TEMP_K,
+            "retrospective_boundary": ("retrospective learner-blind replay: the "
+                                       "12 labels are already measured and the "
+                                       "researchers know them; this is NOT a "
+                                       "prospective blind test or independent "
+                                       "external validation"),
+        },
+        "C_inputs": inputs,
+        "D_learner_evaluator_isolation": {
+            "learner_files": {t: RUN_LEARNER[t] for t in ("A", "B")},
+            "truth_files": {t: RUN_TRUTH[t] for t in ("A", "B")},
+            "truth_hashes": truth_hashes,
+            "truth_policy": ("truth rows live only in evaluator_truth/; the "
+                             "manifest records their sha256, never their values"),
+            "learner_policy": ("learner_view/ carries name + 12 label-free X0 "
+                               "features only; no true label, no true_ev"),
+            "candidate_policy": ("run-root replay candidate tables write true_ev "
+                                 "only for queried candidates; unqueried rows "
+                                 "leave it empty"),
+            "acquirer_inputs": "features + visible indices/labels only",
+            "evaluator_inputs": "full truth (evaluator_truth), never the Acquirer",
+        },
+        "E_protocol": {
+            "executed_models": ["knn_baseline", "ridge_std", "krr_rbf", "gpr_rbf"],
+            "feature_columns": list(FEATURE_COLUMNS),
+            "preprocessing": ("visible_only_standardise_v1: ridge/krr/gpr fit "
+                              "mean/std on the visible rows only"),
+            "hyperparameters": fc,
+            "bootstrap": {"replicates": fc["bootstrap_replicates"],
+                          "seed_rule": ("bootstrap_seed_for(task, repeat, model, "
+                                        "n_visible); None never falls back to OS entropy")},
+            "acquisition_versions": ["knn_v1", "model_v2"],
+            "strategies": ["random", "diversity", "uncertainty", "ranking_aware"],
+            "repeats": 20, "initial_labels": 4,
+            "budget_points": list(range(4, 13)),
+            "k_top": 3, "o3_threshold": 2.0 / 3.0, "r3_threshold_ev": 0.10,
+            "stop_rule": ("same-batch 16/20 intersections at two consecutive "
+                          "non-exhausted budget points"),
+        },
+        "F_outputs": {
+            "target_pool": {"path": RUN_TARGET_POOL, "rows": len(rows),
+                            "sha256": _sha256(root / RUN_TARGET_POOL)},
+            "target_pool_index": {"path": RUN_TARGET_INDEX,
+                                  "sha256": _sha256(root / RUN_TARGET_INDEX)},
+            "learner_view": {t: {"path": RUN_LEARNER[t],
+                                 "rows": 12, "sha256": _sha256(root / RUN_LEARNER[t])}
+                             for t in ("A", "B")},
+            "evaluator_truth": {t: {"path": RUN_TRUTH[t],
+                                    "rows": 12, "sha256": truth_hashes[t]}
+                                for t in ("A", "B")},
+            "cost_provenance": {
+                "reconciliation": {"path": RUN_COST_RECON,
+                                   "sha256": _sha256(root / RUN_COST_RECON)},
+                "coverage": {"path": RUN_COST_COVERAGE,
+                             "sha256": _sha256(root / RUN_COST_COVERAGE)},
+            },
+            "knn_v1": {"status": "pending_d5_d6", "dir": "knn_v1",
+                       "expected": {"AB_round_summary": 5760,
+                                    "AB_candidate_rounds": 69120,
+                                    "AB_axis_endpoint": 32}},
+            "model_v2": {"status": "pending_d5_d6", "dir": "model_v2",
+                         "expected": {"AB_round_summary": 5760,
+                                      "AB_candidate_rounds": 69120,
+                                      "AB_axis_endpoint": 32}},
+        },
+        "G_cost": {
+            "ledger": _rel(COST), "ledger_sha256": _sha256(COST),
+            "coverage": {"rows": 60, "complete": 58, "incomplete": 2},
+            "dec_incomplete_legs": ["DEC|M_plus", "DEC|LiM_plus"],
+            "b_prerequisite": {"legs": 24, "total_core_hours": "MISSING",
+                               "reason": "DEC partial HPC segment is not a complete total"},
+            "policy": ("complete only when cost_status=complete and a finite "
+                       "core_hours exists; partial HPC is a separate column; "
+                       "MISSING is never 0 or an estimate; 20 counterfactual "
+                       "repeats are not summed as actual consumption"),
+        },
+        "H_validation": {
+            "checks": [cid for cid, _ in RUN_ROOT_CHECKS],
+            "check_descriptions": dict(RUN_ROOT_CHECKS),
+            "input_validation": RUN_VALIDATION_INPUTS,
+            "run_root_validation": RUN_VALIDATION_ROOT,
+            "read_only": True,
+            "pending_replay_versions": ["knn_v1", "model_v2"],
+            "note": ("D4 validates the environment; knn_v1/model_v2 outputs are "
+                     "PENDING until D5/D6 and must not be faked or emptied"),
+        },
+    }
+
+
+def _snapshot(root: Path) -> dict:
+    out = {}
+    for p in sorted(root.rglob("*")):
+        if p.is_file():
+            st = p.stat()
+            out[_rel(p)] = [st.st_size, st.st_mtime_ns]
+    return out
+
+
+def validate_run_root(run_root) -> dict:
+    """READ-ONLY 10-check validation. Returns {checks, problems, overall}."""
+    root = Path(run_root)
+    before = _snapshot(root) if root.is_dir() else {}
+    checks = []
+
+    def add(cid, ok, detail=""):
+        checks.append({"id": cid, "ok": bool(ok), "detail": detail})
+
+    add("run_root_exists", root.is_dir(), _rel(root))
+    manifest_path = root / RUN_MANIFEST
+    manifest = None
+    if manifest_path.is_file():
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            add("manifest_parses",
+                manifest.get("schema_version") == "wpb5_full12_run_manifest/v1",
+                manifest.get("schema_version", ""))
+        except (OSError, ValueError) as exc:
+            add("manifest_parses", False, repr(exc))
+    else:
+        add("manifest_parses", False, "manifest missing")
+
+    ident = (manifest or {}).get("A_identity", {})
+    add("identity_fields",
+        bool(ident.get("run_id") and ident.get("plan_sha256")
+             and ident.get("code_commit") and ident.get("baseline_branch")),
+        "run_id/plan/code/branch")
+
+    inputs = (manifest or {}).get("C_inputs", {})
+    bad_inputs = []
+    for rel, want in sorted(inputs.items()):
+        path = REPO / rel if not Path(rel).is_absolute() else Path(rel)
+        if not path.is_file() or _sha256(path) != want:
+            bad_inputs.append(rel)
+    add("input_hashes", bool(inputs) and not bad_inputs,
+        "bad=%s" % bad_inputs[:5])
+
+    pool_path = root / RUN_TARGET_POOL
+    pool_ok, pool_detail = False, "missing"
+    if pool_path.is_file():
+        rows = _read_rows(pool_path)
+        tasks = {}
+        for r in rows:
+            tasks.setdefault(r.get("task"), set()).add(r.get("name"))
+        cols = set(rows[0]) if rows else set()
+        pool_ok = (len(rows) == 24 and len(tasks.get("A", ())) == 12
+                   and len(tasks.get("B", ())) == 12
+                   and {"task", "name", "qc_complete_pair", "label_S_f_ev"} <= cols)
+        pool_detail = "rows=%d A=%d B=%d" % (len(rows), len(tasks.get("A", ())),
+                                            len(tasks.get("B", ())))
+    add("target_pool_shape", pool_ok, pool_detail)
+
+    learner_bad = []
+    for task in ("A", "B"):
+        p = root / RUN_LEARNER[task]
+        if not p.is_file():
+            learner_bad.append("%s missing" % task)
+            continue
+        header = p.read_text(encoding="utf-8").splitlines()[0].split(",")
+        forbidden = {c for c in header
+                     if c in ("true_ev", "true_label_ev", "label_S_f_ev",
+                              "label_D_coord_ev", "label_S_Li_ev")}
+        if forbidden:
+            learner_bad.append("%s leaks %s" % (task, sorted(forbidden)))
+    truth_ok = True
+    for task in ("A", "B"):
+        p = root / RUN_TRUTH[task]
+        rows = _read_rows(p) if p.is_file() else []
+        if len(rows) != 12 or any("true_label_ev" not in r for r in rows):
+            truth_ok = False
+    add("learner_truth_separation", not learner_bad and truth_ok,
+        "learner_bad=%s truth_ok=%s" % (learner_bad[:3], truth_ok))
+
+    d = (manifest or {}).get("D_learner_evaluator_isolation", {})
+    declared = d.get("truth_hashes", {})
+    truth_hashes_ok = all(
+        (root / RUN_TRUTH[t]).is_file()
+        and _sha256(root / RUN_TRUTH[t]) == declared.get(t)
+        for t in ("A", "B"))
+    # the manifest must not carry truth rows (only hashes/paths)
+    embedded = [k for k in ("truth_rows", "truth_data", "labels")
+                if k in (manifest or {})]
+    add("truth_not_embedded", truth_hashes_ok and not embedded,
+        "hashes_ok=%s embedded=%s" % (truth_hashes_ok, embedded))
+
+    e = (manifest or {}).get("E_protocol", {})
+    fc = _formal_contract()
+    hp = e.get("hyperparameters", {})
+    protocol_ok = (
+        e.get("feature_columns") == list(FEATURE_COLUMNS)
+        and e.get("repeats") == 20 and e.get("initial_labels") == 4
+        and e.get("budget_points") == list(range(4, 13))
+        and e.get("acquisition_versions") == ["knn_v1", "model_v2"]
+        and e.get("executed_models") == ["knn_baseline", "ridge_std", "krr_rbf", "gpr_rbf"]
+        and str(hp.get("feature_dim")) == str(fc["feature_dim"])
+        and float(hp.get("rbf_gamma", -1)) == float(fc["rbf_gamma"])
+        and float(hp.get("ridge_lambda", -1)) == float(fc["ridge_lambda"])
+        and float(hp.get("gpr_noise", -1)) == float(fc["gpr_noise"]))
+    add("protocol_frozen", protocol_ok, "frozen contract")
+
+    pending, bad_outputs = [], []
+    for task in ("knn_v1", "model_v2"):
+        vdir = root / task
+        if not vdir.is_dir():
+            pending.append(task)
+            continue
+        if not (vdir / "AB_index.json").is_file():
+            bad_outputs.append("%s/AB_index.json missing" % task)
+            continue
+        for name, want in (("AB_round_summary", 5760),
+                           ("AB_candidate_rounds", 69120),
+                           ("AB_axis_endpoint", 32)):
+            path = vdir / (name + ".csv")
+            if not path.is_file():
+                bad_outputs.append("%s/%s missing" % (task, name))
+                continue
+            n = sum(1 for _ in path.open(encoding="utf-8")) - 1
+            if n != want:
+                bad_outputs.append("%s/%s rows=%d want=%d" % (task, name, n, want))
+    add("outputs_pending_or_consistent", not bad_outputs,
+        "pending=%s bad=%s" % (pending, bad_outputs[:5]))
+
+    after = _snapshot(root) if root.is_dir() else {}
+    add("check_read_only", before == after, "snapshot unchanged")
+
+    problems = ["%s: %s" % (c["id"], c["detail"])
+                for c in checks if not c["ok"]]
+    return {"schema": "wpb5_run_root_validation/v1",
+            "run_root": _rel(root) if root.is_dir() else str(root),
+            "checks": checks, "problems": problems,
+            "overall": "PASS" if not problems else "FAIL",
+            "pending_replay_versions": pending}
+
+
+def write_validation(root: Path) -> None:
+    manifest_path = root / RUN_MANIFEST
+    inputs = {}
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    for rel, want in sorted(manifest.get("C_inputs", {}).items()):
+        path = REPO / rel if not Path(rel).is_absolute() else Path(rel)
+        inputs[rel] = {"sha256": want, "exists": path.is_file(),
+                       "matches": path.is_file() and _sha256(path) == want}
+    input_doc = {
+        "schema": "wpb5_input_hash_validation/v1",
+        "manifest": RUN_MANIFEST,
+        "manifest_sha256": _sha256(manifest_path),
+        "inputs": inputs,
+        "all_match": all(v["matches"] for v in inputs.values()),
+    }
+    (root / RUN_VALIDATION_INPUTS).write_text(
+        json.dumps(input_doc, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8", newline="\n")
+    vr = validate_run_root(root)
+    vr["manifest_sha256"] = _sha256(manifest_path)
+    vr["input_validation_sha256"] = _sha256(root / RUN_VALIDATION_INPUTS)
+    (root / RUN_VALIDATION_ROOT).write_text(
+        json.dumps(vr, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8", newline="\n")
+    if vr["overall"] != "PASS":
+        raise SystemExit("run-root validation FAILED:\n  - "
+                         + "\n  - ".join(vr["problems"][:20]))
+
+
+def write_run_root_environment(rows: list[dict], index: dict, root: Path) -> None:
+    root.mkdir(parents=True, exist_ok=True)
+    for sub in ("target_pool", "learner_view", "evaluator_truth",
+                "cost_provenance", "validation"):
+        (root / sub).mkdir(parents=True, exist_ok=True)
+    write_learner_views(rows, root)
+    write_evaluator_truth(rows, root)
+    write_cost_provenance(root)
+    inputs = _input_hashes(root)
+    manifest = build_manifest(rows, root, inputs)
+    (root / RUN_MANIFEST).write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8", newline="\n")
+    write_validation(root)
+
+
+def check(run_root=None) -> int:
     rows = build_rows()
     fields = _fields_of(rows)
     import io
@@ -295,10 +836,22 @@ def check() -> int:
     w = csv.DictWriter(buf, fieldnames=fields, lineterminator="\n")
     w.writeheader()
     w.writerows(rows)
-    disk = OUT_CSV.read_text(encoding="utf-8") if OUT_CSV.is_file() else ""
+    paths = target_pool_paths(run_root)
+    disk = paths["csv"].read_text(encoding="utf-8") if paths["csv"].is_file() else ""
     if disk != buf.getvalue():
-        print("CHECK FAILED -- %s drifted" % OUT_CSV.name)
+        print("CHECK FAILED -- %s drifted" % paths["csv"].name)
         return 1
+    if run_root is not None:
+        vr = validate_run_root(run_root)
+        if vr["overall"] != "PASS":
+            print("CHECK FAILED -- run root validation:")
+            for p in vr["problems"]:
+                print("  - %s" % p)
+            return 1
+        if vr["pending_replay_versions"]:
+            print("CHECK OK -- target pool matches; replay outputs PENDING %s"
+                  % ",".join(vr["pending_replay_versions"]))
+            return 0
     print("CHECK OK -- A/B target pool matches recomputation")
     return 0
 
@@ -307,12 +860,15 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true",
                     help="READ-ONLY: recompute in memory and byte-compare")
+    ap.add_argument("--run-root", default=None,
+                    help="D4 versioned run root; omit for the historical "
+                         "blind_replay path (byte-identical behaviour)")
     args = ap.parse_args(argv)
     if args.check:
-        return check()
+        return check(args.run_root)
     rows = build_rows()
-    write_outputs(rows)
-    print("wrote %s rows=%d" % (OUT_CSV.name, len(rows)))
+    write_outputs(rows, args.run_root)
+    print("wrote %s rows=%d" % (target_pool_paths(args.run_root)["csv"].name, len(rows)))
     return 0
 
 
