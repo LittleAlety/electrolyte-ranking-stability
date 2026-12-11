@@ -128,13 +128,30 @@ def test_pool_label_is_not_the_legacy_demo():
     assert m.OUT_CSV.name == "target_pool_AB.csv"
 
 
-def test_check_is_read_only_and_detects_drift():
+def test_check_is_read_only_and_detects_drift(tmp_path, monkeypatch):
+    """``--check`` must never write, and must refuse a tampered pool.
+
+    (2026-12-11, audit F-A3) This used to tamper with the REAL committed
+    blind_replay/target_pool_AB.csv and restore it in a finally block.  The bytes
+    came back identical, but the file's mtime was altered -- i.e. the read-only
+    guarantee was broken at the metadata level by the very test that asserts it.
+    Work on a tmp copy instead; the real artifact is never opened for writing.
+    """
     m = _m()
-    if m.OUT_CSV.is_file():
-        before = m.OUT_CSV.read_bytes()
-        assert m.main(["--check"]) == 0
-        assert m.OUT_CSV.read_bytes() == before
-        m.OUT_CSV.write_bytes(before + b"tampered\n")
-        assert m.main(["--check"]) == 1
-        m.OUT_CSV.write_bytes(before)
-        assert m.main(["--check"]) == 0
+    if not m.DEFAULT_OUT_CSV.is_file():
+        return
+    copy = tmp_path / "target_pool_AB.csv"
+    idx = tmp_path / "target_pool_AB_index.json"
+    copy.write_bytes(m.DEFAULT_OUT_CSV.read_bytes())
+    if m.DEFAULT_OUT_INDEX.is_file():
+        idx.write_bytes(m.DEFAULT_OUT_INDEX.read_bytes())
+    monkeypatch.setattr(m, "target_pool_paths",
+                        lambda run_root=None: {"dir": tmp_path, "csv": copy,
+                                               "index": idx})
+    before = copy.read_bytes()
+    assert m.main(["--check"]) == 0
+    assert copy.read_bytes() == before
+    copy.write_bytes(before + b"tampered\n")
+    assert m.main(["--check"]) == 1
+    copy.write_bytes(before)
+    assert m.main(["--check"]) == 0

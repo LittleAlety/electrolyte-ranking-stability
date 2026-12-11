@@ -113,32 +113,40 @@ def test_acquirer_blindness_negative_test():
     assert raised
 
 
-def test_check_is_read_only_and_detects_drift():
+def test_check_is_read_only_and_detects_drift(tmp_path, monkeypatch):
     """``--check`` must never write, and must REFUSE a stale run.
 
-    (2026-12-11) The committed control run was produced from ``target_pool_AB``
-    v1.  After the D1 admission fix the pool is v2, so the run manifest's pinned
-    input hash no longer matches and ``--check`` correctly reports drift.  That
-    is fail-closed working, not a broken run: the historical artifacts are kept
-    untouched (plan D4 forbids overwriting the old blind_replay), and the new
-    FULL12 runs will live in their own versioned root.
-
-    So the invariant tested here is: check is READ-ONLY, and it refuses exactly
-    when the inputs no longer match.
+    (2026-12-11, audit F-A3) This used to tamper with the REAL committed
+    blind_replay/AB_round_summary.csv and restore it in a finally block.  Bytes
+    were restored but the mtime was not -- the test broke the very read-only
+    guarantee it asserts.  All work now happens on tmp copies.
     """
     m = _m()
-    if m.OUT_SUM.is_file():
-        before = m.OUT_SUM.read_bytes()
-        rc = m.main(["--check", "--repeats", "20"])
-        assert m.OUT_SUM.read_bytes() == before, "--check must never write"
-        # tampering must also be refused, and still without writing
-        m.OUT_SUM.write_bytes(before + b"tampered\n")
-        try:
-            assert m.main(["--check", "--repeats", "20"]) == 1
-            assert m.OUT_SUM.read_bytes() == before + b"tampered\n"
-        finally:
-            m.OUT_SUM.write_bytes(before)
-        # rc is 1 while the pool/no-drift condition is unmet; it must never be
-        # silently 0 with a mismatched input hash.
-        if rc == 0:
-            assert m.main(["--check", "--repeats", "20"]) == 0
+    real = m.output_paths("knn_v1")
+    if not real["summary"].is_file():
+        return
+    tmp = tmp_path / "knn_v1"
+    tmp.mkdir()
+    for key in ("candidates", "summary", "endpoints", "index"):
+        src = real[key]
+        if src.is_file():
+            (tmp / src.name).write_bytes(src.read_bytes())
+    monkeypatch.setattr(m, "output_paths",
+                        lambda acq_version=None, run_root=None: {
+                            "dir": tmp,
+                            "candidates": tmp / "AB_candidate_rounds.csv",
+                            "summary": tmp / "AB_round_summary.csv",
+                            "endpoints": tmp / "AB_axis_endpoint.csv",
+                            "index": tmp / "AB_index.json"})
+    summary = tmp / "AB_round_summary.csv"
+    before = summary.read_bytes()
+    rc = m.check(20, "knn_v1")
+    assert summary.read_bytes() == before, "--check must never write"
+    summary.write_bytes(before + b"tampered\n")
+    try:
+        assert m.check(20, "knn_v1") == 1
+        assert summary.read_bytes() == before + b"tampered\n"
+    finally:
+        summary.write_bytes(before)
+    if rc == 0:
+        assert m.check(20, "knn_v1") == 0
