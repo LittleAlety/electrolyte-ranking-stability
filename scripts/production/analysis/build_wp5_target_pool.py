@@ -89,6 +89,7 @@ RUN_ROOT_CHECKS = (
     ("outputs_pending_or_consistent", "knn_v1/model_v2 absent (pending D5/D6) or row-count/hash consistent"),
     ("check_read_only", "validation performed no write (sha256/size/mtime unchanged)"),
     ("strict48_baseline_pinned", "WP2-STRICT-48 commit + acceptance report/gates hashes recompute, 48/48 all gates ok"),
+    ("replay_outputs_sound", "completed replay: 32 unique axes, full 20x9 grid, no unqueried true_ev leak, acquisition identity matches the version"),
 )
 
 
@@ -627,14 +628,8 @@ def build_manifest(rows: list[dict], root: Path, inputs: dict[str, str]) -> dict
                 "coverage": {"path": RUN_COST_COVERAGE,
                              "sha256": _sha256(root / RUN_COST_COVERAGE)},
             },
-            "knn_v1": {"status": "pending_d5_d6", "dir": "knn_v1",
-                       "expected": {"AB_round_summary": 5760,
-                                    "AB_candidate_rounds": 69120,
-                                    "AB_axis_endpoint": 32}},
-            "model_v2": {"status": "pending_d5_d6", "dir": "model_v2",
-                         "expected": {"AB_round_summary": 5760,
-                                      "AB_candidate_rounds": 69120,
-                                      "AB_axis_endpoint": 32}},
+            "knn_v1": _replay_version_entry(root, "knn_v1"),
+            "model_v2": _replay_version_entry(root, "model_v2"),
         },
         "G_cost": {
             "ledger": _rel(COST), "ledger_sha256": _sha256(COST),
@@ -695,6 +690,105 @@ def _strict48_baseline() -> dict:
     except (ValueError, OSError):
         return out
     return out
+
+
+def _replay_version_entry(root: Path, version: str) -> dict:
+    """Evidence-derived entry for one acquisition version.
+
+    (2026-12-12) This was a hard-coded ``{"status": "pending_d5_d6"}``.  Once D5
+    actually produced the knn_v1 tables, the manifest kept claiming PENDING while
+    the files existed -- the manifest would have described the environment, not
+    the evidence.  Now the entry is derived: if all three tables are present the
+    status is ``complete`` and each table's row count and sha256 is recorded; if
+    any is missing it stays ``pending`` with the expected row counts.
+    """
+    vdir = root / version
+    tables = {"AB_round_summary": 5760, "AB_candidate_rounds": 69120,
+              "AB_axis_endpoint": 32}
+    entry = {"dir": version}
+    if not vdir.is_dir() or not all((vdir / (n + ".csv")).is_file()
+                                    for n in tables):
+        entry.update({"status": "pending_d5_d6",
+                      "expected": dict(tables)})
+        return entry
+    entry["status"] = "complete"
+    entry["outputs"] = {}
+    for name, want in tables.items():
+        path = vdir / (name + ".csv")
+        rows = sum(1 for _ in path.open(encoding="utf-8")) - 1
+        entry["outputs"][name] = {"path": "%s/%s.csv" % (version, name),
+                                  "rows": rows, "expected_rows": want,
+                                  "rows_match_expected": rows == want,
+                                  "sha256": _sha256(path)}
+    idx = vdir / "AB_index.json"
+    if idx.is_file():
+        entry["index"] = {"path": "%s/AB_index.json" % version,
+                          "sha256": _sha256(idx)}
+    return entry
+
+
+def _replay_soundness(version: str, vdir: Path) -> list:
+    """Structural invariants of a completed replay version. Returns problems.
+
+    These are the properties that make the FULL12 result usable evidence rather
+    than just files on disk, and each one has bitten this project before:
+
+    * exactly 32 axes, no duplicates -- a subset pool would silently shrink the
+      experiment while still producing plausible-looking metrics;
+    * every axis carries exactly the frozen 20 repeats x 9 budget points;
+    * LEARNER-BLIND: an unqueried candidate must never carry ``true_ev``.  This
+      is the structural guarantee, checked on the actual artifact rather than
+      asserted in prose;
+    * acquisition identity matches the version: knn_v1 must NOT consume the
+      executed model (that is the documented legacy defect), model_v2 MUST.
+    """
+    problems = []
+    ep = vdir / "AB_axis_endpoint.csv"
+    sm = vdir / "AB_round_summary.csv"
+    cr = vdir / "AB_candidate_rounds.csv"
+    if not (ep.is_file() and sm.is_file() and cr.is_file()):
+        return ["%s: replay tables incomplete" % version]
+    with ep.open(encoding="utf-8") as fh:
+        axes = list(csv.DictReader(fh))
+    keys = [(r["task"], r["baseline"], r["executed_model"],
+             r.get("acquisition_version", "")) for r in axes]
+    if len(keys) != 32 or len(set(keys)) != 32:
+        problems.append("%s: axes=%d unique=%d (want 32/32)"
+                        % (version, len(keys), len(set(keys))))
+    with sm.open(encoding="utf-8") as fh:
+        summary = list(csv.DictReader(fh))
+    per = {}
+    for r in summary:
+        per.setdefault((r["task"], r["baseline"], r["executed_model"]), set())
+        per[(r["task"], r["baseline"], r["executed_model"])].add(
+            (int(r["repeat"]), int(r["n_T"])))
+    want = {(rep, n) for rep in range(20) for n in range(4, 13)}
+    incomplete = [k for k, v in per.items() if v != want]
+    if incomplete:
+        problems.append("%s: %d axis(es) without the full 20x9 grid"
+                        % (version, len(incomplete)))
+
+    leaks = 0
+    ident = {}
+    with cr.open(encoding="utf-8") as fh:
+        for r in csv.DictReader(fh):
+            if r["queried"] != "1" and r["true_ev"].strip():
+                leaks += 1
+            ident[(r["baseline"], r["executed_model"])] = \
+                r["acquisition_uses_executed_model"]
+    if leaks:
+        problems.append("%s: %d unqueried candidate(s) leak true_ev"
+                        % (version, leaks))
+    model_consuming = {b for (b, m), u in ident.items() if u == "true"}
+    if version == "knn_v1" and model_consuming:
+        problems.append("knn_v1: acquisition consumes the executed model for %s"
+                        % sorted(model_consuming))
+    if version == "model_v2":
+        expected = {"uncertainty", "ranking_aware"}
+        if model_consuming != expected:
+            problems.append("model_v2: acquisition identity %s != %s"
+                            % (sorted(model_consuming), sorted(expected)))
+    return problems
 
 
 def _snapshot(root: Path) -> dict:
@@ -873,6 +967,14 @@ def validate_run_root(run_root) -> dict:
                 bad_outputs.append("%s/%s rows=%d want=%d" % (task, name, n, want))
     add("outputs_pending_or_consistent", not bad_outputs,
         "pending=%s bad=%s" % (pending, bad_outputs[:5]))
+
+    soundness = []
+    for task in ("knn_v1", "model_v2"):
+        if task in pending:
+            continue
+        soundness.extend(_replay_soundness(task, root / task))
+    add("replay_outputs_sound", not soundness,
+        "problems=%s" % (soundness[:3] or "none"))
 
     after = _snapshot(root) if root.is_dir() else {}
     add("check_read_only", before == after,
