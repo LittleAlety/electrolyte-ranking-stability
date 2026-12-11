@@ -5,14 +5,12 @@
   "author": "Member A (wpb5-cost-forensics)",
   "generated_at": "2026-12-11T14:50:00+08:00",
   "supersedes_commit": "eb29f0d",
-
   "read_only_assertion": {
     "ledger_modified": false,
     "original_evidence_modified": false,
     "slurm_jobs_submitted": 0,
     "orca_jobs_submitted": 0
   },
-
   "verdicts": {
     "overall_leg_M_plus": "PARTIAL",
     "overall_leg_LiM_plus": "PARTIAL",
@@ -22,7 +20,6 @@
     "hpc_segment_LiM_plus": "KNOWN_SEGMENT",
     "rationale": "The HPC segment is traceable to real sacct TotalCPU for two distinct candidate runs. The interrupted local Opt/NumFreq segment has no TOTAL RUN TIME line and no CPU accounting, so the leg total remains incomplete by design. PARTIAL does NOT authorise filling in wall_sec or core_hours; both stay blank."
   },
-
   "key_corrections_to_prior_commit": {
     "prior_commit": "eb29f0d",
     "correction_1": "Prior report claimed no local .out/.log existed. FALSE: work/wp2prod/DEC/<state>/DEC_*.log.stdout.tmp ARE the actual local ORCA stdout of the interrupted Opt+NumFreq attempt (host LAPTOP-AEWM), 29922 / 26146 lines, 1582433 / 1401113 bytes.",
@@ -38,7 +35,6 @@
       "wp2_dec_partial_20261012.tar cd15c71761b6b362fe67ded685b70788d8e0455e26e86105ef6e255264939752"
     ]
   },
-
   "attribution_split": {
     "finding": "The ledger HPC cost figures (15490.564 / 15707.493 s) reproduce job 3657089 (NumFreq) exactly, but the installed canonical log, the installed Hessian, the accepted lowest_freq_cm1 values and the record json's anfreq_log field ALL point to job 3713652 (AnFreq). The cost column and the science column therefore describe different executions.",
     "evidence": [
@@ -52,9 +48,8 @@
     ],
     "option_a": "Report the superseded-attempt charge: 16.915278 / 17.171944 core-h from 3657089 TotalCPU. Defensible as 'what was actually spent on HPC for this leg', but must be labelled a superseded attempt, not the cost of accepted evidence.",
     "option_b": "Report the accepted-evidence cost: 1.795278 / 1.456111 core-h from 3713652 TotalCPU. This makes the cost column consistent with the science column but silently drops ~9.5x/11.8x of real spend.",
-    "decision": "NOT made by this forensics. Escalated to Lead. The ledger was left untouched either way."
+    "decision": "MADE BY LEAD (see lead_ruling): record the actual spend; the superseded NumFreq charge stays in the ledger, and cost_scope must carry the superseded-attempt caveat. The ledger itself was NOT edited in this round."
   },
-
   "forbidden_substitutions": [
     "zero for the missing local segment",
     "HPC runtime as the leg total",
@@ -63,24 +58,92 @@
     "mean / P90 / other-molecule imputation",
     "local mtime span or summed per-cycle wall clocks"
   ],
-
   "convention_notes": {
     "ledger_hpc_core_hours": "hpc_core_hours = ORCA wall_sec * 4 / 3600, a declared bookkeeping convention, NOT measured CPU. M_plus 17.211738 vs measured TotalCPU 16.915278 (+1.75%); LiM_plus 17.452770 vs 17.171944 (+1.64%).",
     "sacct_columns_used": "TotalCPU only (real CPU time). CPUTimeRAW deliberately rejected: it equals Elapsed*AllocCPUS by construction (verified 15492*4 = 61968 = CPUTimeRAW of 3657089_0).",
     "cpu_seconds_to_core_hours": "core_hours = TotalCPU_seconds / 3600"
   },
-
   "sacct_jobs": {
-    "3650157_0": {"leg": "M_plus", "state": "COMPLETED", "alloc_cpus": 4, "elapsed_s": 2148, "total_cpu_s": 8271, "core_hours": 2.2975, "node": "n0334", "role": "rejected Opt+NumFreq continuation"},
-    "3650157_1": {"leg": "LiM_plus", "state": "COMPLETED", "alloc_cpus": 4, "elapsed_s": 6535, "total_cpu_s": 24595, "core_hours": 6.831944, "node": "n0349", "role": "rejected Opt+NumFreq continuation"},
-    "3657089_0": {"leg": "M_plus", "state": "COMPLETED", "alloc_cpus": 4, "elapsed_s": 15492, "total_cpu_s": 60895, "core_hours": 16.915278, "node": "n0334", "role": "clean NumFreq; basis of ledger cost"},
-    "3657089_1": {"leg": "LiM_plus", "state": "COMPLETED", "alloc_cpus": 4, "elapsed_s": 15709, "total_cpu_s": 61819, "core_hours": 17.171944, "node": "n0337", "role": "clean NumFreq; basis of ledger cost"},
-    "3713652_12": {"leg": "M_plus", "state": "COMPLETED", "alloc_cpus": 4, "elapsed_s": 1639, "total_cpu_s": 6463, "core_hours": 1.795278, "node": "n0367", "role": "AnFreq; produced the ACCEPTED science"},
-    "3713652_13": {"leg": "LiM_plus", "state": "COMPLETED", "alloc_cpus": 4, "elapsed_s": 1330, "total_cpu_s": 5242, "core_hours": 1.456111, "node": "n0337", "role": "AnFreq; produced the ACCEPTED science"},
-    "3657089_2": {"leg": "LiM_2plus", "state": "FAILED", "exit_code": "1:0", "alloc_cpus": 4, "elapsed_s": 1, "total_cpu_s": 0.391, "role": "node /tmp full; retried as 3657099_2"},
-    "3657099_2": {"leg": "LiM_2plus", "state": "COMPLETED", "alloc_cpus": 4, "elapsed_s": 16739, "total_cpu_s": 66145, "core_hours": 18.373611, "node": "n0365", "role": "successful retry; outside the C03 two-leg scope"}
+    "3650157_0": {
+      "leg": "M_plus",
+      "state": "COMPLETED",
+      "alloc_cpus": 4,
+      "elapsed_s": 2148,
+      "total_cpu_s": 8271,
+      "core_hours": 2.2975,
+      "node": "n0334",
+      "role": "rejected Opt+NumFreq continuation"
+    },
+    "3650157_1": {
+      "leg": "LiM_plus",
+      "state": "COMPLETED",
+      "alloc_cpus": 4,
+      "elapsed_s": 6535,
+      "total_cpu_s": 24595,
+      "core_hours": 6.831944,
+      "node": "n0349",
+      "role": "rejected Opt+NumFreq continuation"
+    },
+    "3657089_0": {
+      "leg": "M_plus",
+      "state": "COMPLETED",
+      "alloc_cpus": 4,
+      "elapsed_s": 15492,
+      "total_cpu_s": 60895,
+      "core_hours": 16.915278,
+      "node": "n0334",
+      "role": "clean NumFreq; basis of ledger cost"
+    },
+    "3657089_1": {
+      "leg": "LiM_plus",
+      "state": "COMPLETED",
+      "alloc_cpus": 4,
+      "elapsed_s": 15709,
+      "total_cpu_s": 61819,
+      "core_hours": 17.171944,
+      "node": "n0337",
+      "role": "clean NumFreq; basis of ledger cost"
+    },
+    "3713652_12": {
+      "leg": "M_plus",
+      "state": "COMPLETED",
+      "alloc_cpus": 4,
+      "elapsed_s": 1639,
+      "total_cpu_s": 6463,
+      "core_hours": 1.795278,
+      "node": "n0367",
+      "role": "AnFreq; produced the ACCEPTED science"
+    },
+    "3713652_13": {
+      "leg": "LiM_plus",
+      "state": "COMPLETED",
+      "alloc_cpus": 4,
+      "elapsed_s": 1330,
+      "total_cpu_s": 5242,
+      "core_hours": 1.456111,
+      "node": "n0337",
+      "role": "AnFreq; produced the ACCEPTED science"
+    },
+    "3657089_2": {
+      "leg": "LiM_2plus",
+      "state": "FAILED",
+      "exit_code": "1:0",
+      "alloc_cpus": 4,
+      "elapsed_s": 1,
+      "total_cpu_s": 0.391,
+      "role": "node /tmp full; retried as 3657099_2"
+    },
+    "3657099_2": {
+      "leg": "LiM_2plus",
+      "state": "COMPLETED",
+      "alloc_cpus": 4,
+      "elapsed_s": 16739,
+      "total_cpu_s": 66145,
+      "core_hours": 18.373611,
+      "node": "n0365",
+      "role": "successful retry; outside the C03 two-leg scope"
+    }
   },
-
   "local_segment_measurements": {
     "usable_as_cost": false,
     "why_not": "Per-cycle values are wall clock on 4 processes (thread multiplication is forbidden), the M_plus leg is contaminated by suspend artifacts, and the converged final cycle prints no energy+gradient timing on either leg.",
@@ -97,7 +160,10 @@
       "median_s": 208.3,
       "min_s": 123.134,
       "max_s": 12984.9,
-      "stall_outliers_s": [1639.699, 12984.9],
+      "stall_outliers_s": [
+        1639.699,
+        12984.9
+      ],
       "sum_excluding_outliers_s": 7263.596,
       "total_run_time_lines": 0,
       "cpu_time_lines": 0,
@@ -127,28 +193,34 @@
       "note_on_outlier": "No suspend outliers on this leg; values still fail the wall-clock and missing-final-cycle objections."
     }
   },
-
   "tar_finding": {
     "path": "work/wp2_dec_partial_20261012.tar",
     "bytes": 3136003584,
-    "members": 2841,
-    "members_with_log_out_err_suffix": 0,
-    "members_with_log_stdout_tmp_suffix": 3,
     "members": [
       "M_plus/DEC_M_plus.log.stdout.tmp",
       "LiM_plus/DEC_LiM_plus.log.stdout.tmp",
       "LiM_2plus/DEC_LiM_2plus.log.stdout.tmp"
     ],
+    "members_with_log_out_err_suffix": 0,
+    "members_with_log_stdout_tmp_suffix": 3,
     "note": "The prior report's '0 log members' is suffix-true but misleading: the three local ORCA stdout files ARE in the tar, under names ending .log.stdout.tmp."
   },
-
   "concatenation_proof": {
     "method": "Split superseded_numfreq/DEC_*.log at the marker '=== HPC CONTINUATION SOURCE ==='; the prefix is byte-identical to DEC_*.log.stdout.tmp (verified by substring length plus EndsWith on the full text).",
-    "M_plus": {"boundary_index": 1582484, "prefix_bytes": 1582484, "stdout_bytes": 1582426, "identical": true},
-    "LiM_plus": {"boundary_index": 1401164, "prefix_bytes": 1401164, "stdout_bytes": 1401106, "identical": true},
+    "M_plus": {
+      "boundary_index": 1582484,
+      "prefix_bytes": 1582484,
+      "stdout_bytes": 1582426,
+      "identical": true
+    },
+    "LiM_plus": {
+      "boundary_index": 1401164,
+      "prefix_bytes": 1401164,
+      "stdout_bytes": 1401106,
+      "identical": true
+    },
     "implication": "The official concatenated log adds no local timing information; it only wraps the same stdout with a label."
   },
-
   "deliverables": {
     "report": "docs/handoffs/wpb5_d3_1_d4_20261211/DEC_COST_FORENSICS_REPORT.md",
     "reconciliation_csv": "docs/handoffs/wpb5_d3_1_d4_20261211/dec_cost_reconciliation.csv",
@@ -156,30 +228,199 @@
     "sha256sums": "docs/handoffs/wpb5_d3_1_d4_20261211/dec_cost_sha256sums.txt",
     "sacct_raw": "docs/handoffs/wpb5_d3_1_d4_20261211/dec_cost_sacct_readonly.txt"
   },
-
   "evidence": [
-    {"path": "outputs/physics_completion/cost/production_cost_ledger.csv", "role": "ledger", "note": "production cost ledger (target rows, untouched)", "sha256": "94cf07a19b1b411f0692509a72157296f2bd15e25f747126bdc4f04ce394c03f", "bytes": 14537},
-    {"path": "work/wp2prod/DEC/M_plus/DEC_M_plus.log.stdout.tmp", "role": "local_log", "note": "LOCAL ORCA stdout, M_plus (the previously missed evidence)", "sha256": "d74c89054b7ada5fd038cfc6367daad2408ed9cf5723a2197da0da9fd713f46a", "bytes": 1582433},
-    {"path": "work/wp2prod/DEC/LiM_plus/DEC_LiM_plus.log.stdout.tmp", "role": "local_log", "note": "LOCAL ORCA stdout, LiM_plus", "sha256": "32333887d515a96bcd305ac980ef6c7fbc6820ef82e04e0483e4b5ac7b34e64c", "bytes": 1401113},
-    {"path": "work/wp2prod/DEC/M_plus/superseded_numfreq/DEC_M_plus.log", "role": "concat_log", "note": "official concatenated log (local + HPC NumFreq)", "sha256": "66d53c8de43a6ff9d6b152cf64ff5c408bf95462b71361fefa4930a76892c807", "bytes": 1737744},
-    {"path": "work/wp2prod/DEC/LiM_plus/superseded_numfreq/DEC_LiM_plus.log", "role": "concat_log", "note": "official concatenated log", "sha256": "94249585d36179aa8259ed5a908d3fee8c17509b678f68b9598a64f6d84bc1b9", "bytes": 1548533},
-    {"path": "work/wp2prod/DEC/M_plus/DEC_M_plus.opt", "role": "local_opt_trace", "note": "binary ORCA Opt trajectory M_plus", "sha256": "c1614654e77e58e47ce48498f54c51951b819fef6025cd0fba4cf8958975a0b2", "bytes": 11216},
-    {"path": "work/wp2prod/DEC/LiM_plus/DEC_LiM_plus.opt", "role": "local_opt_trace", "note": "binary ORCA Opt trajectory LiM_plus", "sha256": "f236f45fa26a21b8ba1b7c52f9350f5bd96bf6f39e814a098e916b79e13daaad", "bytes": 11748},
-    {"path": "work/wp2prod/DEC/M_plus/DEC_M_plus.hess", "role": "accepted_hess", "note": "installed Hessian M_plus (matches AnFreq run)", "sha256": "9867604ae9927e9001cc11bcbec797bda95762d3eb8f43899c133b6e14d358b1", "bytes": 134751},
-    {"path": "work/wp2prod/DEC/LiM_plus/DEC_LiM_plus.hess", "role": "accepted_hess", "note": "installed Hessian LiM_plus (matches AnFreq run)", "sha256": "ba88b466531ff2de6d5b75a4d2dbbeb0959f8681fc24f88baae95333855d6c95", "bytes": 149747},
-    {"path": "work/wp2prod/DEC/M_plus/DEC_M_plus.json", "role": "accepted_record", "note": "accepted record json M_plus", "sha256": "1dea1853de015dead050dfed79c672252af9987638a78c262d0d33f3c3a37dd3", "bytes": 1995},
-    {"path": "work/wp2prod/DEC/LiM_plus/DEC_LiM_plus.json", "role": "accepted_record", "note": "accepted record json LiM_plus", "sha256": "4a613caabdc215d06d6d0c34f3823abe9844196ee90b45b1ab45b25542108b77", "bytes": 2013},
-    {"path": "work/hpc_anfreq_cohort_20261016/hpc_runs/DEC_M_plus/job.log", "role": "hpc_accepted_log", "note": "AnFreq job log M_plus = installed canonical log", "sha256": "b09cf22cd549f80727b889299436e481a8f95c3895fc8880b4c438dee3edaf33", "bytes": 151497},
-    {"path": "work/hpc_anfreq_cohort_20261016/hpc_runs/DEC_LiM_plus/job.log", "role": "hpc_accepted_log", "note": "AnFreq job log LiM_plus = installed canonical log", "sha256": "3c85273a4b1df95baf8b18294783588007bfab65f6f45dd8c4ccb1a8587f5fe5", "bytes": 143018},
-    {"path": "work/hpc_anfreq_cohort_20261016/hpc_runs/DEC_M_plus/job.hess", "role": "hpc_accepted_hess", "note": "AnFreq Hessian M_plus", "sha256": "9867604ae9927e9001cc11bcbec797bda95762d3eb8f43899c133b6e14d358b1", "bytes": 134751},
-    {"path": "work/hpc_anfreq_cohort_20261016/hpc_runs/DEC_LiM_plus/job.hess", "role": "hpc_accepted_hess", "note": "AnFreq Hessian LiM_plus", "sha256": "ba88b466531ff2de6d5b75a4d2dbbeb0959f8681fc24f88baae95333855d6c95", "bytes": 149747},
-    {"path": "work/hpc_results/3657089/M_plus/DEC_M_plus.hpc.out", "role": "hpc_cost_basis", "note": "NumFreq output backing ledger hpc_wall_sec M_plus", "sha256": "39b597deaf8d3150e725445145750f34624f361b62bc6df4aa138ec60f528f4f", "bytes": 155221},
-    {"path": "work/hpc_results/3657089/LiM_plus/DEC_LiM_plus.hpc.out", "role": "hpc_cost_basis", "note": "NumFreq output backing ledger hpc_wall_sec LiM_plus", "sha256": "7552bc63cb6431b521d5a0a535d70a887b08ff697a7b49851639d78d90fd0a13", "bytes": 147330},
-    {"path": "work/hpc_results/3650157/DEC_M_plus.hpc.out", "role": "hpc_rejected", "note": "rejected Opt+NumFreq continuation M_plus", "sha256": "9340944f9d421224d86410b08c7fcc3f2b68ae026adf2b90cf1e8f93380b4f3b", "bytes": 229275},
-    {"path": "work/hpc_results/3650157/DEC_LiM_plus.hpc.out", "role": "hpc_rejected", "note": "rejected Opt+NumFreq continuation LiM_plus", "sha256": "3c27aaf836460f8682396b31254fc43e9c6c69304b13090ced0824a1fe63a238", "bytes": 210044},
-    {"path": "work/hpc_results/3650157/DO_NOT_ACCEPT.md", "role": "rejection_record", "note": "scientific rejection note for 3650157", "sha256": "b60dd40875fac1aabdd2fa8b357ebef0ecbeac05c279dfc8d750be08fc5870e0", "bytes": 717},
-    {"path": "work/wp2_dec_partial_20261012.tar", "role": "partial_snapshot", "note": "3.14 GB local partial snapshot (contains the stdout logs)", "sha256": "cd15c71761b6b362fe67ded685b70788d8e0455e26e86105ef6e255264939752", "bytes": 3136003584},
-    {"path": "docs/handoffs/a_v2_closeout_20261124/review_R3.md", "role": "prior_audit", "note": "R3-C19 prior adjudication", "sha256": "e79f9f2c8de541b7054598f2d21af12395ec864eca123dc886455c761a894058", "bytes": 48867},
-    {"path": "docs/handoffs/strict_rebuild_20261103/blocker_resolution_20261103/remaining_local_sources.json", "role": "prior_inventory", "note": "prior local-sources inventory", "sha256": "d094a61f79d2f95fccf1c29b91eb4b713ffa15a56edc1953bf5e719975c61b5b", "bytes": 1611014}
-  ]
+    {
+      "path": "outputs/physics_completion/cost/production_cost_ledger.csv",
+      "role": "ledger",
+      "note": "production cost ledger (target rows, untouched)",
+      "sha256": "94cf07a19b1b411f0692509a72157296f2bd15e25f747126bdc4f04ce394c03f",
+      "bytes": 14537
+    },
+    {
+      "path": "work/wp2prod/DEC/M_plus/DEC_M_plus.log.stdout.tmp",
+      "role": "local_log",
+      "note": "LOCAL ORCA stdout, M_plus (the previously missed evidence)",
+      "sha256": "d74c89054b7ada5fd038cfc6367daad2408ed9cf5723a2197da0da9fd713f46a",
+      "bytes": 1582433
+    },
+    {
+      "path": "work/wp2prod/DEC/LiM_plus/DEC_LiM_plus.log.stdout.tmp",
+      "role": "local_log",
+      "note": "LOCAL ORCA stdout, LiM_plus",
+      "sha256": "32333887d515a96bcd305ac980ef6c7fbc6820ef82e04e0483e4b5ac7b34e64c",
+      "bytes": 1401113
+    },
+    {
+      "path": "work/wp2prod/DEC/M_plus/superseded_numfreq/DEC_M_plus.log",
+      "role": "concat_log",
+      "note": "official concatenated log (local + HPC NumFreq)",
+      "sha256": "66d53c8de43a6ff9d6b152cf64ff5c408bf95462b71361fefa4930a76892c807",
+      "bytes": 1737744
+    },
+    {
+      "path": "work/wp2prod/DEC/LiM_plus/superseded_numfreq/DEC_LiM_plus.log",
+      "role": "concat_log",
+      "note": "official concatenated log",
+      "sha256": "94249585d36179aa8259ed5a908d3fee8c17509b678f68b9598a64f6d84bc1b9",
+      "bytes": 1548533
+    },
+    {
+      "path": "work/wp2prod/DEC/M_plus/DEC_M_plus.opt",
+      "role": "local_opt_trace",
+      "note": "binary ORCA Opt trajectory M_plus",
+      "sha256": "c1614654e77e58e47ce48498f54c51951b819fef6025cd0fba4cf8958975a0b2",
+      "bytes": 11216
+    },
+    {
+      "path": "work/wp2prod/DEC/LiM_plus/DEC_LiM_plus.opt",
+      "role": "local_opt_trace",
+      "note": "binary ORCA Opt trajectory LiM_plus",
+      "sha256": "f236f45fa26a21b8ba1b7c52f9350f5bd96bf6f39e814a098e916b79e13daaad",
+      "bytes": 11748
+    },
+    {
+      "path": "work/wp2prod/DEC/M_plus/DEC_M_plus.hess",
+      "role": "accepted_hess",
+      "note": "installed Hessian M_plus (matches AnFreq run)",
+      "sha256": "9867604ae9927e9001cc11bcbec797bda95762d3eb8f43899c133b6e14d358b1",
+      "bytes": 134751
+    },
+    {
+      "path": "work/wp2prod/DEC/LiM_plus/DEC_LiM_plus.hess",
+      "role": "accepted_hess",
+      "note": "installed Hessian LiM_plus (matches AnFreq run)",
+      "sha256": "ba88b466531ff2de6d5b75a4d2dbbeb0959f8681fc24f88baae95333855d6c95",
+      "bytes": 149747
+    },
+    {
+      "path": "work/wp2prod/DEC/M_plus/DEC_M_plus.json",
+      "role": "accepted_record",
+      "note": "accepted record json M_plus",
+      "sha256": "1dea1853de015dead050dfed79c672252af9987638a78c262d0d33f3c3a37dd3",
+      "bytes": 1995
+    },
+    {
+      "path": "work/wp2prod/DEC/LiM_plus/DEC_LiM_plus.json",
+      "role": "accepted_record",
+      "note": "accepted record json LiM_plus",
+      "sha256": "4a613caabdc215d06d6d0c34f3823abe9844196ee90b45b1ab45b25542108b77",
+      "bytes": 2013
+    },
+    {
+      "path": "work/hpc_anfreq_cohort_20261016/hpc_runs/DEC_M_plus/job.log",
+      "role": "hpc_accepted_log",
+      "note": "AnFreq job log M_plus = installed canonical log",
+      "sha256": "b09cf22cd549f80727b889299436e481a8f95c3895fc8880b4c438dee3edaf33",
+      "bytes": 151497
+    },
+    {
+      "path": "work/hpc_anfreq_cohort_20261016/hpc_runs/DEC_LiM_plus/job.log",
+      "role": "hpc_accepted_log",
+      "note": "AnFreq job log LiM_plus = installed canonical log",
+      "sha256": "3c85273a4b1df95baf8b18294783588007bfab65f6f45dd8c4ccb1a8587f5fe5",
+      "bytes": 143018
+    },
+    {
+      "path": "work/hpc_anfreq_cohort_20261016/hpc_runs/DEC_M_plus/job.hess",
+      "role": "hpc_accepted_hess",
+      "note": "AnFreq Hessian M_plus",
+      "sha256": "9867604ae9927e9001cc11bcbec797bda95762d3eb8f43899c133b6e14d358b1",
+      "bytes": 134751
+    },
+    {
+      "path": "work/hpc_anfreq_cohort_20261016/hpc_runs/DEC_LiM_plus/job.hess",
+      "role": "hpc_accepted_hess",
+      "note": "AnFreq Hessian LiM_plus",
+      "sha256": "ba88b466531ff2de6d5b75a4d2dbbeb0959f8681fc24f88baae95333855d6c95",
+      "bytes": 149747
+    },
+    {
+      "path": "work/hpc_results/3657089/M_plus/DEC_M_plus.hpc.out",
+      "role": "hpc_cost_basis",
+      "note": "NumFreq output backing ledger hpc_wall_sec M_plus",
+      "sha256": "39b597deaf8d3150e725445145750f34624f361b62bc6df4aa138ec60f528f4f",
+      "bytes": 155221
+    },
+    {
+      "path": "work/hpc_results/3657089/LiM_plus/DEC_LiM_plus.hpc.out",
+      "role": "hpc_cost_basis",
+      "note": "NumFreq output backing ledger hpc_wall_sec LiM_plus",
+      "sha256": "7552bc63cb6431b521d5a0a535d70a887b08ff697a7b49851639d78d90fd0a13",
+      "bytes": 147330
+    },
+    {
+      "path": "work/hpc_results/3650157/DEC_M_plus.hpc.out",
+      "role": "hpc_rejected",
+      "note": "rejected Opt+NumFreq continuation M_plus",
+      "sha256": "9340944f9d421224d86410b08c7fcc3f2b68ae026adf2b90cf1e8f93380b4f3b",
+      "bytes": 229275
+    },
+    {
+      "path": "work/hpc_results/3650157/DEC_LiM_plus.hpc.out",
+      "role": "hpc_rejected",
+      "note": "rejected Opt+NumFreq continuation LiM_plus",
+      "sha256": "3c27aaf836460f8682396b31254fc43e9c6c69304b13090ced0824a1fe63a238",
+      "bytes": 210044
+    },
+    {
+      "path": "work/hpc_results/3650157/DO_NOT_ACCEPT.md",
+      "role": "rejection_record",
+      "note": "scientific rejection note for 3650157",
+      "sha256": "b60dd40875fac1aabdd2fa8b357ebef0ecbeac05c279dfc8d750be08fc5870e0",
+      "bytes": 717
+    },
+    {
+      "path": "work/wp2_dec_partial_20261012.tar",
+      "role": "partial_snapshot",
+      "note": "3.14 GB local partial snapshot (contains the stdout logs)",
+      "sha256": "cd15c71761b6b362fe67ded685b70788d8e0455e26e86105ef6e255264939752",
+      "bytes": 3136003584
+    },
+    {
+      "path": "docs/handoffs/a_v2_closeout_20261124/review_R3.md",
+      "role": "prior_audit",
+      "note": "R3-C19 prior adjudication",
+      "sha256": "e79f9f2c8de541b7054598f2d21af12395ec864eca123dc886455c761a894058",
+      "bytes": 48867
+    },
+    {
+      "path": "docs/handoffs/strict_rebuild_20261103/blocker_resolution_20261103/remaining_local_sources.json",
+      "role": "prior_inventory",
+      "note": "prior local-sources inventory",
+      "sha256": "d094a61f79d2f95fccf1c29b91eb4b713ffa15a56edc1953bf5e719975c61b5b",
+      "bytes": 1611014
+    }
+  ],
+  "lead_ruling": {
+    "ruling_id": "LEAD_WPB5_D31_COST_ATTRIBUTION_20261211",
+    "decided_by": "lead",
+    "decided_utc": "2026-12-11T07:54:34Z",
+    "question": "the ledger's hpc_wall_sec equals the superseded NumFreq run (3657089) while the accepted science comes from the AnFreq run (3713652); which basis should the ledger record?",
+    "decision": "(a) record the ACTUAL SPEND: keep the ledger as-is (16.915278 / 17.171944 core-h).",
+    "reasons": [
+      "all 60 rows of production_cost_ledger.csv carry phase=opt_numfreq; there has never been an anfreq row, so the ledger's stated basis is real spend",
+      "the NumFreq attempt really burned 16.9/17.2 core-h; switching to the accepted-evidence cost would understate the baseline by 9.46x/11.82x and break the 'does active learning save compute' comparison",
+      "changing only these two rows to the AnFreq basis would mix two cost semantics inside one column"
+    ],
+    "mandatory_caveat": "cost_scope must state that this is a superseded-attempt charge, not the cost of the accepted evidence. Wording: 'superseded-attempt charge: the accepted science comes from AnFreq 3713652 (1.795/1.456 core-h); this 16.92/17.17 core-h is the real cost of the superseded NumFreq 3657089 run. Do not present it as the cost of the accepted evidence.'",
+    "caveat_status": "NOT YET APPLIED to production_cost_ledger.csv (the ledger is frozen and was not edited in this round). Applied to dec_cost_reconciliation.csv audit_note rows for the two DEC legs. Applying it to the ledger requires a separate, authorised ledger revision.",
+    "ledger_untouched": true,
+    "ledger_sha256": "94cf07a19b1b411f0692509a72157296f2bd15e25f747126bdc4f04ce394c03f",
+    "f_a5_old_table_ruling": {
+      "finding": "blind_replay/AB_round_summary.csv task-B prerequisite_core_hours is a constant 244.440 across all 2240 rows, produced by the OLD fallback rule (core_hours empty -> use hpc_core_hours). The current code returns (24, None).",
+      "ruling": "244.440 IS a legacy-rule artefact and MUST NOT be used in any compute-savings calculation.",
+      "evidence": "244.440 - 227.229 = 17.211 = DEC M_plus hpc_core_hours; i.e. the number exists only because the old code substituted a partial HPC segment for a missing total.",
+      "consequences": [
+        "any downstream figure quoting 244.440 is quoting a value the current code refuses to produce, and it contradicts WPB5_FULL12_RUN_MANIFEST.json G_cost.b_prerequisite.total_core_hours=MISSING",
+        "tests/test_wp5_cost_semantics_handoff.py previously asserted float(prerequisite)>0, which would have raised on a D5 regeneration",
+        "the test now accepts BOTH shapes but requires status consistency: '' only with MISSING, numeric only with measured_cost_ledger; silent 0 is rejected"
+      ],
+      "action_taken": "test hardened (Lead). The historical table itself is NOT rewritten (D4 forbids touching blind_replay/); D5 will regenerate into the versioned run root.",
+      "forbidden_uses": [
+        "compute-savings claims",
+        "cost-effectiveness gate inputs",
+        "any baseline comparison that mixes it with MISSING totals"
+      ]
+    }
+  }
 }

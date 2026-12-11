@@ -105,7 +105,23 @@ def test_printed_identity_holds_for_every_row():
 
 
 def test_prerequisite_is_paid_once_per_run_and_not_per_query():
-    """Within a run the prerequisite is CONSTANT while the query cost grows."""
+    """Within a run the prerequisite is CONSTANT while the query cost grows.
+
+    (2026-12-11, audit F-A5) The committed historical table
+    ``blind_replay/AB_round_summary.csv`` predates the cost-semantics fix: its
+    task-B ``prerequisite_core_hours`` is a constant 244.440 produced by the old
+    "fall back to hpc_core_hours" rule.  The current code returns ``(24, None)``
+    because DEC's M_plus/LiM_plus are incomplete, so a D5 regeneration will emit
+    an EMPTY prerequisite and ``float("")`` would have raised here.
+
+    Both states are legitimate and must be accepted, but the distinction has to
+    be explicit -- an empty prerequisite is only allowed when the status says
+    MISSING, and a numeric one only when it says measured:
+      * historical table  -> numeric 244.440 + measured_cost_ledger
+      * regenerated table -> empty + MISSING (DEC incomplete)
+    Silently accepting an empty value with a "measured" status (or vice versa)
+    is the fail-open we are guarding against.
+    """
     rows = _rows()
     by_run = {}
     for r in rows:
@@ -115,13 +131,24 @@ def test_prerequisite_is_paid_once_per_run_and_not_per_query():
         pre = {r["prerequisite_core_hours"] for r in rs}
         assert len(pre) == 1, (key, pre)
     # task B pays the full-pool free-label prerequisite; task A pays none
-    b_pre = {r["prerequisite_core_hours"] for r in rows if r["task"] == "B"}
+    b_rows = [r for r in rows if r["task"] == "B"]
     a_pre = {r["prerequisite_core_hours"] for r in rows if r["task"] == "A"}
     a_legs = {r["prerequisite_legs_paid"] for r in rows if r["task"] == "A"}
-    b_legs = {r["prerequisite_legs_paid"] for r in rows if r["task"] == "B"}
+    b_pre = {r["prerequisite_core_hours"] for r in b_rows}
+    b_legs = {r["prerequisite_legs_paid"] for r in b_rows}
+    b_status = {r.get("prerequisite_status", "") for r in b_rows}
     assert a_pre == {"0.000"} and a_legs == {"0"}
-    assert len(b_pre) == 1 and float(b_pre.pop()) > 0
-    assert len(b_legs) == 1 and int(b_legs.pop()) > 0
+    assert len(b_pre) == 1 and len(b_legs) == 1 and int(b_legs.pop()) > 0
+    value = b_pre.pop()
+    if value.strip() == "":
+        # regenerated after the cost fix: DEC is incomplete, so the total is
+        # MISSING and the cell must be EMPTY -- never 0, never the partial HPC
+        assert b_status == {"MISSING"}, b_status
+    else:
+        # historical pre-fix table: a numeric prerequisite is only acceptable
+        # when the status claims it was measured
+        assert float(value) > 0
+        assert b_status == {"measured_cost_ledger"}, b_status
 
 
 def test_task_a_prerequisite_is_not_applicable_not_missing():
