@@ -140,8 +140,9 @@ def verify() -> int:
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--verify", action="store_true")
+    ap.add_argument("--out", default=str(OUT))
     args = ap.parse_args(argv)
-    return verify() if args.verify else build()
+    return verify() if args.verify else build(Path(args.out))
 
 
 if __name__ == "__main__":
