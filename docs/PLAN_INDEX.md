@@ -17,6 +17,7 @@
 | 层级 | 入口 | 如何使用 |
 | --- | --- | --- |
 | 综合科学方案 | [综合核心方案 v3.0](../../核心文件/电解液排序稳定性-综合核心方案-v3.0.md) | 科学设计与验收依据；具体修订必须留有版本与批准记录 |\n| WPB5 当前执行计划 | [WPB5-FULL12](WPB5_FULL12_EXECUTION_PLAN_20261211.md) | 48/48 标签基线上的 A/B 全池回放、模型尺度审计、成本完整性和严格闸门；计划文件不代表已执行 |\n| WP2-STRICT-48 专题 | [WP2-STRICT48 执行计划](WP2_STRICT48_EXECUTION_PLAN.md)、[48/48 验收报告](../outputs/physics_completion/recovery/strict48_v2/strict48_acceptance_report.md) | 前者保留历史执行过程，后者是当前 48/48 结案证据 |
+| WPB5 扩池计划（计划，未执行）| [WPB5 扩池计划](WPB5_POOL_EXTENSION_PLAN_20261213.md) | 核验既有 extension pool（11 个候选，FROZEN_NOT_COMPUTED，与主集零重叠，新增 sulfite/sultone/siloxane 三家族）；给出 ESTIMATE 预算与 P0–P3 分阶段建议。**本轮不授权任何新 ORCA 计算**；P0（3 个新家族 × task A 自由对，≈49 core-h）、DEC 成本补齐、新 cohort 停止预算预注册均待用户裁决 |
 | 原始方案来源 | [研究框架 v2](../../核心文件/ranking-electrolyte-materials-v2.md)、[实施方案](<../../核心文件/electrolyte-ranking-implementation-plan (1).md>) | 理解综合版的来源与取舍；不把旧规模、旧阈值或旧任务重新自动激活 |
 | 当前执行导航 | [计划.md](../计划.md)、[项目导航](PROJECT_GUIDE.md) | 找行动与代码；内嵌数字、路线描述须核验日期 |
 | 冻结方法 | [物理补全协议](physics_completion_protocol.md)、[生产方法冻结](66_wp1_production_method_freeze.md)、[状态身份协议](state_identity_protocol.md) | 核对方法与身份约束；不以导航页替代协议 |
