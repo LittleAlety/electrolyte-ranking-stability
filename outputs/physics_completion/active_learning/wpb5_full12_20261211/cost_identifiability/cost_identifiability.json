@@ -1,0 +1,234 @@
+{
+  "schema": "wpb5_cost_identifiability/v1",
+  "gate_status": "NOT_ASSESSABLE",
+  "gate_reason": "DEC|M_plus and DEC|LiM_plus are incomplete, and any full-pool total includes DEC, so a whole-pool denominator does not exist. No saving percentage is reported.",
+  "ledger_coverage": {
+    "components": 60,
+    "complete": 58,
+    "incomplete": 2
+  },
+  "identity_policy": "a cost dependency is identified by its ledger row / component, never by molecule name alone",
+  "cancellation_policy": "a component cancels only when its coefficient is identical on both sides; an unknown component with a non-zero residual coefficient is never cancelled",
+  "cases": [
+    {
+      "label": "identical query set (control)",
+      "task": "A",
+      "left": [
+        "AN",
+        "DEC",
+        "DMC",
+        "DME"
+      ],
+      "right": [
+        "AN",
+        "DEC",
+        "DMC",
+        "DME"
+      ],
+      "expectation": "all components cancel -> exact difference 0",
+      "classification": {
+        "residual_components": {},
+        "cancelled_components": [
+          "AN|M",
+          "AN|M_plus",
+          "DEC|M",
+          "DEC|M_plus",
+          "DMC|M",
+          "DMC|M_plus",
+          "DME|M",
+          "DME|M_plus"
+        ],
+        "exact_partial_sum_core_hours": 0.0,
+        "unknown_components": [],
+        "partial_components": [],
+        "verdict": "EXACT_COST_DIFFERENCE",
+        "identifiability_source": "residual components all complete -> exact"
+      }
+    },
+    {
+      "label": "DEC queried on one side only (task A free legs)",
+      "task": "A",
+      "left": [
+        "AN",
+        "DMC",
+        "DME",
+        "DMSO"
+      ],
+      "right": [
+        "AN",
+        "DEC",
+        "DMC",
+        "DME",
+        "DMSO"
+      ],
+      "expectation": "DEC M_plus incomplete -> cannot cancel -> UNKNOWN",
+      "classification": {
+        "residual_components": {
+          "DEC|M": 1,
+          "DEC|M_plus": 1
+        },
+        "cancelled_components": [
+          "AN|M",
+          "AN|M_plus",
+          "DMC|M",
+          "DMC|M_plus",
+          "DME|M",
+          "DME|M_plus",
+          "DMSO|M",
+          "DMSO|M_plus"
+        ],
+        "exact_partial_sum_core_hours": 22.977444,
+        "unknown_components": [],
+        "partial_components": [
+          {
+            "component": "DEC|M_plus",
+            "coefficient": 1,
+            "known_partial": 17.211738,
+            "reason": "cost_status != complete"
+          }
+        ],
+        "verdict": "UNKNOWN_COST_DIFFERENCE",
+        "identifiability_source": "at least one residual component has no complete cost -> unknown"
+      }
+    },
+    {
+      "label": "DEC-free pair (task A free legs)",
+      "task": "A",
+      "left": [
+        "AN",
+        "DMC",
+        "DME"
+      ],
+      "right": [
+        "AN",
+        "DMC",
+        "DME",
+        "DMSO"
+      ],
+      "expectation": "all residual components complete -> EXACT",
+      "classification": {
+        "residual_components": {
+          "DMSO|M": 1,
+          "DMSO|M_plus": 1
+        },
+        "cancelled_components": [
+          "AN|M",
+          "AN|M_plus",
+          "DMC|M",
+          "DMC|M_plus",
+          "DME|M",
+          "DME|M_plus"
+        ],
+        "exact_partial_sum_core_hours": 4.640029,
+        "unknown_components": [],
+        "partial_components": [],
+        "verdict": "EXACT_COST_DIFFERENCE",
+        "identifiability_source": "residual components all complete -> exact"
+      }
+    },
+    {
+      "label": "task B, DEC-free, shared prerequisite cancels",
+      "task": "B",
+      "left": [
+        "AN",
+        "DMC",
+        "DME"
+      ],
+      "right": [
+        "AN",
+        "DMC",
+        "DME",
+        "DMSO"
+      ],
+      "expectation": "prerequisite coefficients equal -> cancels; Li legs complete -> EXACT",
+      "classification": {
+        "residual_components": {
+          "DMSO|LiM_2plus": 1,
+          "DMSO|LiM_plus": 1,
+          "TASK_B|PREREQ|DMSO|M": 1,
+          "TASK_B|PREREQ|DMSO|M_plus": 1
+        },
+        "cancelled_components": [
+          "AN|LiM_2plus",
+          "AN|LiM_plus",
+          "DMC|LiM_2plus",
+          "DMC|LiM_plus",
+          "DME|LiM_2plus",
+          "DME|LiM_plus",
+          "TASK_B|PREREQ|AN|M",
+          "TASK_B|PREREQ|AN|M_plus",
+          "TASK_B|PREREQ|DMC|M",
+          "TASK_B|PREREQ|DMC|M_plus",
+          "TASK_B|PREREQ|DME|M",
+          "TASK_B|PREREQ|DME|M_plus"
+        ],
+        "exact_partial_sum_core_hours": 15.921635,
+        "unknown_components": [],
+        "partial_components": [],
+        "verdict": "EXACT_COST_DIFFERENCE",
+        "identifiability_source": "residual components all complete -> exact"
+      }
+    },
+    {
+      "label": "task B, one side queries DEC Li legs",
+      "task": "B",
+      "left": [
+        "AN",
+        "DMC",
+        "DME"
+      ],
+      "right": [
+        "AN",
+        "DMC",
+        "DME",
+        "DEC"
+      ],
+      "expectation": "DEC Li incomplete and coefficient differs -> UNKNOWN",
+      "classification": {
+        "residual_components": {
+          "DEC|LiM_2plus": 1,
+          "DEC|LiM_plus": 1,
+          "TASK_B|PREREQ|DEC|M": 1,
+          "TASK_B|PREREQ|DEC|M_plus": 1
+        },
+        "cancelled_components": [
+          "AN|LiM_2plus",
+          "AN|LiM_plus",
+          "DMC|LiM_2plus",
+          "DMC|LiM_plus",
+          "DME|LiM_2plus",
+          "DME|LiM_plus",
+          "TASK_B|PREREQ|AN|M",
+          "TASK_B|PREREQ|AN|M_plus",
+          "TASK_B|PREREQ|DMC|M",
+          "TASK_B|PREREQ|DMC|M_plus",
+          "TASK_B|PREREQ|DME|M",
+          "TASK_B|PREREQ|DME|M_plus"
+        ],
+        "exact_partial_sum_core_hours": 46.909182,
+        "unknown_components": [],
+        "partial_components": [
+          {
+            "component": "DEC|LiM_plus",
+            "coefficient": 1,
+            "known_partial": 17.45277,
+            "reason": "cost_status != complete"
+          },
+          {
+            "component": "TASK_B|PREREQ|DEC|M_plus",
+            "coefficient": 1,
+            "known_partial": 17.211738,
+            "reason": "cost_status != complete"
+          }
+        ],
+        "verdict": "UNKNOWN_COST_DIFFERENCE",
+        "identifiability_source": "at least one residual component has no complete cost -> unknown"
+      }
+    }
+  ],
+  "verdict_legend": {
+    "EXACT_COST_DIFFERENCE": "every residual component has a complete cost",
+    "BOUNDED_COST_DIFFERENCE": "a bound is derivable from existing evidence; never assumed",
+    "UNKNOWN_COST_DIFFERENCE": "at least one residual component has no complete cost, so no exact number is claimed"
+  }
+}

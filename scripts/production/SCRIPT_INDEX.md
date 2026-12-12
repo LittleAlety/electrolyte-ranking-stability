@@ -165,7 +165,7 @@
 | `simulate_strict48_wiring.py` | — |
 | `write_recovery_closeout.py` | Write the concrete closeout and one bounded, unsubmitted evidence proposal. |
 
-## `analysis/`（21 个文件）
+## `analysis/`（27 个文件）
 
 | 文件 | 一句话职责 |
 | --- | --- |
@@ -186,6 +186,12 @@
 | `build_wp5_delta_learning.py` | WP5 v3 -- Delta-learning: direct S_Li prediction vs shift learning. |
 | `build_wp5_target_pool.py` | WP5 tasks A/B: the 12-molecule QC-labelled target pools (v2 input contract). |
 | `build_wp5_uncertainty.py` | WP5 v3 -- independent-source uncertainty, robust inversion, decision metrics. |
+| `build_wpb5_cost_identifiability.py` | — |
+| `build_wpb5_final_acceptance.py` | — |
+| `build_wpb5_information_value.py` | — |
+| `build_wpb5_paired_comparison.py` | — |
+| `build_wpb5_stop_budget.py` | — |
+| `build_wpb5_task_difficulty.py` | — |
 | `run_wp5_AB_replay.py` | WP5 tasks A/B: the blind replay on the 12-molecule QC-labelled pools. |
 | `run_wp5_blind_replay.py` | WP5 candidate-level blind replay: the honest O_3 / R_3 data chain. |
 | `wp5_formal_models.py` | Frozen formal predictors for the WP5 A/B replay (plan v3.1 item 5). |
