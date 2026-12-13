@@ -165,7 +165,7 @@
 | `simulate_strict48_wiring.py` | — |
 | `write_recovery_closeout.py` | Write the concrete closeout and one bounded, unsubmitted evidence proposal. |
 
-## `analysis/`（27 个文件）
+## `analysis/`（29 个文件）
 
 | 文件 | 一句话职责 |
 | --- | --- |
@@ -190,6 +190,8 @@
 | `build_wpb5_final_acceptance.py` | — |
 | `build_wpb5_information_value.py` | — |
 | `build_wpb5_paired_comparison.py` | — |
+| `build_anfreq_cost_basis.py` | — |
+| `build_wpb5_cost_reassessment.py` | — |
 | `build_wpb5_stop_budget.py` | — |
 | `build_wpb5_task_difficulty.py` | — |
 | `run_wp5_AB_replay.py` | WP5 tasks A/B: the blind replay on the 12-molecule QC-labelled pools. |
