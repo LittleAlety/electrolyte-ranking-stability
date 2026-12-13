@@ -458,10 +458,24 @@ def build() -> dict:
             "the cohort.  Verified per leg against the cohort manifest's own "
             "geometry_source, so this is the missing half of the production cost, not "
             "an estimate of an unknown stage"),
-        "upstream_not_counted": (
-            "where work/wp2prod/<mol>/<state>/geom.xyz itself came from is not "
-            "recorded anywhere in the workspace, so any earlier embedding or cheap "
-            "pre-optimization is NOT counted -- it is unmeasured, not zero"),
+        "upstream_pipeline": {
+            "documented_chain": ("RDKit ETKDG+MMFF embed -> xTB GFN2 Opt (gas) -> "
+                                 "prep AnFreq (priced above) -> evidence AnFreq"),
+            "source": ("scripts/build_physics_completion_batch.py: PILOT_GEOM_NOTE "
+                       "and the PILOT_COST_JOBS record"),
+            "recorded_xTB_core_hours_for_48_states": 0.0033,
+            "attributed_here": False,
+            "why": ("it is two orders of magnitude below one label and is not part of "
+                    "the AnFreq label chain; it is recorded rather than ignored so the "
+                    "basis never implies the chain starts at the prep pass"),
+            "not_attributed_stage": (
+                "a separate orca_sp stage exists in the same pilot record (60 jobs, "
+                "5.2882 core-h).  It belongs to the single-point / IP pilot, not to the "
+                "Gibbs label chain, so it is not summed into label cost"),
+            "still_unmeasured": (
+                "anything before the RDKit embed (SMILES preparation, protonation "
+                "states) is not recorded and is neither counted nor claimed to be zero"),
+        },
     }
     costs = dict(
         n_molecules=len(legs_tot),

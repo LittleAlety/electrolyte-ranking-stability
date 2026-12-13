@@ -101,9 +101,14 @@ accepted 证据来源本就混合：32 条 `hpc_runs`、15 条 `local_runs`、1 
 | 度量 | `log_wallclock_x_nprocs`（全部本地运行，无记账） |
 | 合计 | **53.360222 core-h** |
 
-**未计入的上游**：`work/wp2prod/<mol>/<state>/geom.xyz` 本身从何而来，工作区内**没有
-任何记录**。任何更早的嵌入/廉价预优化**未计量**——是"未知"，不是"零"。这一条写在
-`prep_pass.upstream_not_counted` 里，不允许被读成"已经全部包含"。
+**上游链条（已记录，未按 label 摊入）**：`scripts/build_physics_completion_batch.py`
+记录了几何流水线 `RDKit ETKDG+MMFF 嵌入 → xTB GFN2 Opt（气相）→ 准备 AnFreq → 证据
+AnFreq`。xTB 那一步在同文件的 `PILOT_COST_JOBS` 里有逐态 wall 记录：48 态合计
+**0.0033 core-h**，比单个 label 低两个数量级，故不摊入、但也不假装为零。同表里还有
+一个 `orca_sp` 阶段（60 job，5.2882 core-h），它属于单点/IP pilot、**不在** Gibbs label
+链条上，因此不计入 label 成本——这一点写在
+`prep_pass.upstream_pipeline.not_attributed_stage`，避免被当成漏算。再往前的 SMILES
+准备等无记录，既不计也不声称是零。
 
 ### 3.3 三项交叉校验（都通过）
 
@@ -218,8 +223,9 @@ D7.4 里 2 个案例是 `UNKNOWN`（DEC 未定价）。在实测基上所有残�
 - 不报"相对全池的节省百分比"：没有可比的整体分母，也没有优势。
 - 不把 wall 推导行当作 TotalCPU：准备 pass 全部、以及 1 条证据腿，都单列
   `prep_core_hours` / `local_wall_core_hours`，不与 sacct 记账混用。
-- 不声称成本"完全包含"：上游几何来源未记录，`prep_pass.upstream_not_counted` 明示
-  这部分是未知而非零。
+- 不声称链条已完全闭合：上游 xTB 那步（0.0033 core-h）记录但不摊入，`orca_sp` 阶段
+  明确不属于 label 链条，SMILES 之前的准备无记录。哪些算了、哪些没算，都写在
+  `prep_pass.upstream_pipeline` 里。
 - 不改写 D6/D7/D8 任何冻结产物：本次只新增 `cost/` 与 `cost_reassessment/`。
 
 ---

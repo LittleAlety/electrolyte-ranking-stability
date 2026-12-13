@@ -174,8 +174,13 @@ def test_prep_pass_wall_values_are_labelled_wall_derived(basis):
     pp = basis["prep_pass"]
     assert "log_wallclock_x_nprocs" in pp["measure"]
     assert "no accounting" in pp["measure"]
-    # and it is explicit that a further upstream stage is unmeasured, not zero
-    assert "NOT counted" in pp["upstream_not_counted"]
+    # the upstream stage is recorded with its own magnitude, not silently ignored
+    up = pp["upstream_pipeline"]
+    assert up["attributed_here"] is False
+    assert up["recorded_xTB_core_hours_for_48_states"] < 0.01
+    assert "neither counted nor claimed to be zero" in up["still_unmeasured"]
+    # and the single-point stage is named as NOT part of the label chain
+    assert "orca_sp" in up["not_attributed_stage"]
 
 
 # --------------------------------------------------- the re-assessment / G3
