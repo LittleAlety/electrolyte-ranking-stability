@@ -66,13 +66,23 @@ def _read(p: Path) -> list:
 
 
 def load_basis() -> tuple:
-    """{(molecule, label) -> core_hours} plus the coverage record."""
+    """{(molecule, label) -> {leg, prep, total}} plus the coverage record.
+
+    A label costs TWO AnFreq passes: the prep pass that produced its start geometry
+    and the evidence pass that was accepted.  Both are measured; ``leg`` is the
+    slurm-accounted evidence pass and ``prep`` the wall-derived prep pass.
+    """
     cost = {}
     meta = {}
     for r in _read(BASIS):
         if (r.get("cost_status") or "") != "complete":
             continue
-        cost[(r["molecule"], r["state"])] = float(r["core_hours"])
+        leg = float(r["core_hours"])
+        prep = float(r["prep_core_hours"]) if r.get("prep_core_hours") else None
+        cost[(r["molecule"], r["state"])] = {
+            "leg": leg, "prep": prep,
+            "total": float(r["label_total_core_hours"]) if prep is not None else leg,
+        }
         meta[(r["molecule"], r["state"])] = {"measure": r["measure"],
                                              "leg": r["cohort_leg"],
                                              "provenance": r["accepted_run_provenance"]}
@@ -94,15 +104,22 @@ def pool_names(cost: dict) -> list:
     return sorted({m for (m, _s) in cost})
 
 
-def label_cost(cost: dict, task: str, mol: str) -> float:
+def label_cost(cost: dict, task: str, mol: str) -> dict:
+    """Cost of one query on ``mol``, split into evidence pass and prep pass."""
     states = FREE if task == "A" else LI
-    return sum(cost[(mol, s)] for s in states)
+    parts = [cost[(mol, s)] for s in states]
+    return {"leg": sum(p["leg"] for p in parts),
+            "prep": sum(p["prep"] for p in parts if p["prep"] is not None),
+            "total": sum(p["total"] for p in parts)}
 
 
-def prerequisite_cost(cost: dict, task: str, pool: list) -> float:
+def prerequisite_cost(cost: dict, task: str, pool: list) -> dict:
     if task != "B":
-        return 0.0
-    return sum(cost[(m, s)] for m in pool for s in FREE)
+        return {"leg": 0.0, "prep": 0.0, "total": 0.0}
+    parts = [cost[(m, s)] for m in pool for s in FREE]
+    return {"leg": sum(p["leg"] for p in parts),
+            "prep": sum(p["prep"] for p in parts if p["prep"] is not None),
+            "total": sum(p["total"] for p in parts)}
 
 
 def build() -> dict:
@@ -113,8 +130,8 @@ def build() -> dict:
         raise SystemExit("basis is not complete for the cost model: %s" % missing[:5])
 
     prereq = {t: prerequisite_cost(cost, t, pool) for t in TASKS}
-    free_pair = {m: sum(cost[(m, s)] for s in FREE) for m in pool}
-    li_pair = {m: sum(cost[(m, s)] for s in LI) for m in pool}
+    free_pair = {m: label_cost(cost, "A", m) for m in pool}
+    li_pair = {m: label_cost(cost, "B", m) for m in pool}
 
     rows = []
     for variant in VARIANTS:
@@ -127,18 +144,25 @@ def build() -> dict:
                 raise SystemExit("no candidate rows for replay key %s" % (key,))
             task = r["task"]
             pair = free_pair if task == "A" else li_pair
-            labels = sum(pair[m] for m in q)
-            total = labels + prereq[task]
+            labels = sum(pair[m]["total"] for m in q)
+            legs = sum(pair[m]["leg"] for m in q)
+            prep = sum(pair[m]["prep"] for m in q)
+            total = labels + prereq[task]["total"]
             rows.append({
                 "variant": variant, "task": task, "acquisition": r["baseline"],
                 "executed_model": r["executed_model"], "repeat": int(r["repeat"]),
                 "n_T": int(r["n_T"]), "O_3": float(r["O_3"]) if r["O_3"] else None,
                 "n_queried": len(q),
+                "labels_leg_core_hours": round(legs, 6),
+                "labels_prep_core_hours": round(prep, 6),
                 "labels_core_hours": round(labels, 6),
-                "prerequisite_core_hours": round(prereq[task], 6),
+                "prerequisite_leg_core_hours": round(prereq[task]["leg"], 6),
+                "prerequisite_prep_core_hours": round(prereq[task]["prep"], 6),
+                "prerequisite_core_hours": round(prereq[task]["total"], 6),
                 "total_core_hours": round(total, 6),
                 "cost_status": "complete",
-                "cost_measure": "anfreq_cost_basis (48/48 measured)",
+                "cost_measure": ("anfreq_cost_basis label_total (evidence pass + prep "
+                                 "pass, 48/48 measured)"),
             })
 
     # --- aggregate over the 20 query repetitions -------------------------------
@@ -154,7 +178,7 @@ def build() -> dict:
             "variant": variant, "task": task, "acquisition": acq,
             "executed_model": em, "n_T": n_T, "repeats": len(rs),
             "mean_total_core_hours": round(statistics.mean(tot), 6),
-            "mean_prerequisite_core_hours": round(prereq[task], 6),
+            "mean_prerequisite_core_hours": round(prereq[task]["total"], 6),
             "mean_labels_core_hours": round(
                 statistics.mean([x["labels_core_hours"] for x in rs]), 6),
             "sd_total_core_hours": round(statistics.pstdev(tot), 6),
@@ -201,8 +225,8 @@ def build() -> dict:
         })
 
     # --- how far can one strategy's spend per label differ at all? ------------
-    per_label = {m: free_pair[m] for m in pool}
-    li_per_label = {m: li_pair[m] for m in pool}
+    per_label = {m: free_pair[m]["total"] for m in pool}
+    li_per_label = {m: li_pair[m]["total"] for m in pool}
     cost_range = {
         "pool": pool,
         "free_pair_core_hours_by_molecule": {m: round(v, 6) for m, v in per_label.items()},
@@ -213,7 +237,7 @@ def build() -> dict:
                             round(max(li_per_label.values()), 6)],
         "cheapest_free": min(per_label, key=per_label.get),
         "priciest_free": max(per_label, key=per_label.get),
-        "prerequisite_core_hours": {t: round(v, 6) for t, v in prereq.items()},
+        "prerequisite_core_hours": {t: round(prereq[t]["total"], 6) for t in TASKS},
         "meaning": ("two strategies querying the same NUMBER of labels can still "
                     "differ in cost, because molecules differ in price; this range "
                     "bounds what a cost-effectiveness claim could ever be about"),
@@ -312,7 +336,7 @@ def _identifiability(cost: dict, prereq: dict, pool: list) -> dict:
                 unknown.append({"component": k, "coefficient": coef,
                                 "reason": "no measured cost"})
             else:
-                known += coef * ch
+                known += coef * ch["total"]
         return {
             "residual_components": residual,
             "cancelled_components": cancelled,

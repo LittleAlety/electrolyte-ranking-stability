@@ -136,9 +136,46 @@ def test_local_and_cluster_measures_are_not_silently_equated(basis):
 
 def test_per_molecule_totals_sum_to_the_measured_total(basis):
     per = basis["per_molecule"]
-    assert all(v["four_state_core_hours"] is not None for v in per.values())
-    total = sum(v["four_state_core_hours"] for v in per.values())
-    assert total == pytest.approx(basis["costs"]["sum_all_core_hours"], abs=1e-5)
+    for key in ("four_state_leg_core_hours", "four_state_prep_core_hours",
+                "four_state_label_core_hours"):
+        assert all(v[key] is not None for v in per.values()), key
+        total = sum(v[key] for v in per.values())
+        costs = basis["costs"]
+        want = {"four_state_leg_core_hours": costs["leg_sum_core_hours"],
+                "four_state_prep_core_hours": costs["prep_sum_core_hours"],
+                "four_state_label_core_hours": costs["label_sum_core_hours"]}[key]
+        assert total == pytest.approx(want, abs=1e-5), key
+
+
+def test_label_cost_is_the_sum_of_its_two_passes(basis, basis_rows):
+    """A label costs the prep pass plus the evidence pass -- never just one."""
+    for r in basis_rows:
+        assert r["prep_status"] == "complete", (r["molecule"], r["state"])
+        assert float(r["label_total_core_hours"]) == pytest.approx(
+            float(r["core_hours"]) + float(r["prep_core_hours"]), abs=1e-6)
+    assert basis["prep_pass"]["n_legs"] == 48
+    assert basis["prep_pass"]["statuses"] == {"complete": 48}
+    assert basis["costs"]["label_sum_core_hours"] == pytest.approx(
+        basis["costs"]["leg_sum_core_hours"] + basis["costs"]["prep_sum_core_hours"],
+        abs=1e-5)
+
+
+def test_prep_pass_is_matched_to_the_cohort_geometry_source(basis_rows):
+    """The prep run priced is the one the cohort manifest names as geometry_source."""
+    for r in basis_rows:
+        assert r["prep_opt_xyz"] == "work/wp2prod/%s/%s/%s_%s_opt.xyz" % (
+            r["molecule"], r["cohort_leg"].split("/")[1],
+            r["molecule"], r["cohort_leg"].split("/")[1])
+        assert "MISMATCH" not in r["prep_note"]
+
+
+def test_prep_pass_wall_values_are_labelled_wall_derived(basis):
+    """The prep pass has no accounting record, and the basis says so."""
+    pp = basis["prep_pass"]
+    assert "log_wallclock_x_nprocs" in pp["measure"]
+    assert "no accounting" in pp["measure"]
+    # and it is explicit that a further upstream stage is unmeasured, not zero
+    assert "NOT counted" in pp["upstream_not_counted"]
 
 
 # --------------------------------------------------- the re-assessment / G3
@@ -160,14 +197,20 @@ def test_all_identifiability_cases_are_exact_on_the_measured_basis(reass):
         assert not c["classification"]["unknown_components"]
 
 
-def test_full_pool_cost_equals_the_sum_of_the_48_measured_legs(reass, basis):
-    """Task B at n_T = n_pool pays every accepted leg exactly once."""
+def test_full_pool_cost_equals_the_sum_of_the_48_measured_labels(reass, basis):
+    """Task B at n_T = n_pool pays every accepted label exactly once, both passes."""
     rows = _rows(RR / "cost_reassessment" / "cost_reprice_summary.csv")
     full = [r for r in rows if r["task"] == "B" and r["n_T"] == "12"]
     assert full
     for r in full:
         assert float(r["mean_total_core_hours"]) == pytest.approx(
-            basis["costs"]["sum_all_core_hours"], abs=1e-5)
+            basis["costs"]["label_sum_core_hours"], abs=1e-5)
+    # task A at full pool pays exactly the free pairs of all 12 molecules
+    free = [r for r in rows if r["task"] == "A" and r["n_T"] == "12"]
+    assert free
+    for r in free:
+        assert float(r["mean_labels_core_hours"]) == pytest.approx(
+            reass["cost_range"]["prerequisite_core_hours"]["B"], abs=1e-5)
 
 
 def test_label_free_acquisition_spends_the_same_on_both_sides(reass):
