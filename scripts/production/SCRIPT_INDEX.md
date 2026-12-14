@@ -31,10 +31,11 @@
 见 `scripts/wp_production/README.md`。
 
 
-## `jobs/`（26 个文件）
+## `jobs/`（27 个文件）
 
 | 文件 | 一句话职责 |
 | --- | --- |
+| `build_p0_extension_package.py` | — |
 | `apply_settlement_batch.py` | — |
 | `build_dol_ec_recovery_package.py` | Build the executable dol_ec_recovery_v1 production package (schema-2 batch). |
 | `build_ec_recovery_package.py` | EC v2 recovery HOLD package builder (L03, 2026-10-29). |
@@ -165,7 +166,7 @@
 | `simulate_strict48_wiring.py` | — |
 | `write_recovery_closeout.py` | Write the concrete closeout and one bounded, unsubmitted evidence proposal. |
 
-## `analysis/`（29 个文件）
+## `analysis/`（30 个文件）
 
 | 文件 | 一句话职责 |
 | --- | --- |
@@ -190,6 +191,7 @@
 | `build_wpb5_final_acceptance.py` | — |
 | `build_wpb5_information_value.py` | — |
 | `build_wpb5_paired_comparison.py` | — |
+| `build_p0_sf_analysis.py` | — |
 | `build_anfreq_cost_basis.py` | — |
 | `build_wpb5_cost_reassessment.py` | — |
 | `build_wpb5_stop_budget.py` | — |
