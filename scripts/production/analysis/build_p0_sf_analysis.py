@@ -295,14 +295,25 @@ def main() -> int:
             "handled_by": "the +/-delta_max sweep in decision.verdict_under_ensemble_sweep",
         },
     }
-    if len(labels_new) == len(MOLECULES):
-        delta = check["ensemble_effect_on_s_f"]["max_abs_gap_ev"]
-        doc["decision"] = decide({r["molecule"]: r["S_f_ev"] for r in labels_new},
-                                 main_vals, delta)
-    else:
+    ok = [r for r in labels_new if r["status"] == "ok"]
+    delta = check["ensemble_effect_on_s_f"]["max_abs_gap_ev"]
+    if not ok:
         doc["decision"] = {"verdict": "INCONCLUSIVE",
-                           "why": "fewer than three new molecules produced a label",
+                           "why": "no new molecule produced a QC-clean label",
                            "scope": "an honest None; no extrapolation"}
+    else:
+        d = decide({r["molecule"]: r["S_f_ev"] for r in ok}, main_vals, delta)
+        if len(ok) < len(MOLECULES):
+            d["verdict_scope"] = ("PARTIAL: computed on %d of %d new molecules; "
+                                  "missing %s.  The pre-registration requires the "
+                                  "rule to be re-run on the molecules that remain and "
+                                  "the gap to be reported, not extrapolated."
+                                  % (len(ok), len(MOLECULES),
+                                     [r["molecule"] for r in records
+                                      if r["status"] != "ok"]))
+        else:
+            d["verdict_scope"] = "FULL: all three new molecules produced a label"
+        doc["decision"] = d
 
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "S_f_extension.json").write_text(
