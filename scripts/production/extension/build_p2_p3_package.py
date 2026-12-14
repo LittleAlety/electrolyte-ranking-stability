@@ -90,12 +90,12 @@ orca_run () {          # $1 = run dir, $2 = input template, $3 = geometry
   date -u +%FT%TZ > started.utc
   "$ORCA_DIR/orca" job.inp > job.log 2> job.stderr
   date -u +%FT%TZ > finished.utc
-  grep -q "THE OPTIMIZATION HAS CONVERGED" job.log || { echo "OPT DID NOT CONVERGE" >&2; exit 1; }
-  date -u +%FT%TZ > converged.utc
+  grep -q "ORCA TERMINATED NORMALLY" job.log || { echo "ORCA DID NOT TERMINATE NORMALLY" >&2; exit 1; }
   cd ..
 }
 
 orca_run pass1 job_opt.inp geom.xyz
+grep -q "THE OPTIMIZATION HAS CONVERGED" pass1/job.log || { echo "OPT DID NOT CONVERGE" >&2; exit 1; }
 python3 pass1_take_opt.py pass1/job_trj.xyz pass2_geom.xyz
 orca_run pass2 job_freq.inp pass2_geom.xyz
 """
