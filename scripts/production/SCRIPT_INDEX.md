@@ -31,10 +31,11 @@
 见 `scripts/wp_production/README.md`。
 
 
-## `jobs/`（27 个文件）
+## `jobs/`（28 个文件）
 
 | 文件 | 一句话职责 |
 | --- | --- |
+| `build_p1_li_package.py` | — |
 | `build_p0_extension_package.py` | — |
 | `apply_settlement_batch.py` | — |
 | `build_dol_ec_recovery_package.py` | Build the executable dol_ec_recovery_v1 production package (schema-2 batch). |
