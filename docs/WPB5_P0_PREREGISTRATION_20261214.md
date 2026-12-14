@@ -27,14 +27,27 @@ P0 只买 **3 个新家族锚点（ES / PS / HMDSO）的 free 对**，因此只�
 |---|---|
 | 泛函/基组 | `wB97X-D4 def2-TZVPD` |
 | 溶剂 | `SMD(acetonitrile)` |
-| 频率/优化 | `AnFreq`（`TightSCF SlowConv`，`%pal nprocs 4`，`%maxcore 2000`） |
+| **几何优化** | `Opt`（TZVPD，`TightSCF SlowConv`，`%pal nprocs 4`，`%maxcore 2000`） |
+| **标签计算** | `AnFreq`（**频率-only**，在生产级收敛几何上） |
 | 几何起点 | `RDKit ETKDG+MMFF → xTB 6.7.1pre GFN2 Opt（气相）` |
-| 每个 label 的链条 | xTB → **prep AnFreq**（产出 `_opt.xyz`）→ **evidence AnFreq**（accepted 证据） |
+| 每个 label 的链条 | xTB → **Opt**（TZVPD，产出收敛几何）→ **AnFreq**（频率-only，产出 Gibbs） |
 | 状态 | `M`（charge 0 / mult 1）、`M_plus`（charge +1 / mult 2） |
 
-链条刻意与主集**同构两遍**，不是为省事少跑一遍：主集的 accepted label 就是两遍
-AnFreq 的产物（见 `G3_ANFREQ_COST_BASIS_20261214.md` §2 错误三），若新分子只跑一遍，
-新旧标签的生成链就不同了，`S_f` 的差会被链条差异污染。
+### 2.1 链条修正记录（在 P0 任何结果被查看之前）
+
+初稿写的是"两个 AnFreq pass（prep + evidence）"，**这是错的**，已改正。证据：
+
+1. 主集 accepted 腿的日志里 `FINAL SINGLE POINT ENERGY` **只有 1 次**、
+   `GEOMETRY OPTIMIZATION` **0 次** → `AnFreq` 在 ORCA 6.1.1 里是**频率-only**
+   （单点 + 解析 Hessian），**不做优化**。
+2. 生产记录自己写明："frequency Hessian from AnFreq (analytical) on this leg's own
+   **frozen converged geometry, no Opt**"。
+3. 但 `work/wp2prod/DMC/M/DMC_M_trj.xyz` 有 6 帧、首帧 = `geom.xyz`、末帧 = `_opt.xyz`
+   （均 0.000000 Å）→ 收敛几何确实来自一次独立的 **Opt** 运行，只是它的日志未保留。
+
+因此正确链条是 **Opt → AnFreq(频率-only)**，不是 AnFreq → AnFreq。初版包已按错误链条
+提交（job `5112718`），**已 `scancel` 且其产物作废、不进入任何结论**；修正后包重提。
+本次没有读取任何 pass2 的 Gibbs 数值。
 
 **不做的事**：不引入 `M_tzvpd` 之外的新层级；不改任何 QC 阈值；不碰 `LiM_plus` /
 `LiM_2plus`；不重算任何主集分子。

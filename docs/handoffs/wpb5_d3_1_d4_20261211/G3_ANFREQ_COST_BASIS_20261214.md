@@ -13,7 +13,7 @@
 | 项 | D8 原记录 | 本次复核后 |
 |---|---|---|
 | G3 完整绝对成本分母 | `NOT_ASSESSABLE`（DEC 缺成本，全池分母不存在） | **`ASSESSABLE`**：48 个 label 全部实测，DEC 在内 |
-| 全池（48 个 label）总成本 | 不存在 | **102.384138 core-h**（两次 AnFreq pass 之和） |
+| 全池（48 个 label）总成本 | 不存在 | **102.384138 core-h**（两次频率运行之和；上游 Opt 未计量，见 §2 错误三） |
 | D7.4 抵消案例（5 个） | 2 个 `UNKNOWN`（DEC 未定价） | **5/5 `EXACT`** |
 | 成本效益认证 | `NOT_CERTIFIED` | 仍 `NOT_CERTIFIED`，但理由已换（见下） |
 | 认证阻塞点 | 缺数据 | **缺优势**：没有质量增益可供成本去"购买" |
@@ -53,24 +53,43 @@ production_ensemble_structures.csv (status=ready, member_role=primary)
 （12 个中性态改用 `M_tzvpd` 腿），再补测原来该测的 4 条 `M_tzvpd` 腿（job `5110593`，
 已全部 `ORCA TERMINATED NORMALLY`）。
 
-### 错误三：只算了"证据 pass"，漏了"准备 pass"——成本少报一半
+### 错误三：只算了"证据 pass"，漏了第二次频率运行——成本少报一半
 
-这是最后发现、也是最实质的一处。cohort manifest 里每条腿的 `geometry_source` 都指向
-`work/wp2prod/<mol>/<state>/<mol>_<state>_opt.xyz`，而那正是**另一次同协议 AnFreq
-运行**的产物（`! wB97X-D4 def2-TZVPD AnFreq SMD(acetonitrile) TightSCF SlowConv`）。
-也就是说，每个 accepted label 是**两次 AnFreq 的产物**：
+cohort manifest 里每条腿的 `geometry_source` 都指向
+`work/wp2prod/<mol>/<state>/<mol>_<state>_opt.xyz`，而那是一次**同协议运行**的产物
+（`! wB97X-D4 def2-TZVPD AnFreq SMD(acetonitrile) TightSCF SlowConv`）。首版只计了
+cohort 那一次。补上后全池从 49.024 变成 **102.384 core-h**——**原先少报 52%**。
+
+**但这两次运行的准确性质是"同一计算的重复"，不是"优化 + 频率"**（这一点后来才查清）：
 
 ```
-work/wp2prod/<mol>/<state>/            prep pass（本地，无 slurm 记账）
-        └─ <mol>_<state>_opt.xyz  ──►  cohort leg（集群，有 sacct TotalCPU）= accepted 证据
+几何来源（日志未保留，未计量）
+        └─ geom.xyz ──Opt──► <mol>_<state>_opt.xyz
+                                   ├─ wp2prod AnFreq（频率-only）  → 本地日志
+                                   └─ cohort  AnFreq（频率-only）  → sacct，accepted 证据
 ```
 
-首版只计了第二次。补上后全池从 49.024 变成 **102.384 core-h**——**原先少报 52%**。
+依据：`AnFreq` 在 ORCA 6.1.1 里是**单点 + 解析 Hessian、不优化**；主集两条腿的日志
+里 `FINAL SINGLE POINT ENERGY` 都只有 **1** 次、`GEOMETRY OPTIMIZATION` **0** 次；生产
+记录自述"frequency Hessian from AnFreq … **no Opt**"。而
+`work/wp2prod/DMC/M/DMC_M_trj.xyz` 有 6 帧、首帧 = `geom.xyz`、末帧 = `_opt.xyz`
+（均 0.000000 Å），证明那次 Opt 确实发生过，**只是它的日志没保留**。
+
+所以本基的构成必须这样读：
+
+| 阶段 | 计量 | 值 |
+|---|---|---|
+| Opt（产出收敛几何） | **未计量**（日志缺失） | 未知，非零 |
+| wp2prod AnFreq（频率-only，重复） | wall 推导 | 53.360 core-h |
+| cohort AnFreq（频率-only，accepted） | sacct / 复测 | 49.024 core-h |
+
 准备 pass 已逐腿与 manifest 的 `geometry_source` 对齐校验（48/48 `complete`，
-0 `MISMATCH`）。
+0 `MISMATCH`）。**"全池 102.384 core-h" 因此不是生产总成本的完整值，而是"两次频率运行"
+的值**；上游 Opt 缺失使真实总成本更高。这一点写在
+`prep_pass.unmeasured_opt_stage` 里，不允许被读成"已经全部包含"。
 
 > 记录性质：这三处均未进入任何对外数字前被修正；错误一/二那版从未提交，错误三那版
-> 提交过一次（`d296f75`）随即被本次提交更正。此处如实记录以避免后人重犯。
+> 提交过一次（`d296f75`）随即被更正。此处如实记录以避免后人重犯。
 
 ---
 
@@ -93,7 +112,7 @@ accepted 证据来源本就混合：32 条 `hpc_runs`、15 条 `local_runs`、1 
 `wp2prod/TMP/LiM_plus/anfreq_rescue`。本地运行没有 slurm 记账，只有把同一腿在集群上
 复测，才能让 **47/48** 行统一到同一个度量上。
 
-### 3.2 准备 pass（产出起始几何的那次运行）
+### 3.2 wp2prod 那次频率运行（与 accepted 腿同一计算的重复）
 
 | 项 | 值 |
 |---|---|
@@ -101,7 +120,7 @@ accepted 证据来源本就混合：32 条 `hpc_runs`、15 条 `local_runs`、1 
 | 度量 | `log_wallclock_x_nprocs`（全部本地运行，无记账） |
 | 合计 | **53.360222 core-h** |
 
-**上游链条（已记录，未按 label 摊入）**：`scripts/build_physics_completion_batch.py`
+**上游链条（Opt 未计量；xTB 已记录但不摊入）**：`scripts/build_physics_completion_batch.py`
 记录了几何流水线 `RDKit ETKDG+MMFF 嵌入 → xTB GFN2 Opt（气相）→ 准备 AnFreq → 证据
 AnFreq`。xTB 那一步在同文件的 `PILOT_COST_JOBS` 里有逐态 wall 记录：48 态合计
 **0.0033 core-h**，比单个 label 低两个数量级，故不摊入、但也不假装为零。同表里还有
@@ -126,7 +145,7 @@ AnFreq`。xTB 那一步在同文件的 `PILOT_COST_JOBS` 里有逐态 wall 记�
 > accepted 标签集里的态，只出现在 `refill_legs_not_in_basis` 里，**不进入**任何每分子
 > 合计——删掉实测数据才是浪费，混进合计才是错误。
 
-### 3.4 每分子成本（core-h，label = 证据 pass + 准备 pass）
+### 3.4 每分子成本（core-h，= accepted 频率运行 + wp2prod 重复频率运行）
 
 | 分子 | free 对 (A) | Li 对 (B) | 四态合计 |
 |---|---|---|---|

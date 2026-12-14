@@ -55,7 +55,20 @@ STATES = {"M": (0, 1), "M_plus": (1, 2)}
 SEED = 0xC0FFEE
 GFN = 2
 
-ORCA_INPUT = """! wB97X-D4 def2-TZVPD AnFreq SMD(acetonitrile) TightSCF SlowConv
+#: Pass 1 optimises; pass 2 is the frozen accepted job, which is FREQUENCY-ONLY.
+#: ``AnFreq`` in ORCA performs a single-point plus an analytical Hessian and does
+#: NOT optimise (the accepted production records say so explicitly: "frequency
+#: Hessian from AnFreq ... no Opt").  Running ``AnFreq`` twice would therefore run
+#: the same single point twice and never optimise the new molecule at the level of
+#: its own label.
+ORCA_OPT = """! wB97X-D4 def2-TZVPD Opt SMD(acetonitrile) TightSCF SlowConv
+%maxcore 2000
+%pal nprocs 4 end
+%scf MaxIter 300 end
+* xyzfile {charge} {multiplicity} job.xyz
+"""
+
+ORCA_FREQ = """! wB97X-D4 def2-TZVPD AnFreq SMD(acetonitrile) TightSCF SlowConv
 %maxcore 2000
 %pal nprocs 4 end
 %scf MaxIter 300 end
@@ -82,10 +95,10 @@ test -n "$task"
 cd "$task"
 sha256sum -c inputs.sha256
 
-orca_run () {          # $1 = run dir, $2 = geometry file to use as job.xyz
+orca_run () {          # $1 = run dir, $2 = input template, $3 = geometry
   mkdir -p "$1"
-  cp job.inp "$1/job.inp"        # job.inp already names job.xyz; never rewritten
-  cp "$2" "$1/job.xyz"
+  cp "$2" "$1/job.inp"           # templates name job.xyz; never rewritten
+  cp "$3" "$1/job.xyz"
   cd "$1"
   mkdir -p mpi_tmp
   export TMPDIR="$PWD/mpi_tmp"
@@ -99,11 +112,11 @@ orca_run () {          # $1 = run dir, $2 = geometry file to use as job.xyz
   cd ..
 }
 
-# ---- pass 1: prep AnFreq (yields the start geometry for the evidence pass) ----
-orca_run pass1 geom.xyz
+# ---- pass 1: Opt at the production level (yields the frozen converged geometry)
+orca_run pass1 job_opt.inp geom.xyz
 python3 pass1_take_opt.py pass1/job_trj.xyz pass2_geom.xyz
-# ---- pass 2: evidence AnFreq from pass 1's optimised geometry ---------------
-orca_run pass2 pass2_geom.xyz
+# ---- pass 2: the frozen accepted job -- AnFreq, which is FREQUENCY-ONLY -------
+orca_run pass2 job_freq.inp pass2_geom.xyz
 python3 - <<'PY'
 import json, pathlib
 ok = {}
@@ -265,16 +278,22 @@ def main() -> int:
             body = (d / "geom.xyz").read_text(encoding="utf-8").splitlines()
             if int(body[0].strip()) != len(body) - 2:
                 raise SystemExit("%s/%s: malformed xyz" % (name, state))
-            (d / "job.inp").write_text(
-                ORCA_INPUT.format(charge=charge, multiplicity=mult, geom="geom.xyz"),
+            (d / "job_opt.inp").write_text(
+                ORCA_OPT.format(charge=charge, multiplicity=mult),
+                encoding="utf-8", newline="\n")
+            (d / "job_freq.inp").write_text(
+                ORCA_FREQ.format(charge=charge, multiplicity=mult),
                 encoding="utf-8", newline="\n")
             (d / "inputs.sha256").write_text(
-                "%s  geom.xyz\n%s  job.inp\n" % (sha(d / "geom.xyz"), sha(d / "job.inp")),
+                "%s  geom.xyz\n%s  job_opt.inp\n%s  job_freq.inp\n"
+                % (sha(d / "geom.xyz"), sha(d / "job_opt.inp"),
+                   sha(d / "job_freq.inp")),
                 encoding="utf-8", newline="\n")
             records.append(dict(geom, name=name, state=state, task=rel,
                                 atoms=int(body[0].strip()),
                                 geom_sha256=sha(d / "geom.xyz"),
-                                job_inp_sha256=sha(d / "job.inp"),
+                                job_opt_inp_sha256=sha(d / "job_opt.inp"),
+                                job_freq_inp_sha256=sha(d / "job_freq.inp"),
                                 family=row["family"], role=row["role"],
                                 smiles=row["smiles"]))
             members.append(rel)
