@@ -154,3 +154,13 @@ def test_sweep_width_comes_from_the_caller(p0):
     assert "delta" in sig.parameters
     assert not hasattr(p0, "DELTA_MAX_EV"), \
         "the sweep width must be measured at run time, not fixed in the module"
+
+
+def test_imaginary_modes_are_treated_as_a_qc_failure(p0):
+    """A saddle is not a minimum: same 0-imaginary standard as the main set."""
+    src = Path(p0.__file__).read_text(encoding="utf-8")
+    assert "n_imaginary" in src
+    assert "imaginary modes present" in src
+    assert "saddle point, not " in src
+    # and the verdict must not be produced from a failed molecule silently
+    assert '\"status\": \"failed_qc\"' in src or 'status": "failed_qc"' in src

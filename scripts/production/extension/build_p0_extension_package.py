@@ -113,7 +113,14 @@ orca_run () {          # $1 = run dir, $2 = input template, $3 = geometry
 }
 
 # ---- pass 1: Opt at the production level (yields the frozen converged geometry)
-orca_run pass1 job_opt.inp geom.xyz
+# Resume-safe: a pass 1 that already converged is reused, so a downstream failure
+# never forces the expensive optimisation to be paid for a second time.
+if [ -f pass1/job_trj.xyz ] && grep -q "THE OPTIMIZATION HAS CONVERGED" pass1/job.log; then
+  echo "reusing converged pass 1"
+else
+  rm -rf pass1
+  orca_run pass1 job_opt.inp geom.xyz
+fi
 python3 pass1_take_opt.py pass1/job_trj.xyz pass2_geom.xyz
 # ---- pass 2: the frozen accepted job -- AnFreq, which is FREQUENCY-ONLY -------
 orca_run pass2 job_freq.inp pass2_geom.xyz
@@ -161,7 +168,7 @@ def main() -> int:
     count, comment, block = fs[-1]
     dst.write_text("%s\\n%s\\n%s\\n" % (count, "last frame of " + src.name,
                                         "\\n".join(block)),
-                   encoding="utf-8", newline="\\n")
+                   encoding="utf-8")
     print("wrote %s (%s atoms, frame %d/%d)" % (dst, count, len(fs), len(fs)))
     return 0
 

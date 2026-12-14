@@ -253,6 +253,17 @@ def main() -> int:
             records.append({"molecule": name, "status": "failed_qc",
                             "why": "no normal termination / Gibbs for %s" % bad})
             continue
+        # Same QC standard as the main set: every accepted state there has zero
+        # imaginary modes (an imaginary mode means a saddle, whose "Gibbs energy"
+        # is not a minimum's and cannot be compared with the pool).
+        saddle = [s for s in STATES if per_state[s]["n_imaginary"] > 0]
+        if saddle:
+            records.append({"molecule": name, "status": "failed_qc",
+                            "why": "imaginary modes present for %s (saddle point, not "
+                                   "a minimum; the main set requires 0)" % saddle,
+                            "n_imaginary": {s: per_state[s]["n_imaginary"]
+                                            for s in STATES}})
+            continue
         s_f = (float(per_state["M_plus"]["g_single_eh"])
                - float(per_state["M"]["g_single_eh"])) * EH_TO_EV
         rec = {"molecule": name, "status": "ok", "S_f_ev": round(s_f, 6),
