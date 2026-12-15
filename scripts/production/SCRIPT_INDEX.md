@@ -169,7 +169,7 @@
 | `simulate_strict48_wiring.py` | — |
 | `write_recovery_closeout.py` | Write the concrete closeout and one bounded, unsubmitted evidence proposal. |
 
-## `analysis/`（32 个文件）
+## `analysis/`（33 个文件）
 
 | 文件 | 一句话职责 |
 | --- | --- |
@@ -194,6 +194,7 @@
 | `build_wpb5_final_acceptance.py` | — |
 | `build_wpb5_information_value.py` | — |
 | `build_wpb5_paired_comparison.py` | — |
+| `run_wp5_price_aware_replay.py` | — |
 | `build_p2_p3_extension_analysis.py` | — |
 | `build_p1_li_analysis.py` | — |
 | `build_p0_sf_analysis.py` | — |
