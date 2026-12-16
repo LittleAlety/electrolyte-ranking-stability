@@ -32,9 +32,9 @@ RR = (REPO / "outputs" / "physics_completion" / "active_learning"
       / "wpb5_full12_20261211")
 OUT = REPO / "outputs" / "physics_completion" / "wpb7_20261216"
 POOL = RR / "target_pool" / "target_pool_AB.csv"
-H = {"A": 0.0456, "B": 0.0618}
+H = {"A": 0.0456, "B": 0.1074}
 K = 4
-VAL_COL = {"A": "label_S_f_ev", "B": "label_S_Li_ev"}
+VAL_COL = {"A": "label_S_f_ev", "B": "label_D_coord_ev"}
 
 
 def _read(p: Path) -> list:
