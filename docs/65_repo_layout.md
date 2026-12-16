@@ -310,6 +310,7 @@ week36 与 week44 只存在于 part2 镜像。
 | `analysis/build_wpb7_replay_validation.py` | **WPB7 T4**：冻结回放端点检查（M_k vs O_3/endpoint） | `.../wpb7_20261216/replay_validation.json` |
 | `analysis/build_wpb7_h701_lofo.py` | **WPB7 H701**：留一家族 LOFO 检验电子结构/配位描述符对 `D_coord` 的预测（预注册门槛 0.8） | `.../wpb7_20261216/h701_lofo.json` |
 | `analysis/build_wpb7_h703_policy.py` | **WPB7 H703**：V(q) 决策区间策略在冻结池上的回顾性检验，对照既有基线 | `.../wpb7_20261216/h703_policy.json` |
+| `analysis/build_wpb7_h702_pairs.py` | **WPB7 H702**：19 个台阶对检验区间裕量 `M_k` 能否预判升级后 Top-k 变化（准确率 0.632，FAIL） | `.../wpb7_20261216/h702_pairs.json` |
 | `analysis/run_wp5_price_aware_replay.py` | **WPB5 价格感知采集**：复用冻结回放并把 `price_aware`（ranking_aware 分数 ÷ 实测 label 成本）作为新基线；冻结文件只读不改；两个 variant 的成本 key 带 variant 区分；按预注册比较成功成本 | `.../wpb5_full12_20261211/price_aware/{AB_round_summary.csv,price_aware_report.json}` |
 | `analysis/build_p2_p3_extension_analysis.py` | **WPB5-P2/P3 判定**：对 `S_f`/`S_Li`/`D_coord` 三轴各出判定；参照池按阶段递增（15→19→23）；δ 运行时实测；同批缺失不插值 | `wpb5_p2_extension_20261215/extension.json`、`wpb5_p3_extension_20261215/extension.json` |
 | `analysis/build_p1_li_analysis.py` | **WPB5-P1 判定**：按预注册对 `S_Li` 与 `D_coord` 各出判定；自检 `single_vs_ensemble` 偏差运行时实测；QC 0 虚频；不重算主集、不回改 P0 的 `S_f` 判定 | `wpb5_p1_li_20261215/S_Li_extension.json` |

@@ -29,3 +29,11 @@ def test_t4_task_columns_are_right():
            / "build_wpb7_replay_validation.py").read_text(encoding="utf-8")
     assert "label_D_coord_ev" in src
     assert '"B": 0.1074' in src
+
+
+def test_h702_fails():
+    doc = json.loads((D / "h702_pairs.json").read_text(encoding="utf-8"))
+    assert doc["n_pairs"] >= 8
+    assert doc["verdict"] == "FAIL"
+    assert doc["accuracy"] < 0.8
+    assert doc["false_positive_rate"] == 0.0
