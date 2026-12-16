@@ -18,6 +18,7 @@
 | **冻结协议定义** | `config/scientific_definitions.yaml`、`config/production_method_freeze_v1.json` |
 | **论文结论** | `FINAL_CONCLUSIONS.md`、`docs/` 下各期结论报告 |
 | **研究计划** | `计划.md`、`docs/65_repo_layout.md`（骨架图） |
+| **全部文件怎么分类** | `docs/FILE_CLASSIFICATION_20261216.md`（机读清单 `catalog/file_inventory.csv`） |
 
 ---
 
