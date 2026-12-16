@@ -10,7 +10,7 @@
 | 优先级 | 任务 | 新增 DFT | 状态 |
 |---|---|---|---|
 | P0 | 修正 WPB6 的 SL 数据及错误结论 | 否 | **已完成（2026-12-16）** |
-| P0 | 在最新 48 态标签上重建最终排序与不确定性证据 | 优先否 | 待做 |
+| P0 | 在最新 48 态标签上重建最终排序与不确定性证据 | 优先否 | **已完成（2026-12-16）** |
 | P0 | 完善外部锚点原始文献验证与物理可比性 | 否 | 待做 |
 | P1 | 分析 TEGDME、PS、SN 的配位位移机制 | 优先否 | 待做 |
 | P1 | 分解跨家族泛化失败与描述符缺陷 | 否 | 待做 |
@@ -51,3 +51,32 @@ SL 7.543115。自动生成的 `WP6_S_LiR_ENS_REPORT.md` 的成对差值表本来
 极小点（`MISSING_STATE`）；Normal 与 VeryTight 混用；审计建议的 8–12 个代表体系
 目前主要是 4 个分子（DME/DOL/SL/DEC）。这些不是算术错误，而是证据强度限制，需在
 结论中保持声明。
+
+
+---
+
+## 已完成：P0-2 在最新 48 态标签上重建排序与不确定性证据
+
+**触发**：`uncertainty_index.json` 生成于 2026-11-26，记录的输入哈希是旧标签
+（`production_ensemble_labels.csv` = `c21003f5…`），而当前标签已是 `668c9670…`；
+`build_wp5_uncertainty.py --check` 报 `CHECK FAILED -- drifted`。
+
+**做法**：把旧表整体备份到 `outputs/physics_completion/active_learning/wp5_v3_frozen_20261126/`，
+用 `build_wp5_uncertainty.py`（同一脚本、同一冻结判据与阈值）在最新标签上重建
+`wp5_v3/`；重建后 `--check` 通过。
+
+**结果（132 对）**：
+
+| 列 | 旧 | 新 |
+|---|---|---|
+| `three_state_provisional` | STABLE 111 / UNRESOLVED 16 / VETOED 3 / ROBUST_INVERSION 2 | **相同** |
+| `three_state_certified` | NOT_CERTIFIABLE 104 / STABLE 22 / UNRESOLVED 3 / VETOED 3 | **相同** |
+| `three_state_with_external` | STABLE 111 / UNRESOLVED 16 / VETOED 3 / ROBUST_INVERSION 2 | **相同** |
+
+- 数值上 11 对变化，**全部是含 EC 的 `A2_li` 对**：EC 的 `S_Li` 移动了 **0.0184 eV**
+  （`D_S_Li` 同步移动同样量）。
+- `ranking_metrics.csv` 只有浮点尾数差异；输入变化仅 `production_ensemble_labels.csv`
+  与 `blind_replay/target_pool_AB.csv`。
+- **结论：严格系综标签的更新没有改变任何三态判定**——排序证据对这次标签刷新是稳健的。
+  这直接补上了审计里"部分稳健翻转仍需要独立不确定性复核"的那一条：现在已经复核过，
+  翻转计数没变。
