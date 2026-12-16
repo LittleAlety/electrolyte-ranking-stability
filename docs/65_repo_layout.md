@@ -304,6 +304,10 @@ week36 与 week44 只存在于 part2 镜像。
 | `analysis/build_wpb5_cost_identifiability.py` | **WPB5-D7.4 成本可识别性**：按作业/成本组件身份（不是分子名）建依赖集，抵消共享前置成本；未知组件系数非零则绝不抵消；只输出 EXACT/BOUNDED/UNKNOWN，BOUNDED 仅在边界可由现有证据推出时使用 | `.../cost_identifiability/{cost_identifiability.json,cost_identifiability_cases.csv}` |
 | `extension/build_p2_p3_package.py` | **WPB5-P2/P3 四态扩池包**：FEC/VC/EA/TEGDME（P2）与 SN/MA/THTO/DEE（P3），每分子 `M`/`M_plus`/`LiM_plus`/`LiM_2plus` 四态；Li 给体优先级 `s_oxo > carbonyl > ether > nitrile`；链条 RDKit ETKDGv3(0xC0FFEE)+MMFF → xTB GFN2 → TZVPD Opt → AnFreq | `work/_pkg_p2_fourstate/`、`work/_pkg_p3_fourstate/` |
 | `extension/build_p2_saddle_fix.py` | **P2 鞍点修复**：从频率运行的 `job.hess` 取最负虚频模态，沿该模态移 0.30 Å 再优化+频率（VC/LiM_plus、VC/LiM_2plus、EA/M_plus 三态） | `work/_pkg_p2_saddle_fix/` |
+| `analysis/build_wpb7_feature_extraction.py` | **WPB7 T1**：从已有 ORCA 日志提取 23×4 态的 E_el/G/热校正/HOMO/LUMO/Li 配位几何（无新 DFT） | `.../wpb7_20261216/electronic_features.csv` |
+| `analysis/build_wpb7_coordination_decomposition.py` | **WPB7 T2**：`D_coord=ΔG_bind(+)−ΔG_bind(0)` 恒等式与 `G=E+T` 闭合；电子/热/系综分解；竖直项登记待补 | `.../wpb7_20261216/coordination_decomposition.{csv,json}` |
+| `analysis/build_wpb7_decision_model.py` | **WPB7 T3**：区间排序裕量 `M_k`、最坏 regret `R_max`、查询价值 `V(q)` | `.../wpb7_20261216/decision_model.json` |
+| `analysis/build_wpb7_replay_validation.py` | **WPB7 T4**：冻结回放端点检查（M_k vs O_3/endpoint） | `.../wpb7_20261216/replay_validation.json` |
 | `analysis/run_wp5_price_aware_replay.py` | **WPB5 价格感知采集**：复用冻结回放并把 `price_aware`（ranking_aware 分数 ÷ 实测 label 成本）作为新基线；冻结文件只读不改；两个 variant 的成本 key 带 variant 区分；按预注册比较成功成本 | `.../wpb5_full12_20261211/price_aware/{AB_round_summary.csv,price_aware_report.json}` |
 | `analysis/build_p2_p3_extension_analysis.py` | **WPB5-P2/P3 判定**：对 `S_f`/`S_Li`/`D_coord` 三轴各出判定；参照池按阶段递增（15→19→23）；δ 运行时实测；同批缺失不插值 | `wpb5_p2_extension_20261215/extension.json`、`wpb5_p3_extension_20261215/extension.json` |
 | `analysis/build_p1_li_analysis.py` | **WPB5-P1 判定**：按预注册对 `S_Li` 与 `D_coord` 各出判定；自检 `single_vs_ensemble` 偏差运行时实测；QC 0 虚频；不重算主集、不回改 P0 的 `S_f` 判定 | `wpb5_p1_li_20261215/S_Li_extension.json` |

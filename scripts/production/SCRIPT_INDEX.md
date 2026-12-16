@@ -169,7 +169,7 @@
 | `simulate_strict48_wiring.py` | — |
 | `write_recovery_closeout.py` | Write the concrete closeout and one bounded, unsubmitted evidence proposal. |
 
-## `analysis/`（33 个文件）
+## `analysis/`（37 个文件）
 
 | 文件 | 一句话职责 |
 | --- | --- |
@@ -206,6 +206,10 @@
 | `run_wp5_blind_replay.py` | WP5 candidate-level blind replay: the honest O_3 / R_3 data chain. |
 | `wp5_formal_models.py` | Frozen formal predictors for the WP5 A/B replay (plan v3.1 item 5). |
 | `wp5_replay_contract.py` | Paired-seed and stop-budget helpers for the WP5 blind replay v2. |
+| `build_wpb7_feature_extraction.py` | — |
+| `build_wpb7_coordination_decomposition.py` | — |
+| `build_wpb7_decision_model.py` | — |
+| `build_wpb7_replay_validation.py` | — |
 
 ## `release/`（8 个文件）
 
