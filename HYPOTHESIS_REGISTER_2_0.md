@@ -204,7 +204,26 @@
 - 证据等级沿用 WP5；A 仅外部排序链；还原轴/EA 为 D；显式 C2 为 C；不宣称能预测液相性质。
 - 未修改 Repo B；未启动新计算；历史负结果不变。
 
-## 12. 纪律
+## 12. WP7 已执行结果（2026-12-17，零新计算，联合 Pareto 接口）
+
+预注册：`docs/OPEN_RESEARCH_2_0_PREREG_WP7_20261217.md`；报告：
+`docs/OPEN_RESEARCH_2_0_WP7_20261217.md`；
+输出：`outputs/physics_completion/open_research_2_0/wp7_20261217/`。
+
+| 假设 | 判定 | 关键证据 |
+|---|---|---|
+| H7-1 Repo A S_f 覆盖 <5 | **PASS** | 13 个 INNOV6 候选中仅 3 个有 S_f（TMP/DMSO/TEGDME） |
+| H7-2 GFN2 IP 轴改变高 ε 前沿 | **PASS** | 公共子集纯前沿 DMA/DMF/DMSO；加 IP 后 TMP 进入 |
+| H7-3 复现 INNOV6 v1 前沿 | **PASS** | 8 个集合完全一致 |
+| H7-4 无加权综合分 | **PASS** | 无 score/weight 列 |
+| 候选并集 | 13 | v1 12 ∪ v2 8；v2 新增 MEIM（ε=CRAFT 预测） |
+
+- 分层输出：B-pure-v1、B-pure-high-eps、AB-GFN2-high-eps、A-only-S_f；**不合并成一个总排序**。
+- 物理边界：S_f/S_Li 是计算 Gibbs；GFN2 IP 是垂直 dSCF 代理；ε/黏度为纯组分物性；
+  不宣称新电解液/新候选。
+- 未启动新计算；历史负结果不变。
+
+## 13. 纪律
 
 - 不改写 §0 的历史判定；不在新工作包中弱化负结果。
 - 新任务标注 Q1 / Q2 / 跨仓库接口；Q3/Q4 移交第二仓库。
