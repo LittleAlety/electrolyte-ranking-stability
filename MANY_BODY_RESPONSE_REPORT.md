@@ -48,3 +48,16 @@
 
 - WP6 的 2.2 状态：C2 PROVISIONAL、DEC missing、非加和 NOT_IDENTIFIABLE；无新结论。
 - 不做新多体计算（本轮）；先补 DEC 与 method audit，再决定是否扩展配位/非加和计算。
+
+## 6. DEC LiMR+ 的真实原因（2.2 复查，重要更新）
+
+复查 `tier1_package/optanfreq_20261201/optanfreq_results_20261202.csv` 与 `OPTANFREQ_REPORT.md`：
+
+- DEC LiMR+（`normal`，Normal tier）**已收敛并完成解析频率**，但**有 1 个虚频 −61.36 cm⁻¹**
+  （`escape_r1` 为 −51.59 cm⁻¹）；最低真实模 40.88 cm⁻¹。即 DEC LiMR+ 是**鞍点**，
+  不是极小点 → `MISSING_STATE` 的物理原因不只是 timeout，而是**鞍点/虚频**。
+- `OptAnFreq` 各腿（VeryTight）均为 TIMEOUT；`DEC_LiMR_plus_normal` 给出 Gibbs
+  −738.91769742 Eh 但 `gibbs_usable=False`。
+- 影响：DEC C2 的缺失不能靠“重新跑一次相同输入”解决；需要一个**无虚频的
+  DEC LiMR+ 极小点**（不同构象/配位几何/给体）或明确接受鞍点限制。
+- 这也说明：即便补上 DEC LiMR+，还要检查其是否是真极小、方法敏感性是否仍大于多体效应。
