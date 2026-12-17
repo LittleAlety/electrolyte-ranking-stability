@@ -346,7 +346,7 @@ week36 与 week44 只存在于 part2 镜像。
 | `analysis/build_open_research_2_3_wp2301_2304_audit.py` | **OPEN RESEARCH 2.3 WP2301-2304（零新计算）**：2.2 复审/100 作业物理合法性/共同势移闭合/电势参考审计 | `.../open_research_2_3/wp2301..wp2304_20261218/` |
 | `analysis/build_open_research_2_3_ghost_matched.py` | **OPEN RESEARCH 2.3 WP2305（新计算）**：ghost-Li 匹配空腔 + 点电荷；证明空腔不解释 3–4 eV；点电荷无反应场 | `.../open_research_2_3/wp2305_20261218/`、`work/or_2_3/wp2305_ghost/` |
 | `analysis/build_open_research_2_3_wp2309_highlevel.py` | **OPEN RESEARCH 2.3 WP2309**：wB97X-D4/def2-TZVPD 共同势移复现（DMC/DME） | `.../open_research_2_3/wp2309_20261218/` |
-| `analysis/build_open_research_wp_a3.py` | **OPEN RESEARCH WP-A3**：实验接口分类表（气相 IE/溶液估计/系列 onset/二次汇编；逐类物理定义与可比性） | `.../open_research/wp_a3_20261217/experimental_interface_table.csv` |
+| `analysis/build_open_research_2_3_distance_scan.py` | **OPEN RESEARCH 2.3 WP2311**：Li+ 距离扫描 DMC/DME (1.6–2.5 Å, gas/water, 16 SP) | `.../open_research_2_3/wp2311_20261218/` || `analysis/build_open_research_wp_a3.py` | **OPEN RESEARCH WP-A3**：实验接口分类表（气相 IE/溶液估计/系列 onset/二次汇编；逐类物理定义与可比性） | `.../open_research/wp_a3_20261217/experimental_interface_table.csv` |
 | `analysis/build_open_research_cross_repo_export.py` | **OPEN RESEARCH WP-A4**：CROSS_REPO_EXPORT 交接表（身份/方法/xTB 偶极/响应/几何/质量标志/适用边界） | `.../open_research/wp_a1_20261217/cross_repo_export.csv` |
 | `analysis/build_wpb7_h702_pairs.py` | **WPB7 H702**：19 个台阶对检验区间裕量 `M_k` 能否预判升级后 Top-k 变化（准确率 0.632，FAIL） | `.../wpb7_20261216/h702_pairs.json` |
 | `analysis/run_wp5_price_aware_replay.py` | **WPB5 价格感知采集**：复用冻结回放并把 `price_aware`（ranking_aware 分数 ÷ 实测 label 成本）作为新基线；冻结文件只读不改；两个 variant 的成本 key 带 variant 区分；按预注册比较成功成本 | `.../wpb5_full12_20261211/price_aware/{AB_round_summary.csv,price_aware_report.json}` |

@@ -64,3 +64,13 @@ G5 NOT_ACHIEVED、G6 PARTIAL、G7 NOT_ACHIEVED、G8 PARTIAL、G9 PARTIAL、G10 P
 
 核心文件见 §16 清单；`SHA256SUMS.txt`、`REPRODUCIBILITY_MANIFEST.json`；
 新计算原始输出在 `work/or_2_3/`；台账 `HPC_RESOURCE_LEDGER.csv`（120 行，118 ok，3.017 core-h）。
+
+## 6. 追补（WP2311/WP2312，2.3 新增 23 个 ORCA 作业）
+
+- **WP2311 距离扫描**（DMC/DME，1.6–2.5 Å，gas/water，16 SP，全部 ok）：
+  gas HOMO 随距离减小而降低（DMC −11.87@1.6 → −11.04@2.5）；water 距离依赖被屏蔽
+  （−7.81→−7.63）；1.9 Å 与 2.2 E_li_frozen 一致。支持静电场/反应场主导。
+- **WP2312 外场**（DMC neutral gas，F=0, ±0.005, ±0.01, ±0.02 a.u.，7 SP，全部 ok）：
+  E(F)=E0−μF−½αF² 拟合 E0=−343.552358 Eh、μ=−0.005427 Eh/a.u.、α=61.02 Eh/a.u.²，
+  最大残差 6.4e-6 Eh → 二阶展开在 |F|≤0.02 良好。总能量 μ/α 与 HOMO 轨道响应分开。
+- 2.3 新 ORCA 总数更新为 **43**（12+8+16+7）；台账 143 行、141 ok。

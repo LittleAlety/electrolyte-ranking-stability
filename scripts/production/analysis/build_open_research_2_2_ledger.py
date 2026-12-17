@@ -55,6 +55,10 @@ def main() -> int:
         rows.append(_row(jd, "r2SCAN-3c TightSCF SMD(water) ghost-Li"))
     for jd in sorted(W23.glob("wp2309/*/job.out")):
         rows.append(_row(jd, "wB97X-D4/def2-TZVPD TightSCF"))
+    for jd in sorted(W23.glob("wp2311/*/*/job.out")):
+        rows.append(_row(jd, "r2SCAN-3c TightSCF Li distance scan"))
+    for jd in sorted(W23.glob("wp2312/*/job.out")):
+        rows.append(_row(jd, "r2SCAN-3c TightSCF EField"))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with OUT.open("w", encoding="utf-8", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()), lineterminator="\n")

@@ -67,8 +67,22 @@ def test_core_deliverables_and_gates():
 
 def test_hpc_ledger_and_state():
     led=_rows(REPO/'HPC_RESOURCE_LEDGER.csv')
-    assert len(led)==120
-    assert sum(1 for r in led if r['status']=='ok')==118
+    assert len(led)==143
+    assert sum(1 for r in led if r['status']=='ok')==141
     st=_j(REPO/'RESEARCH_STATE.json')
     assert st['baseline_repo_a']=='802bb9a'
-    assert st['new_orca_jobs_2_3']['total']==20
+    assert st['new_orca_jobs_2_3']['total']==43
+
+
+def test_wp2311_distance_and_wp2312_field():
+    rows=_rows(O23/'wp2311_20261218/wp2311_distance_scan.csv')
+    assert len(rows)==16
+    assert all(r['terminated']=='True' for r in rows)
+    d={(r['molecule'],float(r['distance_A']),r['medium']):float(r['homo_ev']) for r in rows}
+    # gas Li response decreases in magnitude as distance increases
+    assert d[('DMC',1.6,'gas')] < d[('DMC',2.5,'gas')]   # more negative (stronger shift) at short r
+    # water shift ~3.9 eV at 1.9
+    assert abs((d[('DMC',1.9,'water')]-d[('DMC',1.9,'gas')])-3.838)<0.05
+    f=_j(O23/'wp2312_20261218/wp2312_field_fit.json')
+    assert abs(f['fit']['E0_eh']+343.552358)<0.02
+    assert f['fit']['max_residual_eh']<1e-4
