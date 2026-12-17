@@ -2,8 +2,8 @@
 
 ## 0. 仓库锚点与证据政策
 
-- Repo A：`codex/wpb5-d6-d8-20261212` @ `bfcd3efa839304537b8121347f5cd2f14a178390`
-- Repo B：`design03` @ `617be6ceb0de345dc689d6c428cd66618a6d7ace`
+- Repo A：`codex/wpb5-d6-d8-20261212` @ `eeca59bb6ac07390a99a90b36adeb35890f1c538`（审计启动锚点 `bfcd3ef`）
+- Repo B：`design03` @ `617be6ceb0de345dc689d6c428cd66618a6d7ace`（审计锚点 `617be6c`）
 - Repo B 工作区 `git status --porcelain` 行数：976；存在未提交 `docs/design03/`：True。
 - 证据政策：Repo B 只读 tracked-at-anchor 文件；未提交的 `docs/design03/` 等不作为本轮证据（它们可能属于其他并行工作，且未进入锚点提交）。
 

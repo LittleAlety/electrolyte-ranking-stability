@@ -42,6 +42,8 @@ def test_wp1_anchor_and_required_memberships():
     s = _json()
     assert s["anchors"]["repo_b_head"].startswith("617be6c")
     assert s["anchors"]["repo_b_branch"] == "design03"
+    assert s["anchors"]["repo_a_audited_anchor"] == "bfcd3ef"
+    assert s["anchors"]["repo_b_audited_anchor"] == "617be6c"
     assert s["dataset_counts"]["A23"] == 23
     assert s["dataset_counts"]["B_core239"] == 239
     assert s["dataset_counts"]["B_w21_246"] == 246

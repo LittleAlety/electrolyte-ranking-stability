@@ -977,8 +977,10 @@ def main() -> int:
         "anchors": {
             "repo_a_head": _git(REPO_A, "rev-parse", "HEAD"),
             "repo_a_branch": _git(REPO_A, "rev-parse", "--abbrev-ref", "HEAD"),
+            "repo_a_audited_anchor": "bfcd3ef",
             "repo_b_head": _git(REPO_B, "rev-parse", "HEAD"),
             "repo_b_branch": _git(REPO_B, "rev-parse", "--abbrev-ref", "HEAD"),
+            "repo_b_audited_anchor": "617be6c",
             "repo_b_dirty_porcelain_lines": len(
                 _git(REPO_B, "status", "--porcelain").splitlines()),
             "repo_b_untracked_design03_docs_present": bool(
@@ -1084,7 +1086,15 @@ def main() -> int:
     cs.append(f"| ThermoML-2013 | {nTM} | {len(set(A_iks)&set(TM_iks))}/{nA23} | {len(set(A12)&set(TM_iks))}/12 |")
     cs.append(f"| Dielectric-v04 | {nDie} | {len(set(A_iks)&set(DIE_iks))}/{nA23} | {len(set(A12)&set(DIE_iks))}/12 |")
     cs.append("")
-    cs.append(f"跨仓库去重后的分子宇宙（本轮 14 个资源集的并集）：**{n_uni}** 个唯一 InChIKey。"
+    union_flags = [
+        "in_A23", "in_B_core239", "in_B_w21_246", "in_B_w23_medium_246",
+        "in_B_w23_redox_246", "in_B_w24_cond_246", "in_B_w21_li_246",
+        "in_B_w24_orca_28", "in_B_orca239", "in_B_b3lyp_235", "in_B_xtb_239",
+        "in_B_thermoml_2013", "in_B_thermoml_dielectric_18",
+        "in_B_dielectric_v04", "in_B_redox_merged", "in_B_redox_legality",
+        "in_B_four_core", "in_B_orbital_second_source",
+    ]
+    cs.append(f"跨仓库去重后的分子宇宙（本轮 {len(union_flags)} 个资源集的并集）：**{n_uni}** 个唯一 InChIKey。"
               f"其中 A23={nA23} 仅占 {_pct(nA23,n_uni):.2f}%。")
     cs.append(f"\nCORE239 与 W21-246 的交集为 {summary['universe']['n_core239_intersect_w21']}；"
               "二者不是包含关系（W21-246 另有 121 个非 CORE 分子，CORE239 另有 114 个不在 W21-246）。"
@@ -1152,8 +1162,10 @@ def main() -> int:
     ra = []
     ra.append("# CROSS-REPO RESOURCE AUDIT（WP1，2026-12-17）\n")
     ra.append("## 0. 仓库锚点与证据政策\n")
-    ra.append(f"- Repo A：`{summary['anchors']['repo_a_branch']}` @ `{summary['anchors']['repo_a_head']}`")
-    ra.append(f"- Repo B：`{summary['anchors']['repo_b_branch']}` @ `{summary['anchors']['repo_b_head']}`")
+    ra.append(f"- Repo A：`{summary['anchors']['repo_a_branch']}` @ `{summary['anchors']['repo_a_head']}`"
+              f"（审计启动锚点 `{summary['anchors']['repo_a_audited_anchor']}`）")
+    ra.append(f"- Repo B：`{summary['anchors']['repo_b_branch']}` @ `{summary['anchors']['repo_b_head']}`"
+              f"（审计锚点 `{summary['anchors']['repo_b_audited_anchor']}`）")
     ra.append(f"- Repo B 工作区 `git status --porcelain` 行数：{summary['anchors']['repo_b_dirty_porcelain_lines']}；"
               f"存在未提交 `docs/design03/`：{summary['anchors']['repo_b_untracked_design03_docs_present']}。")
     ra.append("- 证据政策：Repo B 只读 tracked-at-anchor 文件；未提交的 `docs/design03/` 等"
