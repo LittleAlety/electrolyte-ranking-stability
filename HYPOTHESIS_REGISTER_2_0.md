@@ -143,7 +143,25 @@
 - water 介质有 11/200 个符号冲突（两者都近 0）；高相关不等于符号总相同。
 - 未启动新计算；历史负结果不变。
 
-## 8. 纪律
+## 8. WP3D 已执行结果（2026-12-17，零新计算，预注册确认性）
+
+预注册：`docs/OPEN_RESEARCH_2_0_PREREG_WP3D_20261217.md`；报告：
+`docs/OPEN_RESEARCH_2_0_WP3D_20261217.md`；
+输出：`outputs/physics_completion/open_research_2_0/wp3d_20261217/`。
+
+| 假设 | 判定 | 关键证据 |
+|---|---|---|
+| H3D-1 显式第一壳层改变 S_Li | **PASS** | 3 分子中位 |S_LiR−S_Li|=0.214 eV；范围 0.18–0.71 |
+| H3D-2 稳健 pair 翻转 | **PASS** | 1/3：DME|DOL 翻转且 |D_S_LiR|=0.178 eV>0.05；DOL|SL=0.042 仍 UNSOLVED |
+| H3D-3 C1→C2 改变垂直 IP/EA | **PASS** | gas 中位 |ΔIP|=1.369、|ΔEA|=0.893 eV |
+| H3D-4 C1→C2 改变排序 | **PASS** | EA ρ=0.913；Top-10 J(IP/EA)=0.667/0.667 |
+| H3D-5 配位竞争 | **PASS** | DME 挤掉 M 0/12；36/36 腿 ok；verdict 全 M_BOUND_R_BOUND |
+
+- PROVISIONAL：Repo A C2 的 `S_LiR` 无 method audit；`S_LiR` 多一个显式 DME，
+  不是溶剂化自由能；DEC C2 为 MISSING_STATE。
+- 不启动新计算；历史负结果不变。
+
+## 9. 纪律
 
 - 不改写 §0 的历史判定；不在新工作包中弱化负结果。
 - 新任务标注 Q1 / Q2 / 跨仓库接口；Q3/Q4 移交第二仓库。
