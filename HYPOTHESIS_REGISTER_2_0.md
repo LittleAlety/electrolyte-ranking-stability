@@ -179,7 +179,20 @@
   候选池 198 个（W21-227 中 gas Li 数据齐全）留待未来 ≥52 分子预注册。
 - 外部数据为 wB97X-V/def2-TZVPPD/SMD(18.5)，非 Repo A 协议；仅证明排序链，不证明 Li 配位。
 
-## 10. 纪律
+## 10. WP5 已执行结果（2026-12-17，零新计算，综合/理论评估）
+
+协议：`docs/OPEN_RESEARCH_2_0_PREREG_WP5_20261217.md`；报告：
+`docs/OPEN_RESEARCH_2_0_WP5_20261217.md`；
+输出：`outputs/physics_completion/open_research_2_0/wp5_20261217/`。
+
+- **不宣称单一统一定理**：LRF 8 条标准中 3 条 PARTIAL（热力学自洽、独立验证、解释现象），5 条 PASS。
+- 证据 A：外部独立数据的“轨道→IP→自由能”排序链（Batt-P30K n=29,417 ρ=0.984；RX-392 n=380 ρ=0.943 / −0.876）。
+- 证据 B：方法排序>绝对量级、能隙控制翻转、Born/Onsager 优于线性 ε、Li 响应>free、同层轨道≈dSCF IP、Li 态主导 D_ens。
+- 证据 C/D：OR-P5 仍 EXPLORATORY；还原轴不可判定；显式 C2 为 PROVISIONAL；A23 不外推。
+- 19 条 law register 已写入 `law_register.csv`（含适用域、反例、推翻条件、迁移性、证据）。
+- 预测 P1–P5 均为“尚未计算”；本 WP 不启动新计算。
+
+## 11. 纪律
 
 - 不改写 §0 的历史判定；不在新工作包中弱化负结果。
 - 新任务标注 Q1 / Q2 / 跨仓库接口；Q3/Q4 移交第二仓库。

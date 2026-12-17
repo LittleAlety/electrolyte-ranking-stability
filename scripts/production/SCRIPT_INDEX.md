@@ -169,7 +169,7 @@
 | `simulate_strict48_wiring.py` | — |
 | `write_recovery_closeout.py` | Write the concrete closeout and one bounded, unsubmitted evidence proposal. |
 
-## `analysis/`（55 个文件）
+## `analysis/`（56 个文件）
 
 | 文件 | 一句话职责 |
 | --- | --- |
@@ -227,6 +227,7 @@
 | `build_open_research_2_0_wp3b_li_shift.py` | — |
 | `build_open_research_2_0_wp3d_explicit_local.py` | — |
 | `build_open_research_2_0_wp4_independent_validation.py` | — |
+| `build_open_research_2_0_wp5_layered_framework.py` | — |
 | `build_open_research_repo_b_handoff.py` | — |
 
 ## `release/`（8 个文件）
