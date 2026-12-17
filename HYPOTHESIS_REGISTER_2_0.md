@@ -192,7 +192,19 @@
 - 19 条 law register 已写入 `law_register.csv`（含适用域、反例、推翻条件、迁移性、证据）。
 - 预测 P1–P5 均为“尚未计算”；本 WP 不启动新计算。
 
-## 11. 纪律
+## 11. WP6 已执行结果（2026-12-17，零新计算，跨仓库接口）
+
+报告：`docs/OPEN_RESEARCH_2_0_WP6_20261217.md`；
+输出：`outputs/physics_completion/open_research_2_0/wp6_20261217/`。
+
+- `descriptor_catalog.csv`（22 描述符/目标，含定义/单位/协议/域/成本/失效/泄漏/验证/等级）。
+- `microphysics_handoff_246.csv`：246 W21 分子 × 46 列分子描述符；**不含实验 ε**（防目标泄漏）。
+- `microphysics_handoff_A23.csv`：23 分子 Repo A 响应表。
+- `handoff_manifest.json`：SHA256/计数/目标政策。
+- 证据等级沿用 WP5；A 仅外部排序链；还原轴/EA 为 D；显式 C2 为 C；不宣称能预测液相性质。
+- 未修改 Repo B；未启动新计算；历史负结果不变。
+
+## 12. 纪律
 
 - 不改写 §0 的历史判定；不在新工作包中弱化负结果。
 - 新任务标注 Q1 / Q2 / 跨仓库接口；Q3/Q4 移交第二仓库。
