@@ -107,7 +107,25 @@
 - 家族描述：离子液体/盐 free HOMO 幅度最大（0.360 eV），酯/线性碳酸酯次之；仅描述。
 - 结论边界：GFN2-xTB/ALPB 的轨道能与垂直 dSCF；不是 Gibbs 自由能、不是实验 ε、不是电化学窗口。
 
-## 6. 纪律
+## 6. WP3C 已执行结果（2026-12-17，零新计算，OR-P6 后续机制）
+
+预注册：`docs/OPEN_RESEARCH_2_0_PREREG_WP3C_20261217.md`；报告：
+`docs/OPEN_RESEARCH_2_0_WP3C_20261217.md`；
+输出：`outputs/physics_completion/open_research_2_0/wp3c_20261217/`。
+
+| 假设 | 判定 | 关键证据 |
+|---|---|---|
+| H3C-1 E→S 翻转是少数 | **PASS** | 6/66 对翻转 |
+| H3C-2 S→Ens 翻转是少数 | **PASS** | 8/66 对翻转；Top-6 改变（Jaccard 0.714） |
+| H3C-3 Li 配位态主导 D_ens | **PASS** | 9/12（LiM_plus 3、LiM_2plus 6、M 1、M_plus 2） |
+| H3C-4 TMP/SL 机制（描述） | — | TMP LiM+ offset 7.656 kcal、δ 8.063 kcal；SL 小；TMP/SL 对 margin 0.204、|ΔD_ens| 0.295 → 翻转 |
+
+- 恒等式 `D_ens = δ_M − δ_Mp − δ_Li1 + δ_Li2` 最大残差 4.9e-7 eV；S→Ens 翻转恒等式不一致 0。
+- TMP/SL 翻转的关键：TMP 的 single primary 远离最低构象（offset 7.66 kcal）+ 状态符号，
+  不是简单“柔性更大”。
+- **OR-P6 FAIL 保持不变**；会计恒等式不包装为预测理论；仅主集 12。
+
+## 7. 纪律
 
 - 不改写 §0 的历史判定；不在新工作包中弱化负结果。
 - 新任务标注 Q1 / Q2 / 跨仓库接口；Q3/Q4 移交第二仓库。
