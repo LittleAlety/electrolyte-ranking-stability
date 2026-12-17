@@ -317,6 +317,7 @@ week36 与 week44 只存在于 part2 镜像。
 | `analysis/build_open_research_2_0_wp1_resource_audit.py` | **OPEN RESEARCH 2.0 WP1（零新计算）**：跨仓库身份注册表（32,612 InChIKey）+ 电子结构覆盖 + 14 协议兼容性 + A12/A23 对 W21-246/CORE239/ThermoML-2013 代表性（7/23、19/23、KS、Tanimoto） | `.../open_research_2_0/wp1_20261217/` |
 | `analysis/build_open_research_2_0_wp2a_electronic_levels.py` | **OPEN RESEARCH 2.0 WP2A（零新计算，预注册）**：GFN2 vs B3LYP vs ORCA r2SCAN-3c 层级对照（239）；从原始 `job.out` 重解析 ORCA HOMO/LUMO/gap；垂直 IP/EA（27）；态合法性跨层（22，FAIL）；几何/方法效应（239） | `.../open_research_2_0/wp2a_20261217/` |
 | `analysis/build_open_research_2_0_wp2b_ranking_boundary.py` | **OPEN RESEARCH 2.0 WP2B（零新计算，预注册）**：排序边界；CORE239 的能隙分箱翻转率（H2B-1 PASS 5/5）；B704 构象 single vs Boltzmann（偶极 PASS/极化率稳健）；分子级 bootstrap B=2000 | `.../open_research_2_0/wp2b_20261217/` |
+| `analysis/build_open_research_2_0_wp2c_reduction_axis.py` | **OPEN RESEARCH 2.0 WP2C（零新计算，预注册）**：还原轴合法性审计；GFN2 四介质 legal 52/154/154/161、EA 与束缚态一致率 0.877（gas 0.588）；ORCA gas legal 0/28；弥散/稳定性证据缺失 → **不可判定** | `.../open_research_2_0/wp2c_20261217/` |
 | `analysis/build_open_research_wp_a3.py` | **OPEN RESEARCH WP-A3**：实验接口分类表（气相 IE/溶液估计/系列 onset/二次汇编；逐类物理定义与可比性） | `.../open_research/wp_a3_20261217/experimental_interface_table.csv` |
 | `analysis/build_open_research_cross_repo_export.py` | **OPEN RESEARCH WP-A4**：CROSS_REPO_EXPORT 交接表（身份/方法/xTB 偶极/响应/几何/质量标志/适用边界） | `.../open_research/wp_a1_20261217/cross_repo_export.csv` |
 | `analysis/build_wpb7_h702_pairs.py` | **WPB7 H702**：19 个台阶对检验区间裕量 `M_k` 能否预判升级后 Top-k 变化（准确率 0.632，FAIL） | `.../wpb7_20261216/h702_pairs.json` |
