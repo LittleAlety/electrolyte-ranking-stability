@@ -328,6 +328,7 @@ week36 与 week44 只存在于 part2 镜像。
 | `analysis/build_open_research_2_0_wp7_pareto_interface.py` | **OPEN RESEARCH 2.0 WP7（零新计算，接口）**：INNOV6 v1/v2 13 候选合并；分层 Pareto（B-pure / AB-GFN2 / A-only S_f）；H7-1..4 PASS；无加权分数；MEIM ε 标 CRAFT_predicted | `.../open_research_2_0/wp7_20261217/` |
 | `analysis/build_open_research_2_1_wp1_identity.py` | **OPEN RESEARCH 2.1 WP1（零新计算）**：CORE239/W21-246 身份并集 360；125 重合；27 salt +1 metal complex；4 name synonym +1 tautomer；81 provenance；target_* 泄漏隔离；8 适用域 | `.../open_research_2_1/wp1_20261217/` |
 | `analysis/build_open_research_2_1_wp5_power.py` | **OPEN RESEARCH 2.1 WP5（零新计算，设计）**：OR-P5 效应量 CI、E1/E2/E4 功效；E1 n≈51.5、E2 n≈76.1、联合点 80/CI 105；逐分子比值不稳定；候选池缺口 552 新碳酸酯；成本以 legs 计 | `.../open_research_2_1/wp5_20261217/` |
+| `analysis/build_open_research_2_1_wp4_ensemble.py` | **OPEN RESEARCH 2.1 WP4（零新计算）**：G_primary→G_min→G_ensemble 分解；TMP C_ref_D=+0.253 vs C_stat_D=−0.0107 eV；7/12 参考主导；历史 D_ens 高估统计 8/12；primary→ensemble 8/66 翻转 | `.../open_research_2_1/wp4_20261217/` |
 | `analysis/build_open_research_wp_a3.py` | **OPEN RESEARCH WP-A3**：实验接口分类表（气相 IE/溶液估计/系列 onset/二次汇编；逐类物理定义与可比性） | `.../open_research/wp_a3_20261217/experimental_interface_table.csv` |
 | `analysis/build_open_research_cross_repo_export.py` | **OPEN RESEARCH WP-A4**：CROSS_REPO_EXPORT 交接表（身份/方法/xTB 偶极/响应/几何/质量标志/适用边界） | `.../open_research/wp_a1_20261217/cross_repo_export.csv` |
 | `analysis/build_wpb7_h702_pairs.py` | **WPB7 H702**：19 个台阶对检验区间裕量 `M_k` 能否预判升级后 Top-k 变化（准确率 0.632，FAIL） | `.../wpb7_20261216/h702_pairs.json` |
