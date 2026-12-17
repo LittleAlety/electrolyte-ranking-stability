@@ -71,3 +71,11 @@
    **对粗筛选 C1 可能足够，对细排序/边界对 C2 仍必要**。
 3. 由于 pool_limited，C1 的充分性尚未被 C3 证实；“完整系综是否必要”必须按任务和池完整性回答。
 4. 本阶段零新计算完成 C0/C1/C2 分析；C3 为下一步小规模构象搜索任务。
+
+## 7. 2.2 补充：与 Repo A 原始产物的可复算衔接
+
+- 2.2 未新做构象搜索；C0–C2 数值直接复算自 `outputs/physics_completion/open_research_2_1/wp4_20261217/`
+  （`wp4_state_decomposition.csv` 48 行、`wp4_molecule_decomposition.csv` 12 行）。
+- 2.2 `outputs/physics_completion/open_research_2_2/wp4_20261217/wp4_summary.json` 记录 C0/C1/C2
+  关键数字与 C3 未执行；`wp6` 的 DEC LiMR+ 鞍点发现（虚频 −61.36 cm⁻¹）不改变本文件的构象结论。
+- 构象结论仍受 pool_limited（23/48 态）限制；C3 需 4–6 体系 xTB/RDKit 独立搜索，尚未执行。
