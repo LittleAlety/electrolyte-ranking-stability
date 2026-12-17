@@ -37,7 +37,7 @@
 
 顶层文件：`00_START_HERE.md`（**人读唯一入口**：我要找 X 速查表 + 计算分类规则）、
 `README.md`（由 `scripts/build_github_readme.py` 确定性生成的项目入口，**不要手改**）、
-`计划.md`（研究计划 v1）、`FINAL_CONCLUSIONS.md`、`资料导航.md`；**OPEN RESEARCH 阶段**：`OPEN_RESEARCH_PLAN.md`、`NOVELTY_MAP.md`、`HYPOTHESIS_REGISTER.md`、`CROSS_REPO_EXPORT.md`（2026-12-17 新增，零新计算）；**OPEN RESEARCH 2.0 阶段**：`OPEN_RESEARCH_2_0_PLAN.md`、`HYPOTHESIS_REGISTER_2_0.md`（2026-12-17 新增，WP1 资源审计）（`docs/资料分类导航/` 的根目录入口指针，
+`计划.md`（研究计划 v1）、`FINAL_CONCLUSIONS.md`、`资料导航.md`；**OPEN RESEARCH 阶段**：`OPEN_RESEARCH_PLAN.md`、`NOVELTY_MAP.md`、`HYPOTHESIS_REGISTER.md`、`CROSS_REPO_EXPORT.md`（2026-12-17 新增，零新计算）；**OPEN RESEARCH 2.0 阶段**：`OPEN_RESEARCH_2_0_PLAN.md`、`HYPOTHESIS_REGISTER_2_0.md`（2026-12-17 新增，WP1 资源审计）；**OPEN RESEARCH 2.1 阶段**：`OPEN_RESEARCH_2_1_PLAN.md`、`HYPOTHESIS_REGISTER_2_1.md`（2026-12-17 新增，WP1 身份/描述符审计）（`docs/资料分类导航/` 的根目录入口指针，
 原件不移动）、`pyproject.toml`、
 `.gitattributes`（`* text=auto eol=lf`）、`.gitignore`、`.env.example`。
 
@@ -326,6 +326,7 @@ week36 与 week44 只存在于 part2 镜像。
 | `analysis/build_open_research_2_0_wp5_layered_framework.py` | **OPEN RESEARCH 2.0 WP5（零新计算，综合协议）**：分层响应框架；19 条 law register（A/B/C/D 证据等级）；8 条标准 3 PARTIAL/5 PASS；**不宣称统一理论**；预测 P1–P5 | `.../open_research_2_0/wp5_20261217/` |
 | `analysis/build_open_research_2_0_wp6_handoff.py` | **OPEN RESEARCH 2.0 WP6（零新计算，跨仓库接口）**：22 描述符目录（定义/单位/协议/域/成本/失效/泄漏/验证）；W21-246 分子表（46 列，不含 ε）；Repo A 23 表；目标政策与 manifest | `.../open_research_2_0/wp6_20261217/` |
 | `analysis/build_open_research_2_0_wp7_pareto_interface.py` | **OPEN RESEARCH 2.0 WP7（零新计算，接口）**：INNOV6 v1/v2 13 候选合并；分层 Pareto（B-pure / AB-GFN2 / A-only S_f）；H7-1..4 PASS；无加权分数；MEIM ε 标 CRAFT_predicted | `.../open_research_2_0/wp7_20261217/` |
+| `analysis/build_open_research_2_1_wp1_identity.py` | **OPEN RESEARCH 2.1 WP1（零新计算）**：CORE239/W21-246 身份并集 360；125 重合；27 salt +1 metal complex；4 name synonym +1 tautomer；81 provenance；target_* 泄漏隔离；8 适用域 | `.../open_research_2_1/wp1_20261217/` |
 | `analysis/build_open_research_wp_a3.py` | **OPEN RESEARCH WP-A3**：实验接口分类表（气相 IE/溶液估计/系列 onset/二次汇编；逐类物理定义与可比性） | `.../open_research/wp_a3_20261217/experimental_interface_table.csv` |
 | `analysis/build_open_research_cross_repo_export.py` | **OPEN RESEARCH WP-A4**：CROSS_REPO_EXPORT 交接表（身份/方法/xTB 偶极/响应/几何/质量标志/适用边界） | `.../open_research/wp_a1_20261217/cross_repo_export.csv` |
 | `analysis/build_wpb7_h702_pairs.py` | **WPB7 H702**：19 个台阶对检验区间裕量 `M_k` 能否预判升级后 Top-k 变化（准确率 0.632，FAIL） | `.../wpb7_20261216/h702_pairs.json` |
