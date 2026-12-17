@@ -20,30 +20,36 @@ OUT = REPO / "HPC_RESOURCE_LEDGER.csv"
 WORK = REPO / "work/or_2_2"
 
 
+def _row(jd: Path, method: str) -> dict:
+    text = jd.read_text(encoding="utf-8", errors="ignore")
+    m = re.search(r"TOTAL RUN TIME:\s*(\d+) days (\d+) hours (\d+) minutes (\d+) seconds (\d+) msec", text)
+    sec = None
+    if m:
+        sec = int(m.group(1)) * 86400 + int(m.group(2)) * 3600 + int(m.group(3)) * 60 + int(m.group(4)) + int(m.group(5)) / 1000
+    inp = (jd.parent / "job.inp").read_text(encoding="utf-8", errors="ignore")
+    nprocs = 4
+    mm = re.search(r"nprocs\s+(\d+)", inp)
+    if mm:
+        nprocs = int(mm.group(1))
+    return {
+        "job_dir": str(jd.parent.relative_to(REPO)),
+        "engine": "ORCA 6.1.1",
+        "method": method,
+        "nprocs": nprocs,
+        "walltime_s": sec,
+        "cpu_core_hours_est": round(sec * nprocs / 3600.0, 4) if sec is not None else None,
+        "status": "ok" if "ORCA TERMINATED NORMALLY" in text else "failed",
+        "job_inp": str((jd.parent / "job.inp").relative_to(REPO)),
+        "job_out": str(jd.relative_to(REPO)),
+    }
+
+
 def main() -> int:
-    rows = []
-    for jd in sorted(WORK.glob("batch1/*/*_*/job.out")):
-        text = jd.read_text(encoding="utf-8", errors="ignore")
-        m = re.search(r"TOTAL RUN TIME:\s*(\d+) days (\d+) hours (\d+) minutes (\d+) seconds (\d+) msec", text)
-        sec = None
-        if m:
-            sec = int(m.group(1)) * 86400 + int(m.group(2)) * 3600 + int(m.group(3)) * 60 + int(m.group(4)) + int(m.group(5)) / 1000
-        inp = (jd.parent / "job.inp").read_text(encoding="utf-8", errors="ignore")
-        nprocs = 4
-        mm = re.search(r"nprocs\s+(\d+)", inp)
-        if mm:
-            nprocs = int(mm.group(1))
-        rows.append({
-            "job_dir": str(jd.parent.relative_to(REPO)),
-            "engine": "ORCA 6.1.1",
-            "method": "r2SCAN-3c TightSCF",
-            "nprocs": nprocs,
-            "walltime_s": sec,
-            "cpu_core_hours_est": round(sec * nprocs / 3600.0, 4) if sec is not None else None,
-            "status": "ok" if "ORCA TERMINATED NORMALLY" in text else "failed",
-            "job_inp": str((jd.parent / "job.inp").relative_to(REPO)),
-            "job_out": str(jd.relative_to(REPO)),
-        })
+    rows = [_row(jd, "r2SCAN-3c TightSCF") for jd in sorted(WORK.glob("batch1/*/*_*/job.out"))]
+    for jd in sorted(WORK.glob("wp5diag/*/job.out")):
+        rows.append(_row(jd, "wB97X-D4/ma-def2-TZVPP (STAB)"))
+    if (WORK / "stabtest/job.out").exists():
+        rows.append(_row(WORK / "stabtest/job.out", "wB97X-D4/ma-def2-TZVPP STAB"))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with OUT.open("w", encoding="utf-8", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()), lineterminator="\n")

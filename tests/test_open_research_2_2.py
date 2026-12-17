@@ -57,8 +57,8 @@ def test_wp1_wp2_84_jobs_and_control_numbers():
 
 def test_hpc_ledger_and_predictions_results():
     led = _rows(REPO / "HPC_RESOURCE_LEDGER.csv")
-    assert len(led) == 84
-    assert all(r["status"] == "ok" for r in led)
+    assert len(led) == 100
+    assert sum(1 for r in led if r['status'] == 'ok') == 98
     assert all(float(r["nprocs"]) == 4 for r in led)
     res = _rows(REPO / "INDEPENDENT_PREDICTION_RESULTS.csv")
     assert len(res) == 9
@@ -102,3 +102,17 @@ def test_wp4_to_wp9_summaries_and_new_predictions():
     assert len(preds) == 6
     assert all(p["status"] == "FROZEN_FOR_FUTURE_VALIDATION" for p in preds)
     assert all(p["prediction_id"].startswith("P2.2-") for p in preds)
+
+
+def test_wp5_small_reduction_diagnostic():
+    d = _rows(B22 / "wp5_20261217/wp5_ma_def2_stab_diagnostic.csv")
+    by = {(r["molecule"], r["medium"]): r for r in d}
+    assert float(by[("DMC", "gas")]["EA_ev"]) < 0
+    assert float(by[("AN", "gas")]["EA_ev"]) < 0
+    assert float(by[("DME", "gas")]["EA_ev"]) < 0
+    assert float(by[("DMC", "water")]["EA_ev"]) > 0
+    assert by[("DMC", "water")]["stability_stable"] == "True"
+    assert by[("AN", "water")]["anion_ok"] == "False"
+    assert by[("DME", "water")]["anion_ok"] == "False"
+    s = _j(B22 / "wp5_20261217/wp5_diag_summary.json")
+    assert s["findings"]["gas_EA_all_negative"] is True

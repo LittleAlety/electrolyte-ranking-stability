@@ -342,6 +342,7 @@ week36 与 week44 只存在于 part2 镜像。
 | `analysis/build_open_research_2_2_wp7_candidate_audit.py` | **OPEN RESEARCH 2.2 WP7**：552 碳酸酯候选结构审计（552/552 ok，仅结构） | `.../open_research_2_2/wp7_20261217/` |
 | `analysis/build_open_research_2_2_ledger.py` | **OPEN RESEARCH 2.2 HPC 台账**：84 个 ORCA 作业 walltime/核时/状态 | `HPC_RESOURCE_LEDGER.csv` |
 | `analysis/build_open_research_2_2_summaries.py` | **OPEN RESEARCH 2.2 汇总**：WP4/5/6/8/9 summary + 6 条新预测登记 | `.../open_research_2_2/wp4..wp9/`、`INDEPENDENT_PREDICTION_REGISTER_2_2.csv` |
+| `analysis/build_open_research_2_2_wp5_diag.py` | **OPEN RESEARCH 2.2 WP5 小规模还原诊断**：3 分子 wB97X-D4/ma-def2-TZVPP+STAB（gas/water）；gas EA 均负、DMC water EA +0.741 eV；AN/DME water SCF 失败 | `.../open_research_2_2/wp5_20261217/`、`work/or_2_2/wp5diag/` |
 | `analysis/build_open_research_wp_a3.py` | **OPEN RESEARCH WP-A3**：实验接口分类表（气相 IE/溶液估计/系列 onset/二次汇编；逐类物理定义与可比性） | `.../open_research/wp_a3_20261217/experimental_interface_table.csv` |
 | `analysis/build_open_research_cross_repo_export.py` | **OPEN RESEARCH WP-A4**：CROSS_REPO_EXPORT 交接表（身份/方法/xTB 偶极/响应/几何/质量标志/适用边界） | `.../open_research/wp_a1_20261217/cross_repo_export.csv` |
 | `analysis/build_wpb7_h702_pairs.py` | **WPB7 H702**：19 个台阶对检验区间裕量 `M_k` 能否预判升级后 Top-k 变化（准确率 0.632，FAIL） | `.../wpb7_20261216/h702_pairs.json` |

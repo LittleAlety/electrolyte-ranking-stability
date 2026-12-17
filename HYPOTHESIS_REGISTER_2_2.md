@@ -35,3 +35,12 @@
 - 与 2.1 GFN2/ALPB 不混合做显著性比较；2.1 的九条冻结预测只改了 P3.1 的检验状态，
   其余仍 NOT_TESTED。
 - 所有结论的适用域 = 6 分子（DMC/DME/AN/DMF/TMP/HEX）+ ORCA r2SCAN-3c + gas/SMD(water)。
+
+## 4. WP5 小规模还原诊断（2.2 新增）
+
+- 执行了 3 分子（DMC/AN/DME）wB97X-D4/ma-def2-TZVPP + STAB（gas 与 SMD water）。
+- Gas EA：DMC −0.507、AN −0.302、DME −0.761 eV（均负）；阴离子 STAB stable，⟨S²⟩≈0.750。
+- Water：DMC EA +0.741 eV；AN/DME 阴离子 SCF 失败（不填数）。
+- **H2.2-8 更新**：PROPOSED → **SUPPORTED_CONDITIONAL（小规模）**：弥散基组+STAB 未改变
+  gas 非束缚判断；SMD 可使 EA 转正；但 AN/DME water 失败，不能给完整标签。
+- 还原轴仍 NOT established；adiabatic EA/显式溶剂 EA 仍未做；3 分子不外推。

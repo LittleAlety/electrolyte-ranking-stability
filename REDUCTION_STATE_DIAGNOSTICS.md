@@ -56,3 +56,26 @@
 
 - 2.2 不改变 2.1 的还原轴 NOT established；本阶段为下一批小规模诊断准备。
 - 未启动新还原计算（优先先用已有资源/授权判断；用户授权下可后续做 8–10 分子诊断）。
+
+## 6. 2.2 小规模诊断结果（3 分子，wB97X-D4/ma-def2-TZVPP，STAB）
+
+新增计算（`work/or_2_2/wp5diag/`，16 个 job：9 gas + 7 water，14 ok / 2 failed）：
+
+| 分子 | 介质 | EA (eV) | EA>0 | anion STAB | ⟨S²⟩ |
+|---|---|---:|---|---|---|
+| DMC | gas | −0.507 | 否 | stable | 0.750 |
+| DMC | water(SMD) | **+0.741** | 是 | stable | 0.750 |
+| AN | gas | −0.302 | 否 | stable | 0.750 |
+| AN | water | — | — | SCF 失败 | — |
+| DME | gas | −0.761 | 否 | stable | 0.750 |
+| DME | water | — | — | SCF 失败（SlowConv 仍不收敛） | — |
+
+- **弥散基组 + STAB**：gas 下 DMC/AN/DME 的 EA 仍为负（−0.30…−0.76 eV），
+  三个阴离子波函数在该层级稳定（STAB: wavefunction is stable），⟨S²⟩≈0.750。
+- **SMD(water)** 使 DMC 的 EA 变为 **+0.741 eV**（环境稳定化），但 AN、DME 的
+  阴离子在 SMD+ma-def2 下 SCF 不收敛（失败，不能填数）。
+- 结论：弥散基组+STAB 不改变 gas 的“非束缚”判断（EA<0），但环境可使其转正；
+  这与 2.1 的 WP2C/6 结论一致（环境稳定化 ≠ 本征合法）；**AN/DME 的 water 失败
+  是数值失败，不是 EA 标签**。还原轴仍 NOT established；小诊断样本 3 分子。
+- 新增证据类型：diffuse basis + STAB + SMD 已执行（小规模）；adiabatic EA / 显式溶剂 EA
+  仍未做。

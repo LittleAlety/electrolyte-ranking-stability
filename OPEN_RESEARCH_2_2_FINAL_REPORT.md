@@ -130,3 +130,14 @@
 **DEC LiMR+ 复查更新**：`optanfreq_results_20261202.csv` 显示 DEC LiMR+ normal 已收敛但
 **有 1 个虚频 −61.36 cm⁻¹**（escape_r1 −51.59）→ 是鞍点；这解释了 `MISSING_STATE`
 不只 timeout。补 DEC 需要一个无虚频的 LiMR+ 极小点（不同构象/配位），不能只重跑同一输入。
+
+## 10. WP5 小规模还原诊断（2.2 新计算，补入）
+
+- 3 分子 DMC/AN/DME，**wB97X-D4/ma-def2-TZVPP（弥散）+ STAB**，gas 与 SMD(water)：
+  - Gas EA：DMC −0.507、AN −0.302、DME −0.761 eV（均负）；阴离子 STAB 均 stable，⟨S²⟩≈0.750。
+  - Water：DMC EA **+0.741 eV**（环境稳定化）；AN、DME 阴离子 SCF 失败（不填数）。
+  - 结论：弥散基组+STAB 不改 gas 非束缚判断；SMD 可稳定 DMC 阴离子；小样本，不外推；
+    还原轴仍 NOT established。adiabatic/显式 EA 未做。
+- 新增：`work/or_2_2/wp5diag/` 16 个 job，`outputs/.../wp5_20261217/wp5_ma_def2_stab_diagnostic.csv`。
+- 新增 HPC 作业 16 个（见 `HPC_RESOURCE_LEDGER.csv` 仅 84 batch1；需另记 wp5diag 作业，
+  见下节台账补充）。
