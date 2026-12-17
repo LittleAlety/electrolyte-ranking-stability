@@ -332,6 +332,7 @@ week36 与 week44 只存在于 part2 镜像。
 | `analysis/build_open_research_2_1_wp2_transfer.py` | **OPEN RESEARCH 2.1 WP2（零新计算）**：静态映射 vs 差分响应；Pair A free HOMO/IP 静态 −0.981→响应 −0.370；Pair B 0.810→0.404；Pair C 0.947→0.930；SNR/残差框架；环境截距/家族/非线性检验；CORE239 方法静态边界 | `.../open_research_2_1/wp2_20261217/` |
 | `analysis/build_open_research_2_1_wp3_origin.py` | **OPEN RESEARCH 2.1 WP3（零新计算）**：电荷态对照：neutral −0.058、M+ +4.578、LiM+ +3.388 eV；Li 电荷/距离弱、极化率子集负相关；Born 对 IP 比值 0.69 但不能套 HOMO；剔除 60 无给体/2 负电荷 Li 态 | `.../open_research_2_1/wp3_20261217/` |
 | `analysis/build_open_research_2_1_wp6_state_validity.py` | **OPEN RESEARCH 2.1 WP6（零新计算）**：还原轴审计；GFN2 legal 52/154/154/161；ORCA gas 0/28、SMD 4/28；paired κ=0；9 项缺失证据；5 类失败分类；维持 NOT established | `.../open_research_2_1/wp6_20261217/` |
+| `analysis/build_open_research_2_1_wp7_explicit.py` | **OPEN RESEARCH 2.1 WP7（零新计算）**：显式 C2 审计；DEC MISSING；S2/S4 h_method 0.18–0.74 eV、DEC|SL 符号翻转；C1→C2 |ΔIP| 1.37/|ΔEA| 0.89；非加和不可识别 | `.../open_research_2_1/wp7_20261217/` |
 | `analysis/build_open_research_wp_a3.py` | **OPEN RESEARCH WP-A3**：实验接口分类表（气相 IE/溶液估计/系列 onset/二次汇编；逐类物理定义与可比性） | `.../open_research/wp_a3_20261217/experimental_interface_table.csv` |
 | `analysis/build_open_research_cross_repo_export.py` | **OPEN RESEARCH WP-A4**：CROSS_REPO_EXPORT 交接表（身份/方法/xTB 偶极/响应/几何/质量标志/适用边界） | `.../open_research/wp_a1_20261217/cross_repo_export.csv` |
 | `analysis/build_wpb7_h702_pairs.py` | **WPB7 H702**：19 个台阶对检验区间裕量 `M_k` 能否预判升级后 Top-k 变化（准确率 0.632，FAIL） | `.../wpb7_20261216/h702_pairs.json` |
