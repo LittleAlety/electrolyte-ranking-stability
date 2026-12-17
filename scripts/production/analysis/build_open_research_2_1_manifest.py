@@ -66,6 +66,8 @@ def main() -> int:
         "tests/test_open_research_2_1_wp5.py",
         "tests/test_open_research_2_1_wp6.py",
         "tests/test_open_research_2_1_wp7.py",
+        "tests/test_open_research_2_1_wp8_wp9.py",
+        "tests/test_open_research_2_1_final.py",
     ]
     file_entries = {}
     for label, p in docs.items():

@@ -32,6 +32,11 @@ def test_wp8_predictions_frozen_not_validated():
     s = _json(D8 / "wp8_summary.json")
     assert s["status"] == "PROSPECTIVE_FROZEN_NOT_VALIDATED"
     assert "none has been validated" in s["statement"]
+    rob = s["internal_cross_family_robustness"]
+    assert rob["status"] == "INTERNAL_ROBUSTNESS_NOT_INDEPENDENT_VALIDATION"
+    assert rob["all_charge_families_cation_and_li_above_neutral"] is True
+    assert len(rob["charge_family_rows"]) == 7
+    assert (D8 / "wp8_cross_family_robustness.csv").is_file()
 
 
 def test_wp9_mechanisms_and_open_questions():

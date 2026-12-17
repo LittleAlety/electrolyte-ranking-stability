@@ -167,6 +167,81 @@ def main() -> int:
         "notes": ["Predictions derived from 2.1 discovery results; not independent confirmations.",
                   "Frozen before future validation data exist."],
     }
+
+    # Internal cross-family robustness (not independent validation)
+    import numpy as np
+    charge_path = REPO / "outputs/physics_completion/open_research_2_1/wp3_20261217/wp3_charge_state_responses.csv"
+    pair_path = REPO / "outputs/physics_completion/open_research_2_1/wp2_20261217/wp2_molecule_responses.csv"
+    cross_rows = []
+    if charge_path.exists():
+        with charge_path.open(encoding="utf-8") as fh:
+            charge = list(csv.DictReader(fh))
+        charge = [r for r in charge if r["valid_neutral_donor_li"] == "1"]
+        from collections import Counter
+        fams = Counter(r["family"] for r in charge)
+        for fam, count in sorted(fams.items()):
+            if count < 5:
+                continue
+            sub = [r for r in charge if r["family"] == fam]
+            cross_rows.append({
+                "analysis": "charge_state_by_family", "group": fam, "n": len(sub),
+                "neutral_mean": float(np.mean([float(r["neutral_resp"]) for r in sub])),
+                "cation_mean": float(np.mean([float(r["cation_resp"]) for r in sub])),
+                "li_mean": float(np.mean([float(r["li_resp"]) for r in sub])),
+                "metric": "HOMO response gas->water (eV)",
+            })
+        # non-family charge-state summary
+        cross_rows.append({
+            "analysis": "charge_state_all_valid", "group": "all", "n": len(charge),
+            "neutral_mean": float(np.mean([float(r["neutral_resp"]) for r in charge])),
+            "cation_mean": float(np.mean([float(r["cation_resp"]) for r in charge])),
+            "li_mean": float(np.mean([float(r["li_resp"]) for r in charge])),
+            "metric": "HOMO response gas->water (eV)",
+        })
+    if pair_path.exists():
+        with pair_path.open(encoding="utf-8") as fh:
+            pairs = list(csv.DictReader(fh))
+        for pid, label in (("A_free_HOMO_IP", "pair_A_leave_one_family_out"),
+                           ("C_Li_Dorb_DIP", "pair_C_leave_one_family_out")):
+            sub = [r for r in pairs if r["pair_id"] == pid]
+            fams = sorted(set(r["family"] for r in sub))
+            for drop in fams:
+                keep = [r for r in sub if r["family"] != drop]
+                if len(keep) < 10:
+                    continue
+                xg = np.array([float(r["X_g"]) for r in keep])
+                yg = np.array([float(r["Y_g"]) for r in keep])
+                dx = np.array([float(r["dx"]) for r in keep])
+                dy = np.array([float(r["dy"]) for r in keep])
+                cross_rows.append({
+                    "analysis": label, "group": f"drop:{drop}", "n": len(keep),
+                    "neutral_mean": None, "cation_mean": None, "li_mean": None,
+                    "metric": f"static={np.corrcoef(xg, yg)[0,1]:.4f}; response={np.corrcoef(dx, dy)[0,1]:.4f}",
+                })
+    _write_csv(OUT8 / "wp8_cross_family_robustness.csv", cross_rows,
+               list(cross_rows[0].keys())) if cross_rows else None
+    # summarize
+    charge_groups = [r for r in cross_rows if r["analysis"] == "charge_state_by_family"]
+    pair_a_groups = [r for r in cross_rows if r["analysis"] == "pair_A_leave_one_family_out"]
+    pair_c_groups = [r for r in cross_rows if r["analysis"] == "pair_C_leave_one_family_out"]
+    wp8_summary["internal_cross_family_robustness"] = {
+        "status": "INTERNAL_ROBUSTNESS_NOT_INDEPENDENT_VALIDATION",
+        "n_families_charge_state": len(charge_groups),
+        "all_charge_families_cation_and_li_above_neutral": all(
+            r["cation_mean"] > r["neutral_mean"] and r["li_mean"] > r["neutral_mean"]
+            for r in charge_groups),
+        "charge_family_rows": charge_groups,
+        "pair_A_leave_one_family_out_range": {
+            "n_folds": len(pair_a_groups),
+            "static_values": [r["metric"] for r in pair_a_groups],
+        },
+        "pair_C_leave_one_family_out_range": {
+            "n_folds": len(pair_c_groups),
+            "static_values": [r["metric"] for r in pair_c_groups],
+        },
+        "note": ("Leave-one-family-out on W21-246; internal robustness only, not an external "
+                 "independent validation. WP8 predictions remain unvalidated."),
+    }
     (OUT8 / "wp8_summary.json").write_text(
         json.dumps(wp8_summary, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8", newline="\n")
