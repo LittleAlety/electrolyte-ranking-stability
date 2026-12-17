@@ -37,7 +37,7 @@
 
 顶层文件：`00_START_HERE.md`（**人读唯一入口**：我要找 X 速查表 + 计算分类规则）、
 `README.md`（由 `scripts/build_github_readme.py` 确定性生成的项目入口，**不要手改**）、
-`计划.md`（研究计划 v1）、`FINAL_CONCLUSIONS.md`、`资料导航.md`；**OPEN RESEARCH 阶段**：`OPEN_RESEARCH_PLAN.md`、`NOVELTY_MAP.md`、`HYPOTHESIS_REGISTER.md`、`CROSS_REPO_EXPORT.md`（2026-12-17 新增，零新计算）（`docs/资料分类导航/` 的根目录入口指针，
+`计划.md`（研究计划 v1）、`FINAL_CONCLUSIONS.md`、`资料导航.md`；**OPEN RESEARCH 阶段**：`OPEN_RESEARCH_PLAN.md`、`NOVELTY_MAP.md`、`HYPOTHESIS_REGISTER.md`、`CROSS_REPO_EXPORT.md`（2026-12-17 新增，零新计算）；**OPEN RESEARCH 2.0 阶段**：`OPEN_RESEARCH_2_0_PLAN.md`、`HYPOTHESIS_REGISTER_2_0.md`（2026-12-17 新增，WP1 资源审计）（`docs/资料分类导航/` 的根目录入口指针，
 原件不移动）、`pyproject.toml`、
 `.gitattributes`（`* text=auto eol=lf`）、`.gitignore`、`.env.example`。
 
@@ -55,11 +55,11 @@
   `sources_preview.png` 两张 preview；是当时的交付快照，不参与后续生产链）。
 - 研究协调层：`research_master/`（t29 计划对账、t30 优先执行与 t32 首轮交付报告；纯文档层，
   不产生电子结构数据、不改冻结表）。
-- 新阶段批次：`physics_completion/`，其下 25 个子包（2026-12-17 增 `open_research/`，OPEN RESEARCH 阶段 WP-A1 统一响应库）：
+- 新阶段批次：`physics_completion/`，其下 26 个子包（2026-12-17 增 `open_research/` 与 `open_research_2_0/`，后者为 OPEN RESEARCH 2.0 WP1 跨仓库资源审计）：
   `acl_change_ledger/`、`active_learning/`、`anchor/`、`candidates/`、`closure/`、`compliance/`、
   `cost/`、`definition/`、`ensembles/`、`explicit_ligand/`、`explicit_solvation/`、`free_states/`、
   `frontier/`、`li_coordination/`、`li_motif_sampling/`、`li_states/`、`method_audit/`、`ml/`、
-  `pair_evidence/`、`production/`、`provenance/`、`recovery/`、`sampling/`、`state_identity/`、`open_research/`。
+  `pair_evidence/`、`production/`、`provenance/`、`recovery/`、`sampling/`、`state_identity/`、`open_research/`、`open_research_2_0/`。
   其中 `production/` 是 **WP3（P1v/P1a/P2）** 的批次目录：`wp3_status_audit_v1.{json,md}`
   （零新增计算的状态链审计）与 `wp3_manifest_v1.{json,md}`（待授权的生产 manifest）。
   `candidates/` 是 **WP2（t7）** 的 cheap pool / core 集产物目录（含 README、manifest、P0 表）；
@@ -314,6 +314,7 @@ week36 与 week44 只存在于 part2 镜像。
 | `analysis/build_open_research_repo_b_handoff.py` | **OPEN RESEARCH WP-A4 第二轮**：A×B 联合表（20/23 对齐介电、7 对齐 g_eff）+ 相关性汇总 | `.../open_research/wp_a4_20261217/{ab_merged.csv,ab_handoff_summary.json}` |
 | `analysis/build_open_research_orp5_orbital_vs_free.py` | **OPEN RESEARCH OR-P5（探索性）**：轨道能口径 vs Gibbs 自由能口径的配位位移（n=23；r=0.382、比值 1.37、PS 符号冲突） | `.../open_research/wp_a5_20261217/orp5_orbital_vs_free.json` |
 | `analysis/build_open_research_orp6_decomposition_ratios.py` | **OPEN RESEARCH OR-P6（预注册，零新计算）**：主集 12 的 `D_coord_ensemble = D_elec + D_thermal + C_ens`（`C_ens=-D_ens`）三项量级比；闭合通过、量级判据 FAIL（仅 2/12 两项均 ≥10%）、电子单列排序不等价（ρ=0.902、Top-6 换入 TMP/换出 SL） | `.../open_research/wp_a2_20261217/orp6_decomposition_ratios.{csv,json}` |
+| `analysis/build_open_research_2_0_wp1_resource_audit.py` | **OPEN RESEARCH 2.0 WP1（零新计算）**：跨仓库身份注册表（32,612 InChIKey）+ 电子结构覆盖 + 14 协议兼容性 + A12/A23 对 W21-246/CORE239/ThermoML-2013 代表性（7/23、19/23、KS、Tanimoto） | `.../open_research_2_0/wp1_20261217/` |
 | `analysis/build_open_research_wp_a3.py` | **OPEN RESEARCH WP-A3**：实验接口分类表（气相 IE/溶液估计/系列 onset/二次汇编；逐类物理定义与可比性） | `.../open_research/wp_a3_20261217/experimental_interface_table.csv` |
 | `analysis/build_open_research_cross_repo_export.py` | **OPEN RESEARCH WP-A4**：CROSS_REPO_EXPORT 交接表（身份/方法/xTB 偶极/响应/几何/质量标志/适用边界） | `.../open_research/wp_a1_20261217/cross_repo_export.csv` |
 | `analysis/build_wpb7_h702_pairs.py` | **WPB7 H702**：19 个台阶对检验区间裕量 `M_k` 能否预判升级后 Top-k 变化（准确率 0.632，FAIL） | `.../wpb7_20261216/h702_pairs.json` |
