@@ -125,7 +125,25 @@
   不是简单“柔性更大”。
 - **OR-P6 FAIL 保持不变**；会计恒等式不包装为预测理论；仅主集 12。
 
-## 7. 纪律
+## 7. WP3B 已执行结果（2026-12-17，零新计算，预注册确认性）
+
+预注册：`docs/OPEN_RESEARCH_2_0_PREREG_WP3B_20261217.md`；报告：
+`docs/OPEN_RESEARCH_2_0_WP3B_20261217.md`；
+输出：`outputs/physics_completion/open_research_2_0/wp3b_20261217/`。
+
+| 假设 | 判定 | 关键证据 |
+|---|---|---|
+| H3B-1 同层 orbital vs dSCF IP 一致（gas，独立） | **PASS** | 独立 227 中有效 198：ρ=0.932，median|D_orb−D_IP|=0.234 eV |
+| H3B-2 4 介质稳健 | **PASS** | 4/4；gas/thf/benzaldehyde/water ρ=0.932/0.904/0.928/0.915；median 差 0.12–0.23 eV |
+| H3B-3 Repo A 闭合 + D_coord>0 | **PASS** | 23 分子 max 残差 1e-6 eV；D_coord>0 22/23（PS 为 −0.099） |
+| H3B-4 OR-P5 独立自由能确认 | **NOT_TESTED** | 246/227 样本无 Gibbs；OR-P5 仍 EXPLORATORY（r=0.382） |
+
+- 同层 GFN2 的 orbital–IP 一致性说明 OR-P5 差异不能仅归因于“轨道 vs IP 定义”；
+  涉及 Gibbs/热修正/方法/相；但不构成自由能确认。
+- water 介质有 11/200 个符号冲突（两者都近 0）；高相关不等于符号总相同。
+- 未启动新计算；历史负结果不变。
+
+## 8. 纪律
 
 - 不改写 §0 的历史判定；不在新工作包中弱化负结果。
 - 新任务标注 Q1 / Q2 / 跨仓库接口；Q3/Q4 移交第二仓库。
