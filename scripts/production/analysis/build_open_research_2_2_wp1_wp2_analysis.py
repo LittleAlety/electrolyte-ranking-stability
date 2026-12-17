@@ -174,14 +174,47 @@ def main() -> int:
                 })
     write_csv(OUT1 / "wp2_control_differences.csv", diff_rows, list(diff_rows[0].keys()))
 
+    # Li/cation binding effect (HOMO_control - HOMO_neutral) in gas and water
+    li_eff = []
+    for mol in sorted(set(r["molecule"] for r in rows)):
+        for medium in ("gas", "water"):
+            n = by.get((mol, "A_neutral", medium))
+            if not n:
+                continue
+            for control, label in (("E_li_frozen", "Li_frozen"),
+                                   ("D_na_frozen", "Na_frozen"),
+                                   ("G_cation", "cation"),
+                                   ("B_pc", "point_charge")):
+                c = by.get((mol, control, medium))
+                if c and c.get("homo_ev") not in ("", None):
+                    li_eff.append({
+                        "molecule": mol, "medium": medium, "effect": label,
+                        "neutral_homo_ev": float(n["homo_ev"]),
+                        "control_homo_ev": float(c["homo_ev"]),
+                        "binding_effect_homo_ev": float(c["homo_ev"]) - float(n["homo_ev"]),
+                    })
+    write_csv(OUT1 / "wp2_binding_effects.csv", li_eff, list(li_eff[0].keys())) if li_eff else None
+
     # summary json
     ipd = {r["molecule"]: r for r in ip_rows if r["medium"] == "gas"}
     ipw = {r["molecule"]: r for r in ip_rows if r["medium"] == "water"}
     ip_shift = {m: ipw[m]["vertical_IP_ev"] - ipd[m]["vertical_IP_ev"] for m in ipd if m in ipw}
+    # summary json
+    bind = {}
+    for r in li_eff:
+        bind.setdefault(r["molecule"], {})[f"{r['effect']}_{r['medium']}"] = r["binding_effect_homo_ev"]
+    li_pc_water = {m: bind[m]["Li_frozen_water"] - bind[m]["point_charge_water"] for m in bind}
+    li_pc_gas = {m: bind[m]["Li_frozen_gas"] - bind[m]["point_charge_gas"] for m in bind}
+    li_na_water = {m: bind[m]["Li_frozen_water"] - bind[m]["Na_frozen_water"] for m in bind}
+
     summary = {
         "schema": "open_research_2_2.wp1_wp2.controls/v1",
         "date": DATE_LABEL,
         "n_jobs": len(rows),
+        "binding_effects": bind,
+        "Li_minus_point_charge_water_ev": li_pc_water,
+        "Li_minus_point_charge_gas_ev": li_pc_gas,
+        "Li_minus_Na_water_ev": li_na_water,
         "molecules": sorted(set(r["molecule"] for r in rows)),
         "controls": sorted(set(r["control"] for r in rows)),
         "control_summary": control_rows,
