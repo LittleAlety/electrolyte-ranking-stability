@@ -89,7 +89,25 @@
 - 结论：GFN2 的 legal 子集只能作条件性描述；不得视为已跨层验证的还原轴；不得把 GFN2 的 EA>0
   当作 Bound 的充分证据。
 
-## 5. 纪律
+## 5. WP3A 已执行结果（2026-12-17，零新计算，预注册确认性）
+
+预注册：`docs/OPEN_RESEARCH_2_0_PREREG_WP3A_20261217.md`；报告：
+`docs/OPEN_RESEARCH_2_0_WP3A_20261217.md`；
+输出：`outputs/physics_completion/open_research_2_0/wp3a_20261217/`。
+
+| 假设 | 判定 | 关键证据 |
+|---|---|---|
+| H3A-1 饱和型 Born/Onsager 优于线性 ε | **PASS** | 6/6 组合饱和型中位 RMSE 更小；Li 态线性 ε RMSE 2.04/2.27 eV |
+| H3A-2 free/Li 最优响应形式不同 | **FAIL** | 仅 gap 不同；HOMO 均 Born、LUMO 均 Onsager；free 的 Born/Onsager 几乎相同 |
+| H3A-3 环境改变 free 态排序 | **FAIL** | free gas vs water：ρ=0.984/0.993/0.998，Top-10 全同；但 Li 态 ρ≈0.83–0.85（描述） |
+| H3A-4 Li 配位态环境敏感性更大 | **PASS** | 3/3 量；HOMO 中位幅度 3.225 vs 0.062 eV、LUMO 3.711 vs 0.081 eV |
+| H3A-5 轨道响应 vs 垂直 IP 不可互换 | **PASS** | median|r_IP|/|r_HOMO|=32.2；Spearman=−0.291（n=239） |
+
+- 有效样本：free 240/246、Li 236/246；预计算 delta 不一致 0 处。
+- 家族描述：离子液体/盐 free HOMO 幅度最大（0.360 eV），酯/线性碳酸酯次之；仅描述。
+- 结论边界：GFN2-xTB/ALPB 的轨道能与垂直 dSCF；不是 Gibbs 自由能、不是实验 ε、不是电化学窗口。
+
+## 6. 纪律
 
 - 不改写 §0 的历史判定；不在新工作包中弱化负结果。
 - 新任务标注 Q1 / Q2 / 跨仓库接口；Q3/Q4 移交第二仓库。
