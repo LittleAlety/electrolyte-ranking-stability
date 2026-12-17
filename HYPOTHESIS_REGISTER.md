@@ -102,6 +102,28 @@ MD 采样局域溶剂化 + 垂直 IP；Sagireddy et al. EES Batteries 2026（10.
 - 7 个 g_eff 交集**不可用**：全会 HBD=0，DMC/DEC 的 g_eff 10.8/19.8 是小偶极反演放大（B 的 INNOV2 已记 μ→0 不可辨识）。
 - **可用交接方式**：把 `S_f`/`D_coord` 当 **氧化风险轴**用于 B 的多目标筛选，**不**当介电预测器。
 
+## 2i. OR-P6 三项分解量级比（2026-12-17，零新计算，预注册确认性）
+
+预注册：`docs/OPEN_RESEARCH_PREREG_ORP6_20261217.md`；结果：
+`docs/OPEN_RESEARCH_ORP6_RESULT_20261217.md`；脚本
+`scripts/production/analysis/build_open_research_orp6_decomposition_ratios.py`；
+输出 `outputs/physics_completion/open_research/wp_a2_20261217/orp6_decomposition_ratios.{csv,json}`。
+
+- 命题：`D_coord` 可分解为电子 + 热化学 + 系综三项，且三项量级相当（不可只报电子项）。
+- 符号：仓库 `D_ens = D_single − D_ensemble`；加法第三项 `C_ens = −D_ens`；
+  `D_coord_ensemble = D_elec + D_thermal + C_ens`（闭合 max 1.0e-6 eV，通过）。
+- **判定：FAIL（“三项量级相当”不成立）**：
+  - 判据 b（≥9/12 同时满足两非电子项 ≥10%）：仅 **2/12**（DME、TMP）；
+    `|D_thermal|` 7/12 达标，`|C_ens|` 仅 3/12（DME、SL、TMP）达标。
+  - 中位占比：`|D_elec|` 1.114、`|D_thermal|` 0.117、`|C_ens|` **0.032**；
+    `|D_ens|` 中位仅 0.023 eV。
+- **但判据 c PASS（“不可只报电子项”在 Top-6 成立）**：
+  - `D_elec` 单独排序 vs `D_coord_ensemble`：Spearman ρ=0.902（<0.95）；
+  - Top-6：electronic-only {DEC,DME,GBL,DMSO,AN,SL} vs ensemble {DEC,DME,DMSO,GBL,AN,TMP}；
+    TMP（`C_ens=+0.242 eV`，占 41%）换入、SL 换出。
+- 扩展 11 无系综标签，`D_ens=0` 为构造性 0，**不进入**三项量级判定。
+- 未改判据、未追加样本、未启动新计算；H701–H703 保持 FAIL，T6 未启动。
+
 ## 3. 下一轮候选假设（尚未预注册；需先做文献查新 + 独立验证设计）
 
 | 编号 | 候选命题 | 为什么不同于 H701–H703 | 需要什么独立证据 | 什么会推翻它 |

@@ -36,7 +36,7 @@
 | 工作包 | 内容 | 新增计算 | 状态 |
 |---|---|---|---|
 | **WP-A1** | 历史结果物理信息再利用：统一物理响应数据库、物理量关系与依赖图、误差传播、响应分类 | 零 | **第一轮已完成（2026-12-17）** |
-| WP-A2 | 探索新物理机制（复盘 H701–H703 失效原因；匹配分子对、局部结构干预；热力学循环/低维有效模型/符号回归） | 零优先 | **第一轮完成**（匹配对分析 + OR-P2 预注册与内部检验 → FAIL） |
+| WP-A2 | 探索新物理机制（复盘 H701–H703 失效原因；匹配分子对、局部结构干预；热力学循环/低维有效模型/符号回归） | 零优先 | **第一轮完成**（匹配对分析 + OR-P2 预注册与内部检验 → FAIL）；**OR-P6 预注册检验 → FAIL**（“三项量级相当”否定；电子单列排序在 Top-6 不等价） |
 | WP-A3 | 修复计算与实验的物理接口（氧化电位实验文献分类） | 零 | **第一轮完成**（101 行分类表 + 报告；Gate 1 维持 NOT_PASSED） |
 | WP-A4 | 向 Repo B 交付可用物理信息（CROSS_REPO_EXPORT） | 零 | **第一版已交付**（23 行 × 23 列 + SHA256SUMS + 报告） |
 | WP-A5 | 文献对标（含 2025–2026 电子结构响应/溶剂化/主动学习） | 零 | **第一轮完成**；发现两篇直接重叠（Holoubek JPCL 2025、Sagireddy EES 2026），已修正差异化命题 |
@@ -112,3 +112,31 @@
 1. OR-P5 转确认：独立分子集 + 冻结判据（需少量新计算或复用 B 的分子造 Li 态）。
 2. OR-P6：D_coord 三项分解的量级比（零新计算，主集 12 已有）。
 3. WP-A4 第三轮：与 B 的实际 Pareto 合并（需 B 侧确认候选池口径）。
+
+## 7. 2026-12-17 第三轮：OR-P6 三项分解量级比（零新计算）
+
+- 预注册：`docs/OPEN_RESEARCH_PREREG_ORP6_20261217.md`
+- 结果：`docs/OPEN_RESEARCH_ORP6_RESULT_20261217.md`
+- 脚本：`scripts/production/analysis/build_open_research_orp6_decomposition_ratios.py`
+- 输出：`outputs/physics_completion/open_research/wp_a2_20261217/orp6_decomposition_ratios.{csv,json}`
+
+### 7.1 结果
+
+- 符号：`D_ens = D_single − D_ensemble`（仓库约定）；加法第三项 `C_ens = −D_ens`；
+  `D_coord_ensemble = D_elec + D_thermal + C_ens`（闭合 max 1.0e-6 eV）。
+- **总判定 FAIL（“三项量级相当”不成立）**：
+  - 判据 b：仅 **2/12**（DME、TMP）同时满足热项与系综项 ≥10%；
+    热项 7/12、系综项 3/12（DME、SL、TMP）达标。
+  - 中位占比：`|D_elec|` 1.114、`|D_thermal|` 0.117、`|C_ens|` **0.032**；
+    `|D_ens|` 中位 0.023 eV。
+- **判据 c PASS（“不可只报电子项”在 Top-6 成立）**：ρ=0.902；Top-6 由
+  {DEC,DME,GBL,DMSO,AN,SL} 变为 {DEC,DME,DMSO,GBL,AN,TMP}（TMP 的 `C_ens=+0.242 eV` 占 41%）。
+- 扩展 11 无系综标签，`D_ens=0` 为构造性 0，不进入三项量级判定。
+- 未改判据、未追加样本、未启动新计算；H701–H703 保持 FAIL，T6 不启动。
+
+### 7.2 尚待执行（需新计算或外部确认）
+
+1. OR-P5 转确认：需独立样本 + 预注册；少量新计算造 Li 态（本轮未启动）。
+2. OR-P2-b：扩展 11 补系综标签（新计算，需计算价值论证）。
+3. WP-A4 第三轮：与 Repo B 的 INNOV6 候选池做 Pareto 合并（需 B 侧口径确认）。
+

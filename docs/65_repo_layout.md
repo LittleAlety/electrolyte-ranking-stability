@@ -313,6 +313,7 @@ week36 与 week44 只存在于 part2 镜像。
 | `analysis/build_open_research_wp_a1.py` | **OPEN RESEARCH WP-A1**：统一物理响应数据库（23 分子 × 64 列）+ 响应分类/误差传播/清单 | `.../open_research/wp_a1_20261217/` |
 | `analysis/build_open_research_repo_b_handoff.py` | **OPEN RESEARCH WP-A4 第二轮**：A×B 联合表（20/23 对齐介电、7 对齐 g_eff）+ 相关性汇总 | `.../open_research/wp_a4_20261217/{ab_merged.csv,ab_handoff_summary.json}` |
 | `analysis/build_open_research_orp5_orbital_vs_free.py` | **OPEN RESEARCH OR-P5（探索性）**：轨道能口径 vs Gibbs 自由能口径的配位位移（n=23；r=0.382、比值 1.37、PS 符号冲突） | `.../open_research/wp_a5_20261217/orp5_orbital_vs_free.json` |
+| `analysis/build_open_research_orp6_decomposition_ratios.py` | **OPEN RESEARCH OR-P6（预注册，零新计算）**：主集 12 的 `D_coord_ensemble = D_elec + D_thermal + C_ens`（`C_ens=-D_ens`）三项量级比；闭合通过、量级判据 FAIL（仅 2/12 两项均 ≥10%）、电子单列排序不等价（ρ=0.902、Top-6 换入 TMP/换出 SL） | `.../open_research/wp_a2_20261217/orp6_decomposition_ratios.{csv,json}` |
 | `analysis/build_open_research_wp_a3.py` | **OPEN RESEARCH WP-A3**：实验接口分类表（气相 IE/溶液估计/系列 onset/二次汇编；逐类物理定义与可比性） | `.../open_research/wp_a3_20261217/experimental_interface_table.csv` |
 | `analysis/build_open_research_cross_repo_export.py` | **OPEN RESEARCH WP-A4**：CROSS_REPO_EXPORT 交接表（身份/方法/xTB 偶极/响应/几何/质量标志/适用边界） | `.../open_research/wp_a1_20261217/cross_repo_export.csv` |
 | `analysis/build_wpb7_h702_pairs.py` | **WPB7 H702**：19 个台阶对检验区间裕量 `M_k` 能否预判升级后 Top-k 变化（准确率 0.632，FAIL） | `.../wpb7_20261216/h702_pairs.json` |
