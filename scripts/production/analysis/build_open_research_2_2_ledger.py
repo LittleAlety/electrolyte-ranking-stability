@@ -50,6 +50,11 @@ def main() -> int:
         rows.append(_row(jd, "wB97X-D4/ma-def2-TZVPP (STAB)"))
     if (WORK / "stabtest/job.out").exists():
         rows.append(_row(WORK / "stabtest/job.out", "wB97X-D4/ma-def2-TZVPP STAB"))
+    W23 = REPO / "work/or_2_3"
+    for jd in sorted(W23.glob("wp2305_ghost/*/*/job.out")):
+        rows.append(_row(jd, "r2SCAN-3c TightSCF SMD(water) ghost-Li"))
+    for jd in sorted(W23.glob("wp2309/*/job.out")):
+        rows.append(_row(jd, "wB97X-D4/def2-TZVPD TightSCF"))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with OUT.open("w", encoding="utf-8", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()), lineterminator="\n")
