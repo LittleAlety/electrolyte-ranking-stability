@@ -84,3 +84,21 @@ def test_core_documents_exist_and_claims():
     assert "84" in final and "P3.1" in final
     assert "NOT_IDENTIFIABLE" in final or "不可识别" in final
     assert "未启动" in final
+
+
+def test_wp4_to_wp9_summaries_and_new_predictions():
+    for wp in ("wp4_20261217", "wp5_20261217", "wp6_20261217", "wp8_20261217", "wp9_20261217"):
+        assert (B22 / wp).is_dir(), wp
+    s4 = _j(B22 / "wp4_20261217/wp4_summary.json")
+    assert s4["zero_new_calculation"] is True
+    assert "NOT EXECUTED" in s4["levels"]["C3_extended"]
+    s5 = _j(B22 / "wp5_20261217/wp5_summary.json")
+    assert s5["historical_verdict"].startswith("reliable reduction axis NOT established")
+    s6 = _j(B22 / "wp6_20261217/wp6_summary.json")
+    assert "NOT_IDENTIFIABLE" in s6["nonadditivity"]
+    q = _rows(B22 / "wp9_20261217/wp9_open_questions.csv")
+    assert len(q) == 7
+    preds = _rows(REPO / "INDEPENDENT_PREDICTION_REGISTER_2_2.csv")
+    assert len(preds) == 6
+    assert all(p["status"] == "FROZEN_FOR_FUTURE_VALIDATION" for p in preds)
+    assert all(p["prediction_id"].startswith("P2.2-") for p in preds)
