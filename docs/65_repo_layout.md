@@ -37,7 +37,7 @@
 
 顶层文件：`00_START_HERE.md`（**人读唯一入口**：我要找 X 速查表 + 计算分类规则）、
 `README.md`（由 `scripts/build_github_readme.py` 确定性生成的项目入口，**不要手改**）、
-`计划.md`（研究计划 v1）、`FINAL_CONCLUSIONS.md`、`资料导航.md`；**OPEN RESEARCH 阶段**：`OPEN_RESEARCH_PLAN.md`、`NOVELTY_MAP.md`、`HYPOTHESIS_REGISTER.md`、`CROSS_REPO_EXPORT.md`（2026-12-17 新增，零新计算）；**OPEN RESEARCH 2.0 阶段**：`OPEN_RESEARCH_2_0_PLAN.md`、`HYPOTHESIS_REGISTER_2_0.md`（2026-12-17 新增，WP1 资源审计）；**OPEN RESEARCH 2.1 阶段**：`OPEN_RESEARCH_2_1_PLAN.md`、`HYPOTHESIS_REGISTER_2_1.md`（2026-12-17 新增，WP1 身份/描述符审计）（`docs/资料分类导航/` 的根目录入口指针，
+`计划.md`（研究计划 v1）、`FINAL_CONCLUSIONS.md`、`资料导航.md`；**OPEN RESEARCH 阶段**：`OPEN_RESEARCH_PLAN.md`、`NOVELTY_MAP.md`、`HYPOTHESIS_REGISTER.md`、`CROSS_REPO_EXPORT.md`（2026-12-17 新增，零新计算）；**OPEN RESEARCH 2.0 阶段**：`OPEN_RESEARCH_2_0_PLAN.md`、`HYPOTHESIS_REGISTER_2_0.md`（2026-12-17 新增，WP1 资源审计）；**OPEN RESEARCH 2.1 阶段**：`OPEN_RESEARCH_2_1_PLAN.md`、`HYPOTHESIS_REGISTER_2_1.md`、`PHYSICAL_THEORY_CANDIDATES.md`、`COMPETING_MECHANISMS_MATRIX.csv`、`INDEPENDENT_PREDICTION_REGISTER.csv`、`ELECTRONIC_STATE_VALIDITY_AUDIT.md`、`CONFORMATIONAL_DECOMPOSITION_REPORT.md`、`POWER_AND_COMPUTE_BUDGET.md`、`CROSS_REPO_HANDOFF_2_1.md`、`OPEN_QUESTIONS_AND_NEXT_RESEARCH.md`、`OPEN_RESEARCH_2_1_FINAL_REPORT.md`、`REPRODUCIBILITY_MANIFEST.json`（2026-12-17 新增）（`docs/资料分类导航/` 的根目录入口指针，
 原件不移动）、`pyproject.toml`、
 `.gitattributes`（`* text=auto eol=lf`）、`.gitignore`、`.env.example`。
 
@@ -333,6 +333,8 @@ week36 与 week44 只存在于 part2 镜像。
 | `analysis/build_open_research_2_1_wp3_origin.py` | **OPEN RESEARCH 2.1 WP3（零新计算）**：电荷态对照：neutral −0.058、M+ +4.578、LiM+ +3.388 eV；Li 电荷/距离弱、极化率子集负相关；Born 对 IP 比值 0.69 但不能套 HOMO；剔除 60 无给体/2 负电荷 Li 态 | `.../open_research_2_1/wp3_20261217/` |
 | `analysis/build_open_research_2_1_wp6_state_validity.py` | **OPEN RESEARCH 2.1 WP6（零新计算）**：还原轴审计；GFN2 legal 52/154/154/161；ORCA gas 0/28、SMD 4/28；paired κ=0；9 项缺失证据；5 类失败分类；维持 NOT established | `.../open_research_2_1/wp6_20261217/` |
 | `analysis/build_open_research_2_1_wp7_explicit.py` | **OPEN RESEARCH 2.1 WP7（零新计算）**：显式 C2 审计；DEC MISSING；S2/S4 h_method 0.18–0.74 eV、DEC|SL 符号翻转；C1→C2 |ΔIP| 1.37/|ΔEA| 0.89；非加和不可识别 | `.../open_research_2_1/wp7_20261217/` |
+| `analysis/build_open_research_2_1_wp8_wp9.py` | **OPEN RESEARCH 2.1 WP8/WP9（零新计算）**：9 条前瞻性冻结预测、13 条竞争机制矩阵、10 个开放问题与 5 个新假设 | `.../open_research_2_1/wp8_20261217/`、`wp9_20261217/` |
+| `analysis/build_open_research_2_1_manifest.py` | **OPEN RESEARCH 2.1 可复现清单**：汇总文档/脚本/测试/WP 输出与 SHA256，生成 `REPRODUCIBILITY_MANIFEST.json` | `REPRODUCIBILITY_MANIFEST.json` |
 | `analysis/build_open_research_wp_a3.py` | **OPEN RESEARCH WP-A3**：实验接口分类表（气相 IE/溶液估计/系列 onset/二次汇编；逐类物理定义与可比性） | `.../open_research/wp_a3_20261217/experimental_interface_table.csv` |
 | `analysis/build_open_research_cross_repo_export.py` | **OPEN RESEARCH WP-A4**：CROSS_REPO_EXPORT 交接表（身份/方法/xTB 偶极/响应/几何/质量标志/适用边界） | `.../open_research/wp_a1_20261217/cross_repo_export.csv` |
 | `analysis/build_wpb7_h702_pairs.py` | **WPB7 H702**：19 个台阶对检验区间裕量 `M_k` 能否预判升级后 Top-k 变化（准确率 0.632，FAIL） | `.../wpb7_20261216/h702_pairs.json` |
