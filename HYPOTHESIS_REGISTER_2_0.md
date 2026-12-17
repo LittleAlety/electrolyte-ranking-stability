@@ -32,7 +32,30 @@
 | 2.0-Q2-H3 | Q2 | 系综修正对排序的影响集中在边界对，可由构象配分函数解释抵消/放大 | 主集 12 的 66 个无序分子对 + 构象统计 | 若系综项对排序无系统性影响 | 待预注册 |
 | 2.0-WP4-H1 | Q1/Q2 迁移 | 既有规律在独立化学空间（新家族/新杂原子/新态）仍成立 | 冻结独立验证样本；零新计算优先 | 若独立样本不成立 | 待预注册 |
 
-## 2. 纪律
+## 2. WP2A 已执行结果（2026-12-17，零新计算，预注册确认性）
+
+预注册：`docs/OPEN_RESEARCH_2_0_PREREG_WP2A_20261217.md`；报告：
+`docs/OPEN_RESEARCH_2_0_WP2A_20261217.md`；
+输出：`outputs/physics_completion/open_research_2_0/wp2a_20261217/`。
+
+| 假设 | 判定 | 关键证据 |
+|---|---|---|
+| H2A-1 排序比量级更可迁移 | **PASS** | GFN2 vs ORCA（同 GFN2 几何，n=239）：5/5 量 ρ≥0.80；4/5 量 MdAPE≥0.10 |
+| H2A-2 垂直 IP/EA 排序可迁移 + ORCA 绝对更准 | **PASS** | ρ(IP)=0.869、ρ(EA)=0.898（n=27）；实验 IP MAE ORCA 0.202 vs GFN2 4.722 eV |
+| H2A-3 态合法性层级稳健 | **FAIL** | 合法标签一致率 0.955 但 κ=0.000；`ea_positive` 一致率 0.318（GFN2 15/22 vs ORCA 0/22） |
+| H2A-4 几何效应小于方法效应 | **PASS** | 偶极/极化率/gap 的几何效应中位均小于方法效应（3/3） |
+| H2A-5 Repo A `S_f` vs ORCA 垂直 IP（描述） | — | 18 个重叠；SMD：ρ=0.948、median 差 +0.091 eV；gas：median 差 −2.36 eV；定义不同，不作判定 |
+
+- **数据质量修正**：`orca_r2scan3c_descriptors.csv` 的 `homo_lumo_gap_ev_v7` 与 B703 的
+  `sp_gap_ev` 实际是 GFN2 gap，不是 ORCA gap；本 WP 从原始 `job.out` 重解析 ORCA
+  HOMO/LUMO/gap（239/239 成功）。此外 committed `xtb_descriptors_b100.csv` 的
+  `homo_lumo_gap_ev` 对应优化前第一块，而 ORCA SP 用 xTB 优化几何（239/239 匹配
+  `xtbopt.xyz`，max |Δ|=5e-9 Å）；本 WP 的 GFN2 HOMO/LUMO/gap 取优化几何 final-singlepoint 块。
+- **EA 符号冲突**：27 个分子中 GFN2 正 19、ORCA 正 1、同号仅 9；排序相关不等于绝对值/符号可用。
+- H2A-3 预注册预期 44 行（22×{gas,smd}），实际因 GFN2 表无 smd_acetonitrile 只有 gas 22 行；
+  判据未改，列为限制。
+
+## 3. 纪律
 
 - 不改写 §0 的历史判定；不在新工作包中弱化负结果。
 - 新任务标注 Q1 / Q2 / 跨仓库接口；Q3/Q4 移交第二仓库。
