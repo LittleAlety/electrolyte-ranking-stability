@@ -83,14 +83,19 @@ def main() -> int:
         closure_gt = abs(D_coord - (D_elec + D_therm))
 
         # ensemble effect (main set only; extension single conformer -> 0)
-        D_ens = None
-        if m in {k[0] for k in lab}:
-            Gs = {s: float(single[(m, s)]["g_single_eh"]) for s in f}
-            D_single = ((Gs["LiM_2plus"] - Gs["LiM_plus"])
-                        - (Gs["M_plus"] - Gs["M"])) * EHEV
-            D_ens = round(D_single - D_coord, 6)
-        else:
-            D_ens = 0.0
+        # NOTE (2026-12-17 fix): G_eh in electronic_features comes from the single
+        # conformer (g_single_eh), so D_coord here is the SINGLE-conformer value.
+        # The published D_coord (wpb5 extension table) is the ENSEMBLE value for the
+        # main 12.  D_ens = D_single - D_ensemble, i.e. D_coord_ensemble =
+        # D_coord_single - D_ens.  The earlier code compared D_single with the
+        # single-conformer D and reported D_ens = 0 everywhere.
+        D_ens = 0.0
+        if (m, "M") in lab:
+            Ge = {s: float(lab[(m, s)]["g_ensemble_eh"]) for s in f}
+            D_ens_val = ((Ge["LiM_2plus"] - Ge["LiM_plus"])
+                         - (Ge["M_plus"] - Ge["M"])) * EHEV
+            # D_ens = single - ensemble (positive means ensemble lowers D_coord)
+            D_ens = round(D_coord - D_ens_val, 6)
         rows.append({
             "molecule": m, "cohort": f["M"]["cohort"],
             "D_coord_ev": round(D_coord, 6),

@@ -37,7 +37,7 @@
 
 顶层文件：`00_START_HERE.md`（**人读唯一入口**：我要找 X 速查表 + 计算分类规则）、
 `README.md`（由 `scripts/build_github_readme.py` 确定性生成的项目入口，**不要手改**）、
-`计划.md`（研究计划 v1）、`FINAL_CONCLUSIONS.md`、`资料导航.md`（`docs/资料分类导航/` 的根目录入口指针，
+`计划.md`（研究计划 v1）、`FINAL_CONCLUSIONS.md`、`资料导航.md`；**OPEN RESEARCH 阶段**：`OPEN_RESEARCH_PLAN.md`、`NOVELTY_MAP.md`、`HYPOTHESIS_REGISTER.md`、`CROSS_REPO_EXPORT.md`（2026-12-17 新增，零新计算）（`docs/资料分类导航/` 的根目录入口指针，
 原件不移动）、`pyproject.toml`、
 `.gitattributes`（`* text=auto eol=lf`）、`.gitignore`、`.env.example`。
 
@@ -55,11 +55,11 @@
   `sources_preview.png` 两张 preview；是当时的交付快照，不参与后续生产链）。
 - 研究协调层：`research_master/`（t29 计划对账、t30 优先执行与 t32 首轮交付报告；纯文档层，
   不产生电子结构数据、不改冻结表）。
-- 新阶段批次：`physics_completion/`，其下 24 个子包：
+- 新阶段批次：`physics_completion/`，其下 25 个子包（2026-12-17 增 `open_research/`，OPEN RESEARCH 阶段 WP-A1 统一响应库）：
   `acl_change_ledger/`、`active_learning/`、`anchor/`、`candidates/`、`closure/`、`compliance/`、
   `cost/`、`definition/`、`ensembles/`、`explicit_ligand/`、`explicit_solvation/`、`free_states/`、
   `frontier/`、`li_coordination/`、`li_motif_sampling/`、`li_states/`、`method_audit/`、`ml/`、
-  `pair_evidence/`、`production/`、`provenance/`、`recovery/`、`sampling/`、`state_identity/`。
+  `pair_evidence/`、`production/`、`provenance/`、`recovery/`、`sampling/`、`state_identity/`、`open_research/`。
   其中 `production/` 是 **WP3（P1v/P1a/P2）** 的批次目录：`wp3_status_audit_v1.{json,md}`
   （零新增计算的状态链审计）与 `wp3_manifest_v1.{json,md}`（待授权的生产 manifest）。
   `candidates/` 是 **WP2（t7）** 的 cheap pool / core 集产物目录（含 README、manifest、P0 表）；
@@ -310,6 +310,8 @@ week36 与 week44 只存在于 part2 镜像。
 | `analysis/build_wpb7_replay_validation.py` | **WPB7 T4**：冻结回放端点检查（M_k vs O_3/endpoint） | `.../wpb7_20261216/replay_validation.json` |
 | `analysis/build_wpb7_h701_lofo.py` | **WPB7 H701**：留一家族 LOFO 检验电子结构/配位描述符对 `D_coord` 的预测（预注册门槛 0.8） | `.../wpb7_20261216/h701_lofo.json` |
 | `analysis/build_wpb7_h703_policy.py` | **WPB7 H703**：V(q) 决策区间策略在冻结池上的回顾性检验，对照既有基线 | `.../wpb7_20261216/h703_policy.json` |
+| `analysis/build_open_research_wp_a1.py` | **OPEN RESEARCH WP-A1**：统一物理响应数据库（23 分子 × 64 列）+ 响应分类/误差传播/清单 | `.../open_research/wp_a1_20261217/` |
+| `analysis/build_open_research_cross_repo_export.py` | **OPEN RESEARCH WP-A4**：CROSS_REPO_EXPORT 交接表（身份/方法/xTB 偶极/响应/几何/质量标志/适用边界） | `.../open_research/wp_a1_20261217/cross_repo_export.csv` |
 | `analysis/build_wpb7_h702_pairs.py` | **WPB7 H702**：19 个台阶对检验区间裕量 `M_k` 能否预判升级后 Top-k 变化（准确率 0.632，FAIL） | `.../wpb7_20261216/h702_pairs.json` |
 | `analysis/run_wp5_price_aware_replay.py` | **WPB5 价格感知采集**：复用冻结回放并把 `price_aware`（ranking_aware 分数 ÷ 实测 label 成本）作为新基线；冻结文件只读不改；两个 variant 的成本 key 带 variant 区分；按预注册比较成功成本 | `.../wpb5_full12_20261211/price_aware/{AB_round_summary.csv,price_aware_report.json}` |
 | `analysis/build_p2_p3_extension_analysis.py` | **WPB5-P2/P3 判定**：对 `S_f`/`S_Li`/`D_coord` 三轴各出判定；参照池按阶段递增（15→19→23）；δ 运行时实测；同批缺失不插值 | `wpb5_p2_extension_20261215/extension.json`、`wpb5_p3_extension_20261215/extension.json` |
