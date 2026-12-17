@@ -38,3 +38,64 @@
 - [ ] 获取 CRAFT-ε 全文/训练集清单（arXiv:2610.28850），核对与我们 23 分子的重叠。
 - [ ] 电子结构响应/溶剂化热力学/电化学稳定性/局域环境描述符/不确定性筛选的最新综述。
 - [ ] #6 的 3 个电解质候选做结构/配方查重。
+
+## 5. 2026-12-17 WP-A5 追加（**必须承认的重叠**）
+
+### 5.1 与本仓库命题直接重叠的两篇
+
+| # | 研究 | DOI | 做了什么 | 重叠 |
+|---|---|---|---|---|
+| 7 | Holoubek et al., *Incorporating Solvation Effects in Oxidative Stability Predictions of Battery Electrolytes*, J. Phys. Chem. Lett. **2025**, 16, 11398–11404 | [10.1021/acs.jpclett.5c02984](https://doi.org/10.1021/acs.jpclett.5c02984) | MD 采样局域溶剂化环境 + 显式垂直 IP；明确批评“孤立分子 HOMO/LUMO 忽略多体溶剂化与界面” | **配位诱导氧化响应已被研究** |
+| 8 | Sagireddy et al., *Integrated ML–MD framework for electrolyte property prediction*, EES Batteries **2026**, 2, 934–946 | [10.1039/D6EB00024J](https://doi.org/10.1039/D6EB00024J) | POS-EGNN 预测 HOMO/LUMO/gap；溶剂化构型系综；**量化配位使 HOMO/LUMO 位移 2–3 eV**，扩展/去溶剂化再调制至 3 eV；12 体系 | **配位位移的大小已有人给出**（轨道能口径） |
+
+**结论：不得声称“首次发现配位改变氧化响应”或“首次做溶剂化系综的配位位移”。**
+
+### 5.2 但物理量不同（我们的立足点）
+
+| 项 | #7 / #8 | 本仓库 |
+|---|---|---|
+| 量 | 垂直 IP / **HOMO–LUMO 能级** | **Gibbs 自由能差** `S_f`/`S_Li`/`D_coord` |
+| 是否热力学电位 | 轨道能 ≠ 电位（见 #9） | 是（含 qRRHO 热化学） |
+| 系综 | MD 溶剂化构型 | **构象系综**（显式 3–6 成员）+ `D_ens` |
+| 分解 | 单一量 | `D_coord = D_elec + D_thermal`（闭合 0）+ `D_ens` |
+| 决策层 | 无 | 区间排序 / 认证-未认证 / 稳健翻转 |
+
+**#9 Peljo & Girault**, *Electrochemical potential window of battery electrolytes: the HOMO–LUMO misconception*, Energy Environ. Sci. **2018**, 11, 2306–2309（[10.1039/c8ee01286e](https://doi.org/10.1039/c8ee01286e)）：
+轨道能**不等于**氧化还原电位，电位直接对应 **Gibbs 自由能差**。→ 我们选 G 是正确物理量；
+#7/#8 的“2–3 eV”是**轨道能位移**，与我们的 `D_coord`（0.06–1.79 eV）**不是同一个量**。
+
+### 5.3 探索性量化（OR-P5，n=23，先算后写，EXPLORATORY）
+
+| 口径 | 均值 (eV) | 比值 | 相关 |
+|---|---:|---:|---:|
+| `D_G`（自由能） | 0.643 | — | — |
+| `D_orb`（Koopmans HOMO） | 0.880 | **1.37** | **r = 0.382** |
+
+- **符号冲突 1 例（PS）**：自由能 −0.099 vs 轨道 +0.939。
+- 另变体（阳离子对 HOMO 差）与 D_G 相关 −0.026（无意义）。
+- → 轨道口径既偏大又与自由能排序不一致；**用 HOMO 筛选会改变决策**。
+- 详见 `docs/OPEN_RESEARCH_ORP5_EXPLORATORY_20261217.md`。
+
+### 5.4 修正后的差异化命题
+
+| 编号 | 命题 | 与 #7/#8 的区别 | 独立证据 | 推翻条件 |
+|---|---|---|---|---|
+| **OR-P5** | 配位诱导氧化响应的正确量是 **Gibbs 自由能差**；轨道能位移会系统性高估（探索性：+37%、r=0.38） | 我们同时有 G 与轨道能，可直接量化口径差异 | 独立分子集上复现 r<0.6 且比值>1.15 | 若线性且比值≈1 |
+| **OR-P6** | 配位位移可分解为电子 + 热 + 系综三项，量级相当 | #7/#8 只报单量 | 主集 12 已有三项 | 若某项恒可忽略 |
+
+### 5.5 其它 2025–2026 研究
+
+| # | 研究 | 说明 |
+|---|---|---|
+| 10 | Ai & Lu, *Coordination chemistry in advanced redox-active electrolyte designs*, Nat. Rev. Mater. 2025 | 晶体场框架；配体性质/配体场/**熵**影响氧化还原电位 → 支持“熵/系综项重要” |
+| 11 | Kumar et al., *Electrolytomics*, Chem. Mater. 2025, 37, 2720 | 电解液大数据整合 |
+| 12 | *Active learning accelerates electrolyte solvent screening for anode-free Li metal*, Nat. Commun. 2025 | 序贯贝叶斯 + 模型平均；真实电池容量保持率为目标 |
+| 13 | *Deep active learning and knowledge transfer*, Nat. Commun. 2026 | 提到异构不确定性建模 |
+| 14 | 非氟弱配位溶剂设计, Angew 2025 | DFT 电荷/轨道布居解释 DME 强配位下氧化稳定性 |
+
+### 5.6 必写的限制
+
+1. 不得声称“首次”研究配位诱导氧化响应（#7/#8 已做）。
+2. 与 #7/#8 的数值不可直接比较（自由能 vs 轨道能）。
+3. 我们**没有** MD 显式溶剂化；只有 SMD 连续介质 + **构象**系综（不是溶剂化构型系综）。
+4. 文献核验为摘要级；ACS/Wiley 全文 403。
