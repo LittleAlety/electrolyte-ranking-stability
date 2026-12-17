@@ -311,6 +311,7 @@ week36 与 week44 只存在于 part2 镜像。
 | `analysis/build_wpb7_h701_lofo.py` | **WPB7 H701**：留一家族 LOFO 检验电子结构/配位描述符对 `D_coord` 的预测（预注册门槛 0.8） | `.../wpb7_20261216/h701_lofo.json` |
 | `analysis/build_wpb7_h703_policy.py` | **WPB7 H703**：V(q) 决策区间策略在冻结池上的回顾性检验，对照既有基线 | `.../wpb7_20261216/h703_policy.json` |
 | `analysis/build_open_research_wp_a1.py` | **OPEN RESEARCH WP-A1**：统一物理响应数据库（23 分子 × 64 列）+ 响应分类/误差传播/清单 | `.../open_research/wp_a1_20261217/` |
+| `analysis/build_open_research_wp_a3.py` | **OPEN RESEARCH WP-A3**：实验接口分类表（气相 IE/溶液估计/系列 onset/二次汇编；逐类物理定义与可比性） | `.../open_research/wp_a3_20261217/experimental_interface_table.csv` |
 | `analysis/build_open_research_cross_repo_export.py` | **OPEN RESEARCH WP-A4**：CROSS_REPO_EXPORT 交接表（身份/方法/xTB 偶极/响应/几何/质量标志/适用边界） | `.../open_research/wp_a1_20261217/cross_repo_export.csv` |
 | `analysis/build_wpb7_h702_pairs.py` | **WPB7 H702**：19 个台阶对检验区间裕量 `M_k` 能否预判升级后 Top-k 变化（准确率 0.632，FAIL） | `.../wpb7_20261216/h702_pairs.json` |
 | `analysis/run_wp5_price_aware_replay.py` | **WPB5 价格感知采集**：复用冻结回放并把 `price_aware`（ranking_aware 分数 ÷ 实测 label 成本）作为新基线；冻结文件只读不改；两个 variant 的成本 key 带 variant 区分；按预注册比较成功成本 | `.../wpb5_full12_20261211/price_aware/{AB_round_summary.csv,price_aware_report.json}` |
