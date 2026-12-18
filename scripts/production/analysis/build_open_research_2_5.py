@@ -265,6 +265,15 @@ def main() -> int:
                    "duplicate_of": dup_groups.get(pid, ""), "testable_now": "no",
                    "evidence": "2.5: P3.4 tested on clean data (P34_RESULT.csv); others remain NOT_TESTED" if pid == "P3.4" else "2.4 result/reason carried; no new data",
                    "note": "historical threshold unchanged; no label used"})
+    # 2.4 frozen-for-future predictions (6) must also be audited
+    for r in _csv(REPO / "PREDICTION_REGISTER_2_4.csv"):
+        pa.append({"prediction_id": r.get("prediction_id", ""),
+                   "source_hypothesis": r.get("source_hypothesis", ""),
+                   "prediction": r.get("prediction", ""), "threshold": r.get("threshold", ""),
+                   "status_2_4": r.get("status", ""), "status_2_5": "NOT_TESTED",
+                   "duplicate_of": "", "testable_now": "no",
+                   "evidence": "frozen in 2.4 for future validation; no independent new sample yet",
+                   "note": "historical threshold unchanged"})
     _write(OUT / "PREDICTION_AUDIT.csv", pa,
            ["prediction_id", "source_hypothesis", "prediction", "threshold", "status_2_4",
             "status_2_5", "duplicate_of", "testable_now", "evidence", "note"])

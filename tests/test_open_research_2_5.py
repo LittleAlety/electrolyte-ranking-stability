@@ -28,6 +28,11 @@ def test_p34_test():
     assert abs(float(p["spearman_li_mulliken_q"])) < 0.4
     assert abs(float(p["spearman_li_min_dist_A"])) < 0.4
     assert rows["P3.4 sensitivity n=156 (literal exclusions)"]["n"] == "156"
+    pa = {r["prediction_id"]: r for r in _rows("PREDICTION_AUDIT.csv")}
+    assert len(pa) == 21
+    assert pa["P3.4"]["status_2_5"] == "PASS"
+    for pid in ("P2.4-1", "P2.4-6"):
+        assert pid in pa and pa[pid]["status_2_5"] == "NOT_TESTED"
 
 
 def test_proxy_metrics():
