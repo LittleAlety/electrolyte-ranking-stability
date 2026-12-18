@@ -169,7 +169,7 @@
 | `simulate_strict48_wiring.py` | — |
 | `write_recovery_closeout.py` | Write the concrete closeout and one bounded, unsubmitted evidence proposal. |
 
-## `analysis/`（79 个文件）
+## `analysis/`（89 个文件）
 
 | 文件 | 一句话职责 |
 | --- | --- |
@@ -252,6 +252,16 @@
 | `build_open_research_2_3_ghost_matched.py` | — |
 | `build_open_research_2_3_wp2309_highlevel.py` | — |
 | `build_open_research_2_3_distance_scan.py` | — |
+| `build_open_research_2_4_wp2401_2402_audit.py` | — |
+| `build_open_research_2_4_wp2403_2409.py` | — |
+| `build_open_research_2_4_wp2412_k.py` | — |
+| `build_open_research_2_4_wp2421_2425_tensor.py` | — |
+| `build_open_research_2_4_wp2422_3d_field.py` | — |
+| `build_open_research_2_4_wp2433_explicit.py` | — |
+| `build_open_research_2_4_wp2446_dec.py` | — |
+| `build_open_research_2_4_wp2450_retry.py` | — |
+| `build_open_research_2_4_hpc_ledger.py` | — |
+| `build_open_research_2_4_manifest.py` | — |
 
 ## `release/`（8 个文件）
 

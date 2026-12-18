@@ -1,0 +1,155 @@
+schema: open_research_2_4.model_registry/v1
+date: 2026-12-18
+baseline: e245f91
+status_legend:
+  available: implemented and used in 2.4 evidence
+  partial: implemented/used on a subset only
+  blocked_software: the required software capability is unavailable
+  blocked_compute: feasible but not executed in 2.4
+  not_identifiable: model class cannot be distinguished by current evidence
+  not_applicable: not applicable to the current question
+models:
+  - id: M01
+    name: isolated_neutral
+    class: electronic_structure
+    description: Neutral solvent single point (gas or SMD) at fixed geometry.
+    implementation: ORCA r2SCAN-3c / wB97X-D4
+    status: available
+    evidence: 2.2 A_neutral 6 molecules gas/water; 2.4 polarizability panel (gas/water)
+    limitation: No ion; neutral HOMO shift is small (~ -0.1 eV) and cannot explain the Li+ 3-4 eV shift.
+  - id: M02
+    name: uniform_external_field
+    class: response
+    description: Static uniform electric field via %scf EField; total-energy mu/alpha fit.
+    implementation: ORCA r2SCAN-3c %scf EField; %elprop Polar 1
+    status: available
+    evidence: 2.3 WP2312 (7 points, DMC); 2.4 WP2422 (7 points 3D) and WP2423 (12 polarizability SP)
+    limitation: Second-order expansion valid only at weak field (|F| <= 0.005 a.u.); total-energy mu/alpha is not the HOMO orbital response.
+  - id: M03
+    name: static_point_charge
+    class: embedding
+    description: External +1 point charge via %pointcharges at the Li position.
+    implementation: ORCA %pointcharges (static external charge)
+    status: available
+    evidence: 2.2 B_pc/H_pc_far; HOMO shift ~ 0 eV
+    limitation: Point charge does not receive the SMD reaction field and is not a solvated ion.
+  - id: M04
+    name: ghost_plus_point_charge
+    class: embedding
+    description: Ghost atom matching the Li+ cavity plus static point charge.
+    implementation: ORCA ghost atom + %pointcharges
+    status: available
+    evidence: "2.3 WP2305 (6 molecules): cavity volume identical to Li+, ghost_pc still 2.96-5.63 eV below Li+ HOMO in water"
+    limitation: Reproduces cavity size only; static charge still lacks the reaction field.
+  - id: M05
+    name: finite_distributed_charge
+    class: embedding
+    description: Spatially distributed charge model (e.g. Gaussian multipoles).
+    implementation: not implemented
+    status: blocked_software
+    evidence: no suitable implementation in the installed ORCA/xtb/RDKit stack
+    limitation: Cannot test charge-distribution effects in 2.4.
+  - id: M06
+    name: reaction_field_participating_charge
+    class: embedding
+    description: Point charge that is itself solvated by the continuum reaction field.
+    implementation: not supported in ORCA 6.1.1
+    status: blocked_software
+    evidence: 2.3 WP2305 and 2.4 WP2409 capability matrix; ORCA point charges are static and outside SMD
+    limitation: This is the key missing capability for Li-specificity separation.
+  - id: M07
+    name: polarizable_embedding
+    class: embedding
+    description: Polarizable embedding / Drude / fluctuating charge environment.
+    implementation: not installed (PySCF, Psi4, OpenMM, ASE absent)
+    status: blocked_software
+    evidence: 2.4 WP2409 capability matrix
+    limitation: No polarizable embedding available; explicit first shell is the only surrogate.
+  - id: M08
+    name: Li_plus
+    class: ion
+    description: Real Li+ at frozen/relaxed geometry.
+    implementation: ORCA r2SCAN-3c / wB97X-D4, SMD(water)
+    status: available
+    evidence: 2.2 E_li_frozen/F_li_relaxed; 2.3 distance scan; 2.4 implicit vs explicit clusters
+    limitation: The Li+ HOMO shift is dominated by the charge-state/continuum common shift; Li-specificity not identifiable.
+  - id: M09
+    name: Na_plus
+    class: ion
+    description: Real Na+ at the same Li geometry/position.
+    implementation: ORCA r2SCAN-3c, gas/water
+    status: available
+    evidence: "2.2 D_na_frozen: DMC dHOMO 3.755, DME 3.653 (Li 3.838/3.739)"
+    limitation: Na is not a Li-specific probe; core-median reference differs (Na 1s).
+  - id: M10
+    name: K_plus
+    class: ion
+    description: Real K+ at the same Li geometry/position.
+    implementation: ORCA r2SCAN-3c, gas/water
+    status: available
+    evidence: "2.4 WP2412: DMC dHOMO 3.724, DME 3.572; K core-median reference differs (K 1s/2s/2p)"
+    limitation: K is not a Li-specific probe; dCore is reference-mixed and must not be read as K-specific.
+  - id: M11
+    name: Mg_2plus
+    class: ion
+    description: Divalent Mg2+ control.
+    implementation: ORCA (not executed)
+    status: blocked_compute
+    evidence: no 2.4 calculation
+    limitation: Charge-state scaling not tested.
+  - id: M12
+    name: explicit_first_shell
+    class: environment
+    description: Li+ . solvent . (H2O)2 cluster, xTB GFN2 geometry + ORCA SP.
+    implementation: xTB GFN2 opt + ORCA r2SCAN-3c SP
+    status: available
+    evidence: "2.4 WP2433 (DMC 19 atoms, DME 23 atoms): gas->water dHOMO 3.386/3.757 eV"
+    limitation: One local minimum, two waters, xTB geometry; not an explicit-solvent ensemble.
+  - id: M13
+    name: explicit_plus_continuum
+    class: environment
+    description: Explicit first-shell cluster inside SMD(water).
+    implementation: ORCA r2SCAN-3c SMD(water) on the M12 geometry
+    status: available
+    evidence: "2.4 WP2433: dCore 4.095/3.996 eV on top of the explicit shell"
+    limitation: Same limitations as M12.
+  - id: M14
+    name: many_body_polarization
+    class: many_body
+    description: Non-additive A + B + AB cluster response.
+    implementation: not executed
+    status: not_identifiable
+    evidence: 2.2/2.3 no A/B/AB pairs; 2.4 no new clusters
+    limitation: Non-additivity remains NOT_IDENTIFIABLE.
+  - id: M15
+    name: SAPT_or_EDA
+    class: energy_decomposition
+    description: SAPT or EDA decomposition of ion-solvent interactions.
+    implementation: ORCA orca_eda.exe present (untested); no SAPT executable
+    status: partial
+    evidence: "2.4 WP2409 capability matrix: SAPT False, EDA True but not tested"
+    limitation: No decomposition was actually run; EDA remains untested.
+  - id: M16
+    name: delta_scf_ip_ea
+    class: electron_binding
+    description: Delta-SCF vertical IP/EA with diffuse basis and STAB.
+    implementation: ORCA wB97X-D4/ma-def2-TZVPP STAB
+    status: partial
+    evidence: 2.2 3 molecules (DMC/AN/DME gas; DMC water); 2.4 WP2450 retry of AN/DME water
+    limitation: Not adiabatic; no spin/charge localization analysis; reduction axis still NOT_ESTABLISHED.
+  - id: M17
+    name: high_level_wavefunction
+    class: electronic_structure
+    description: wB97X-D4/def2-TZVPD single points / frequency for selected systems.
+    implementation: ORCA wB97X-D4/def2-TZVPD
+    status: partial
+    evidence: 2.3 WP2309 (DMC/DME); 2.4 WP2446 DEC single point at the r2SCAN-3c candidate
+    limitation: Only two molecules for the common-shift validation; no CCSD(T)/SAPT.
+  - id: M18
+    name: conformer_ensemble
+    class: ensemble
+    description: Explicit conformer ensemble with Boltzmann weighting.
+    implementation: xTB/ORCA (C2 only; C3 not executed)
+    status: blocked_compute
+    evidence: 2.2 C2 PROVISIONAL; 2.3/2.4 C3 not executed
+    limitation: Full ensemble sufficiency not established.
