@@ -663,7 +663,8 @@ $env:PYTHONPATH = '<workspace>/.deps-wp2'
   `docs/cross_repo_v1/schema/export_schema.json`；路径映射：`docs/cross_repo_v1/path_map.json`。
 - 命令：`python -X utf8 scripts/cross_repo_v1/export.py --out outputs/cross_repo_v1/export`；
   `validate.py <pkg>`；`diff.py <old> <new>`；`make_synthetic.py --out outputs/cross_repo_v1/synthetic`。
-  脚本说明见 `scripts/cross_repo_v1/README.md`。
+  审计：`python -X utf8 scripts/cross_repo_v1/run_audits.py`（CR01–28 输出到
+  `outputs/cross_repo_v1/audits/`）；脚本说明见 `scripts/cross_repo_v1/README.md`。
 - 本目录只发布 A 侧电子态/计算来源的只读包；B 侧实验观测、折与模型由 B 自己维护。
   A 不修改 B 仓库、不改 main、不改写历史。
 
