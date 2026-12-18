@@ -668,3 +668,14 @@ $env:PYTHONPATH = '<workspace>/.deps-wp2'
 - 本目录只发布 A 侧电子态/计算来源的只读包；B 侧实验观测、折与模型由 B 自己维护。
   A 不修改 B 仓库、不改 main、不改写历史。
 
+## 11. CROSS-REPO 1.1（v1.1 增量，2026-12-18 新增）
+
+- 新根目录：`docs/cross_repo_v1_1/`（CR129–134 报告、增量发布说明、state）、
+  `scripts/cross_repo_v1_1/`（Core 资格/选择规则/增量导出与校验）、`tests/cross_repo_v1_1/`、
+  `outputs/cross_repo_v1_1/`（`metadata/` 首批元数据与阻塞表、`export/` 正式增量包）。
+- v1.0 保持只读（`outputs/cross_repo_v1/export/`）；v1.1 只发布独立增量，B 按
+  “原包→增量” 顺序读取，禁止原地覆盖；原包重演、严格重评、加入 2.4 三条轨道分开。
+- 首批（本批）产物：`CORE_PROVENANCE.csv`、`METHOD_GEOMETRY_PAIRS.csv`、
+  `QUANTITY_CLASSIFICATION.csv`、`CONTEXT_SELECTION.csv`、`QC_EXCLUSIONS.csv` 等；
+  `docs/cross_repo_v1_1/CR129_134_REPORT.md`。脚本见 `scripts/cross_repo_v1_1/README.md`。
+
